@@ -1,0 +1,51 @@
+# Chung cư
+
+## Đã chốt
+- [Phúc] **Tầng trệt cao 4 m, các tầng khác cao 3,3 m.**
+- [Phúc] Hai nét trên mặt bằng: nét ngoài là ban công, nét trong là tường.
+- [Phúc] Mặt đứng: cửa kính ban công và cửa sổ.
+
+## Chưa tính
+- [Phúc] Số tầng và số dân: tính sau, cùng Claude.
+- [Claude] Mặt đứng tầng trệt (chưa được chọn): tạm tính vách kính lớn kiểu shop hoặc sảnh, không lan can.
+
+## Số đo một đơn nguyên [File]
+- Khối cong khoảng 29 × 29 m, lõi thang ở giữa; ban công rộng khoảng 1,4 m.
+- Diện tích trong nét ngoài (gồm ban công): khoảng 420 m². Trong nét tường: khoảng 305 m² (gồm lõi và tường, chưa trừ). Dùng làm đầu vào khi tính dân số.
+- Khu Phúc chụp có **21 đơn nguyên** (12 cái lật gương). Cả file còn nhiều block cùng mẫu ở chỗ khác.
+
+## Module đã dựng: `file-rb/Tang_chung_cu.rb`
+- Tạo nhóm `CC - Tang 1` (21 đơn nguyên) và `CC - Mai`.
+- [Claude] Sàn dày 20 cm; tường 20 cm; lan can kính; hai đầu giáp đơn nguyên bên cạnh là tường đặc; kích thước cửa, màu, tường chắn mái tự chọn.
+- **Còn thiếu: tầng trệt 4 m.** Bản này mọi tầng là 3,3 m, đừng nhân tầng làm bản cuối.
+- Mới mô phỏng, chưa chạy trên SketchUp thật.
+
+![module](hinh/chung-cu-module.png)
+![toàn khu](hinh/chung-cu-toan-khu.png)
+
+
+## Phương án NHI: bình khối chung cư (10.12.2026)
+Nhãn: [Phúc] = Phúc nói; [File] = đo từ `Cơ_cấu_link_revit_new.dwg` (của Nhi); [Claude] = suy luận. File DAE gốc (hai file đầu) là của Nho, không dùng cho Nhi.
+- [Phúc] Ranh tính dân theo đề **26,47 ha** (CAD đo 26,79 ha). 1 đơn nguyên = 4 hộ/tầng; 1 ellipse = 8 hộ/tầng (5 ellipse = 40 hộ/tầng); 4 người/hộ.
+- [Phúc] Ellipse công trình là vòng trong (35,9 × 26,7 m, ≈ 753 m²); vòng ngoài 44,6 × 33,2 m chỉ là lối đi, hành lang, ban công.
+- [File] 32 đơn nguyên (lô phải 21 gồm 6 cung 4+4+3+4+2+4; lô trái 11 gồm 3 cung 5+3+3) + 5 ellipse (cụm 3 và cụm 2). Đơn nguyên ≈ 23,0 × 29,3 m, ≈ 418–438 m² theo nét ngoài.
+- [Claude, tính] Dân: 264.700 ÷ 28 = 9.453,6 → 9.454; LK 126 + BT 80 = 824 dân; chung cư ≥ 8.630 dân = 2.158 hộ = 540 tầng-đơn nguyên. Phương trình: 4 × Σ tầng ở (32 đơn nguyên) + 8 × Σ tầng ở (5 ellipse) ≥ 2.158 hộ.
+- [Claude] Bảng 480 m²/sàn (đơn nguyên) và 960 m²/sàn (ellipse) của Nhi là số yêu cầu, đo thật nhỏ hơn (≈ 8–13% và ≈ 22%); số hộ không đổi nhưng mỗi hộ nhỏ hơn 100 m².
+- [Claude] Phân tầng thử (chưa duyệt): ellipse 22 tầng ở; cung xa vườn, về phía biển cao 14; trung gian 11; gần vườn 8. Tổng 2.180 hộ. Chỉ để xem cao thấp.
+- [Phúc] Gờ tầng nhô 500 mm; làm solid trước để xem cao thấp, chốt rồi mới làm bản thật. Mái: có sân thượng và khối máy kỹ thuật (Claude đặt hộp 8×9 m, chưa có nguồn).
+- [File] Bố cục thật của các khối KHÔNG nằm trong DWG này (chỉ có các bản thử rời). Cần Phúc xuất nét mặt bằng cung + ellipse từ SketchUp để đặt đúng. Script: `file-rb/Binh_khoi_chung_cu_Nhi.rb` (chọn đơn nguyên, nhập số tầng).
+
+### Vị trí thật trong mô hình của Nhi (10.12.2026, đọc từ CHUẨN_BỊ_FILE_IN_3D_NHI.dae) [File]
+- Hệ toạ độ mô hình, mét, nền z = 0. Lô phải A (6 cung, 21 đơn nguyên) quanh x 3250–3460, y 1150–1400; lô trái B (3 cung, 11 đơn nguyên) quanh x 3660–3860, y 930–1035; 5 ellipse 35,9 × 26,7 m tâm (3446;1073), (3469;1026), (3518;999), (3598;991), (3555;959).
+- Mỗi đơn nguyên 438 m² (nét ngoài), khớp số đo từ DWG. Các nét nằm trong khối DWG nhập `Cơ_cấu_link_revit_new.dwg_1`, từng đơn nguyên là instance `@sega_2`.
+- Script `file-rb/Binh_khoi_Nhi_vi_tri_that.rb` đặt khối đúng toạ độ này (tên cung A1–A6, B1–B3 do Claude gom theo khoảng cách). Tầng mặc định là phương án thử của Claude, chưa duyệt.
+
+### Luật bình khối rút từ phương án Nho (10.12.2026)
+- [File] .dae của Nho (dựng_su_final_cho_quy_hoạch.dae, chuyên gia tự đo): mái chung cư ở đúng 5 cao độ 42 / 52,5 / 63 / 73,5 / 84 m, cách đều 10,5 m (= 3 tầng × 3,5 m, SUY LUẬN). Cao nhất ở rìa, hạ dần vào trong.
+- [Phúc] ngay biên cao nhất, mỗi đơn nguyên hoặc cặp 2 đơn nguyên ngang nhau thì cụm kế giảm 3 tầng; ellipse giữa cao nhất, đối xứng; tạo hình là chính, rồi cân dân số.
+- [Claude] Áp cho Nhi: tầng = max(5, 16 − 3·bậc), bậc rộng 50 m theo hướng ra ngoài (lô A hướng mũi tên Phúc vẽ, lô B +X: chưa xác nhận); ellipse 24/21/18 theo X. Tổng 2.280 hộ ≥ 2.158. Chưa rõ: Nho dùng 3,5 m hay 3,3 m/tầng.
+
+### Quy ước làm việc với Phúc về bình khối (10.12.2026)
+- [Phúc] Việc bình khối quy hoạch/in 3D: LƯU vào kho này (quy hoạch, In-3D, CLAUDE.md), không để rời trong chat. File .rb, trang artifact, luật, số liệu đều có chỗ riêng.
+- [Phúc] Hình diagram/artifact phải đúng HƯỚNG NHÌN của ảnh SketchUp mình gửi (lô B trái, lô A phải, ellipse phía sau); nhãn chữ không được che số.
+- [Phúc] Tạo hình trước (cao thấp, bậc 3 tầng, biên cao nhất, ellipse giữa cao nhất đối xứng), rồi cân số hộ >= 2.158. Cung nào ở biên theo mũi tên vẽ trên ảnh (suy luận: A4/A6 góc ngoài).

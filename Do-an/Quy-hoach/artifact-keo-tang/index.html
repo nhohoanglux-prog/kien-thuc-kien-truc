@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Bình khối chung cư Nhi – kéo tầng</title>
+<meta name="claude:search" content="Trang tương tác chỉnh số tầng bình khối chung cư (32 đơn nguyên, 5 ellipse) của một đồ án quy hoạch. Kéo thanh tầng của một khối hoặc một cung, các khối kề tự điều chỉnh theo luật bậc thang; có mặt bằng, hình khối xoay được và bộ đếm số hộ so với yêu cầu. Giống một bảng điều khiển cao độ.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f6f4;--fg:#222;--mut:#777;--card:#fff;--line:#ddd;--acc:#c2410c;--ok:#15803d;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1b;--fg:#eee;--mut:#999;--card:#262625;--line:#3a3a38}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:16px;margin:0}
+.tot{display:flex;gap:14px;align-items:center;flex:1;min-width:280px}
+.bar{flex:1;height:14px;background:var(--line);border-radius:7px;position:relative;min-width:120px}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--ok)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--fg)}
+.big{font-size:20px;font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}
+main{display:grid;grid-template-columns:300px 1fr;gap:12px;padding:12px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.card h2{font-size:12px;text-transform:uppercase;color:var(--mut);margin:0 0 8px;letter-spacing:.04em}
+.row{display:grid;grid-template-columns:62px 1fr 56px;gap:6px;align-items:center;margin:5px 0}
+.row input[type=range]{width:100%}
+.row span.v{text-align:right;font-variant-numeric:tabular-nums}
+.sel{border:2px solid var(--acc)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:5px 9px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:1200px){.views{grid-template-columns:1fr}}
+svg{width:100%;height:auto;display:block;background:var(--card);border-radius:6px}
+.mut{color:var(--mut);font-size:12px}
+label.sw{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13px}
+textarea{width:100%;height:96px;font:11px Consolas,monospace;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px}
+.legend{display:flex;gap:2px;margin-top:6px}.legend i{flex:1;height:10px}
+.warn{color:var(--bad);font-size:12px}
+</style>
+<header><h1>Bình khối chung cư – phương án Nhi</h1>
+<div class="tot"><div><div class="mut">Tổng hộ</div><div class="big" id="ho">0</div></div>
+<div class="bar"><i id="barf"></i><b id="barm"></b></div>
+<div><div class="mut">Cần ≥ 2.158 hộ (ranh 26,47 ha, 4 người/hộ)</div><div id="dan" class="mut"></div></div></div></header>
+<main>
+<div>
+<div class="card"><h2>Luật bậc thang (tự điền)</h2>
+<div class="row"><span>Cao nhất</span><input type="range" id="pT" min="4" max="30" value="16"><span class="v" id="vT"></span></div>
+<div class="row"><span>Giảm/bậc</span><input type="range" id="pS" min="1" max="4" value="3"><span class="v" id="vS"></span></div>
+<div class="row"><span>Bậc rộng</span><input type="range" id="pB" min="20" max="120" value="50"><span class="v" id="vB"></span></div>
+<div class="row"><span>Thấp nhất</span><input type="range" id="pM" min="3" max="12" value="5"><span class="v" id="vM"></span></div>
+<div class="row"><span>Ellipse giữa</span><input type="range" id="pE" min="8" max="40" value="24"><span class="v" id="vE"></span></div>
+<div class="row"><span>E giảm/bậc</span><input type="range" id="pEs" min="1" max="6" value="3"><span class="v" id="vEs"></span></div>
+<button id="auto">Áp luật cho tất cả</button>
+<div class="mut" style="margin-top:6px">Hướng "ra ngoài": lô A theo mũi tên Phúc vẽ (về góc A4/A6), lô B = +X. Suy luận của Claude, chưa xác nhận.</div></div>
+<div class="card" style="margin-top:12px"><h2>Kéo để chỉnh – "ăn theo"</h2>
+<label class="sw"><input type="radio" name="mode" value="follow" checked>Lan theo: khối kề giữ chênh ≤ bậc</label>
+<label class="sw"><input type="radio" name="mode" value="shift">Dịch cả cung cùng lúc</label>
+<label class="sw"><input type="radio" name="mode" value="solo">Chỉ khối này</label>
+<div id="cungs"></div></div>
+<div class="card" style="margin-top:12px"><h2>Khối đang chọn</h2><div id="selbox" class="mut">Bấm một khối trong hình để chọn.</div></div>
+<div class="card" style="margin-top:12px"><h2>Chiều cao tầng</h2>
+<label class="sw"><input type="radio" name="hf" value="3.3" checked>Tầng ở 3,3 m (Phúc nói)</label>
+<label class="sw"><input type="radio" name="hf" value="3.5">Tầng ở 3,5 m (đo từ mái của Nho: suy luận)</label>
+<div class="mut">Trệt 4 m. Khối ≥13 tầng ở (≥46 m) kéo theo quy định cạnh dài ≥25 m, hồi ≥15 m, hệ số SDĐ ≤13.</div></div>
+</div>
+<div>
+<div class="views"><div class="card"><h2>Mặt bằng (nhãn đen = tên cung, số trong khối = tầng ở)</h2><svg id="plan" viewBox="0 0 640 520"></svg><div class="legend" id="leg"></div></div>
+<div class="card"><h2>Hình khối <span class="mut">(kéo ngang để xoay, hai hình xoay cùng lúc)</span></h2><svg id="iso" viewBox="0 0 640 520"></svg></div></div>
+<div class="card" style="margin-top:12px"><h2>Số tầng từng khối (dán cho Claude để chuyển vào file .rb)</h2><textarea id="out" readonly></textarea>
+<button id="copy">Sao chép</button> <span class="mut" id="cmsg"></span><div id="warn" class="warn"></div></div>
+</div></main>
+<script>
+var D={"mods": [{"g": "A1", "p": [[3378.4, 1259.0], [3378.1, 1270.1], [3380.2, 1270.6], [3381.6, 1276.5], [3381.3, 1277.4], [3380.0, 1278.1], [3385.1, 1288.0], [3401.5, 1277.5], [3397.9, 1271.2], [3396.1, 1271.7], [3395.1, 1270.4], [3395.3, 1268.7], [3397.2, 1268.3], [3397.6, 1261.1]], "c": [3388.5, 1271.9]}, {"g": "A1", "p": [[3378.3, 1259.0], [3397.6, 1261.1], [3398.7, 1253.9], [3397.0, 1253.2], [3397.1, 1251.5], [3398.3, 1250.3], [3400.0, 1251.2], [3404.9, 1245.8], [3391.1, 1232.2], [3384.0, 1240.7], [3385.3, 1242.4], [3382.6, 1248.0], [3380.5, 1248.1]], "c": [3391.0, 1248.6]}, {"g": "A1", "p": [[3385.1, 1288.0], [3391.9, 1296.8], [3393.9, 1295.9], [3398.7, 1299.8], [3398.3, 1301.8], [3408.5, 1306.3], [3414.8, 1288.0], [3408.0, 1285.3], [3406.9, 1286.8], [3405.2, 1286.3], [3404.4, 1284.9], [3405.7, 1283.5], [3401.5, 1277.5]], "c": [3401.1, 1291.7]}, {"g": "A1", "p": [[3391.1, 1232.2], [3404.9, 1245.8], [3410.3, 1240.9], [3409.4, 1239.3], [3410.4, 1238.0], [3412.2, 1237.8], [3413.0, 1239.6], [3420.1, 1238.4], [3417.8, 1219.1], [3406.9, 1221.4], [3406.9, 1223.5], [3401.3, 1226.2], [3399.6, 1225.0]], "c": [3407.5, 1231.9]}, {"g": "A2", "p": [[3360.8, 1157.6], [3375.9, 1169.6], [3380.7, 1164.1], [3379.7, 1162.5], [3380.7, 1161.2], [3382.4, 1160.9], [3383.3, 1162.5], [3390.2, 1160.6], [3385.9, 1141.7], [3375.3, 1145.1], [3375.5, 1147.2], [3370.3, 1150.5], [3368.4, 1149.5]], "c": [3377.1, 1155.5]}, {"g": "A2", "p": [[3385.9, 1141.7], [3390.3, 1160.6], [3397.4, 1159.3], [3397.5, 1157.4], [3399.1, 1157.0], [3400.6, 1157.7], [3400.4, 1159.6], [3407.1, 1162.5], [3415.4, 1145.0], [3405.1, 1141.1], [3403.9, 1142.8], [3397.8, 1142.1], [3396.9, 1140.1]], "c": [3399.9, 1150.3]}, {"g": "A2", "p": [[3407.1, 1162.5], [3413.4, 1166.0], [3414.7, 1164.6], [3416.2, 1165.2], [3416.9, 1166.8], [3415.6, 1168.1], [3419.0, 1174.5], [3436.4, 1166.0], [3430.8, 1156.5], [3428.8, 1157.1], [3424.4, 1152.8], [3425.0, 1150.7], [3415.4, 1145.0]], "c": [3421.0, 1160.5]}, {"g": "A2", "p": [[3419.0, 1174.5], [3421.9, 1181.1], [3423.8, 1180.9], [3424.5, 1182.4], [3424.1, 1184.0], [3422.3, 1184.1], [3421.0, 1191.3], [3440.0, 1195.5], [3441.4, 1184.5], [3439.4, 1183.7], [3438.7, 1177.5], [3440.4, 1176.4], [3436.4, 1166.0]], "c": [3431.3, 1181.6]}, {"g": "A3", "p": [[3307.6, 1251.6], [3318.4, 1253.8], [3319.4, 1251.9], [3325.6, 1251.6], [3326.6, 1253.4], [3337.2, 1250.2], [3330.1, 1232.2], [3323.2, 1234.6], [3323.3, 1236.5], [3321.7, 1237.1], [3320.2, 1236.6], [3320.2, 1234.7], [3313.2, 1233.0]], "c": [3322.1, 1243.9]}, {"g": "A3", "p": [[3330.1, 1232.2], [3337.2, 1250.2], [3347.2, 1245.2], [3346.7, 1243.2], [3351.3, 1239.1], [3353.4, 1239.9], [3359.7, 1230.7], [3342.9, 1221.1], [3339.0, 1227.2], [3340.2, 1228.6], [3339.5, 1230.0], [3337.9, 1230.7], [3336.7, 1229.2]], "c": [3343.9, 1235.2]}, {"g": "A3", "p": [[3345.1, 1193.4], [3345.9, 1204.5], [3365.0, 1201.5], [3364.2, 1194.3], [3362.4, 1194.0], [3362.1, 1192.3], [3363.0, 1190.9], [3364.8, 1191.3], [3368.1, 1184.8], [3351.2, 1175.2], [3346.6, 1185.3], [3347.9, 1185.9], [3348.2, 1186.8], [3347.1, 1192.8]], "c": [3355.4, 1191.1]}, {"g": "A3", "p": [[3342.9, 1221.1], [3359.7, 1230.7], [3364.3, 1220.6], [3362.7, 1219.2], [3363.8, 1213.2], [3365.8, 1212.5], [3365.0, 1201.5], [3345.9, 1204.5], [3346.7, 1211.7], [3348.6, 1212.0], [3348.8, 1213.7], [3347.9, 1215.1], [3346.1, 1214.6]], "c": [3355.5, 1214.8]}, {"g": "A4", "p": [[3265.7, 1307.0], [3283.7, 1314.3], [3286.7, 1307.7], [3285.3, 1306.5], [3285.8, 1305.0], [3287.3, 1304.1], [3288.7, 1305.4], [3294.9, 1301.6], [3285.3, 1284.7], [3276.2, 1291.0], [3276.9, 1292.9], [3272.9, 1297.6], [3270.7, 1297.1]], "c": [3280.7, 1300.5]}, {"g": "A4", "p": [[3285.3, 1284.7], [3294.9, 1301.6], [3301.4, 1298.3], [3301.0, 1296.5], [3302.3, 1295.6], [3304.0, 1295.9], [3304.3, 1297.8], [3311.5, 1298.6], [3314.6, 1279.5], [3303.5, 1278.7], [3302.9, 1280.7], [3296.8, 1281.8], [3295.4, 1280.1]], "c": [3301.2, 1289.0]}, {"g": "A4", "p": [[3311.5, 1298.6], [3318.7, 1300.1], [3319.4, 1298.5], [3321.1, 1298.6], [3322.2, 1299.9], [3321.3, 1301.6], [3326.4, 1306.7], [3340.7, 1293.6], [3332.6, 1286.1], [3330.8, 1287.3], [3325.4, 1284.3], [3325.4, 1282.2], [3314.6, 1279.5]], "c": [3324.3, 1292.7]}, {"g": "A5", "p": [[3335.3, 1341.2], [3349.9, 1353.9], [3354.9, 1348.7], [3353.9, 1347.2], [3354.9, 1345.9], [3356.6, 1345.6], [3357.5, 1347.2], [3364.6, 1345.6], [3361.1, 1326.5], [3350.4, 1329.5], [3350.5, 1331.6], [3345.1, 1334.6], [3343.3, 1333.5]], "c": [3351.6, 1339.9]}, {"g": "A5", "p": [[3361.1, 1326.6], [3364.6, 1345.6], [3371.8, 1344.6], [3372.1, 1342.7], [3373.8, 1342.4], [3375.2, 1343.2], [3374.8, 1345.0], [3381.4, 1348.1], [3390.5, 1331.0], [3380.2, 1326.7], [3379.0, 1328.4], [3372.9, 1327.5], [3372.1, 1325.4]], "c": [3374.7, 1335.7]}, {"g": "A6", "p": [[3258.6, 1340.9], [3260.6, 1341.7], [3261.3, 1347.9], [3259.5, 1349.0], [3263.5, 1359.4], [3280.9, 1351.1], [3278.1, 1344.4], [3276.2, 1344.6], [3275.5, 1343.1], [3275.9, 1341.5], [3277.8, 1341.4], [3279.1, 1334.2], [3260.2, 1329.9]], "c": [3268.7, 1343.9]}, {"g": "A6", "p": [[3263.5, 1359.4], [3269.1, 1369.0], [3271.2, 1368.4], [3275.6, 1372.8], [3274.9, 1374.8], [3284.5, 1380.4], [3292.9, 1363.0], [3286.5, 1359.6], [3285.2, 1360.9], [3283.7, 1360.2], [3283.1, 1358.7], [3284.4, 1357.4], [3281.0, 1351.0]], "c": [3278.9, 1365.0]}, {"g": "A6", "p": [[3284.5, 1380.4], [3294.8, 1384.4], [3296.0, 1382.7], [3302.1, 1383.4], [3302.9, 1385.4], [3314.0, 1384.0], [3309.7, 1365.0], [3302.6, 1366.3], [3302.5, 1368.1], [3300.9, 1368.5], [3299.3, 1367.8], [3299.6, 1365.9], [3292.9, 1363.0]], "c": [3300.0, 1375.3]}, {"g": "A6", "p": [[3309.7, 1365.0], [3314.0, 1383.9], [3324.5, 1380.6], [3324.4, 1378.5], [3329.6, 1375.3], [3331.5, 1376.3], [3339.2, 1368.3], [3324.1, 1356.2], [3319.3, 1361.6], [3320.4, 1363.1], [3319.4, 1364.4], [3317.7, 1364.8], [3316.8, 1363.1]], "c": [3322.9, 1370.2]}, {"g": "B1", "p": [[3665.4, 958.0], [3683.7, 964.3], [3686.4, 957.6], [3684.9, 956.5], [3685.4, 955.0], [3686.8, 954.1], [3688.3, 955.3], [3694.3, 951.1], [3683.9, 934.7], [3675.1, 941.4], [3675.9, 943.3], [3672.1, 948.2], [3669.9, 947.8]], "c": [3680.1, 950.7]}, {"g": "B1", "p": [[3683.9, 934.8], [3694.3, 951.2], [3700.6, 947.6], [3700.1, 945.8], [3701.4, 944.9], [3703.1, 945.1], [3703.5, 946.9], [3710.8, 947.4], [3712.9, 928.1], [3701.8, 927.9], [3701.3, 929.9], [3695.3, 931.3], [3693.8, 929.7]], "c": [3700.0, 938.2]}, {"g": "B1", "p": [[3710.8, 947.4], [3718.0, 948.6], [3718.7, 946.9], [3720.3, 947.0], [3721.5, 948.2], [3720.7, 949.9], [3726.0, 954.8], [3739.7, 941.0], [3731.2, 933.9], [3729.5, 935.2], [3723.9, 932.5], [3723.8, 930.3], [3712.9, 928.1]], "c": [3723.3, 940.9]}, {"g": "B2", "p": [[3665.4, 995.7], [3669.9, 1005.8], [3672.1, 1005.4], [3675.9, 1010.3], [3675.1, 1012.2], [3683.9, 1018.9], [3694.3, 1002.5], [3688.3, 998.3], [3686.8, 999.6], [3685.4, 998.6], [3684.9, 997.1], [3686.4, 996.0], [3683.7, 989.3]], "c": [3680.1, 1002.9]}, {"g": "B2", "p": [[3683.9, 1018.9], [3693.8, 1023.9], [3695.3, 1022.3], [3701.3, 1023.7], [3701.8, 1025.8], [3712.9, 1025.5], [3710.8, 1006.2], [3703.5, 1006.7], [3703.1, 1008.6], [3701.4, 1008.7], [3700.1, 1007.8], [3700.6, 1006.0], [3694.3, 1002.5]], "c": [3700.0, 1015.4]}, {"g": "B2", "p": [[3710.8, 1006.2], [3712.9, 1025.5], [3723.8, 1023.3], [3723.9, 1021.1], [3729.5, 1018.5], [3731.2, 1019.7], [3739.7, 1012.6], [3726.0, 998.9], [3720.7, 1003.7], [3721.5, 1005.4], [3720.3, 1006.7], [3718.7, 1006.7], [3718.0, 1005.0]], "c": [3723.3, 1012.7]}, {"g": "B3", "p": [[3760.5, 1019.8], [3771.5, 1020.9], [3772.1, 1018.9], [3778.3, 1017.9], [3779.6, 1019.6], [3789.8, 1015.3], [3780.7, 998.2], [3774.1, 1001.3], [3774.5, 1003.1], [3773.1, 1003.9], [3771.4, 1003.6], [3771.1, 1001.7], [3763.9, 1000.7]], "c": [3774.1, 1010.6]}, {"g": "B3", "p": [[3766.8, 930.5], [3767.6, 949.8], [3774.9, 949.9], [3775.3, 948.1], [3776.9, 948.0], [3778.3, 949.0], [3777.7, 950.8], [3783.8, 954.8], [3795.2, 939.2], [3785.8, 933.4], [3784.3, 934.9], [3778.4, 933.1], [3778.0, 931.0]], "c": [3779.0, 941.5]}, {"g": "B3", "p": [[3780.7, 998.2], [3789.8, 1015.3], [3799.1, 1009.2], [3798.4, 1007.1], [3802.6, 1002.6], [3804.7, 1003.1], [3809.9, 993.4], [3792.1, 985.7], [3788.9, 992.2], [3790.4, 993.5], [3789.7, 995.1], [3788.2, 995.7], [3786.9, 994.4]], "c": [3794.7, 999.6]}, {"g": "B3", "p": [[3783.8, 954.9], [3789.4, 959.4], [3791.0, 958.3], [3792.3, 959.3], [3792.7, 960.9], [3791.1, 961.9], [3793.4, 968.8], [3812.1, 963.7], [3808.2, 953.3], [3806.1, 953.5], [3802.6, 948.4], [3803.6, 946.5], [3795.2, 939.3]], "c": [3797.9, 955.4]}, {"g": "B3", "p": [[3792.1, 985.7], [3809.9, 993.4], [3813.4, 982.9], [3811.6, 981.8], [3812.1, 975.6], [3814.0, 974.7], [3812.1, 963.7], [3793.4, 968.8], [3794.9, 975.9], [3796.8, 975.9], [3797.3, 977.5], [3796.6, 979.1], [3794.7, 978.9]], "c": [3804.0, 978.1]}], "ell": [{"c": [3446.1, 1072.9], "a": 18.0, "b": 13.4, "t": -3.0462}, {"c": [3469.2, 1025.9], "a": 18.0, "b": 13.4, "t": -2.8489}, {"c": [3518.1, 999.4], "a": 18.0, "b": 13.4, "t": -2.422}, {"c": [3555.1, 958.8], "a": 18.0, "b": 13.4, "t": 1.3306}, {"c": [3598.3, 991.4], "a": 18.0, "b": 13.4, "t": 1.86}]};
+var mods=D.mods,ell=D.ell,N=mods.length;
+var F=[],EF=[],sel=null,az=-145,HF=3.3,H0=4;
+function $(i){return document.getElementById(i)}
+var NB=mods.map(function(m,i){var r=[];mods.forEach(function(o,j){if(j!=i&&o.g[0]==m.g[0]&&Math.hypot(o.c[0]-m.c[0],o.c[1]-m.c[1])<42)r.push(j)});return r});
+var cungs=[];mods.forEach(function(m,i){if(cungs.indexOf(m.g)<0)cungs.push(m.g)});
+var DIR={A:[-0.7071,0.7071],B:[1,0]};
+var eOrder=ell.map(function(e,i){return i});
+function par(){return{T:+$('pT').value,S:+$('pS').value,B:+$('pB').value,M:+$('pM').value,E:+$('pE').value,Es:+$('pEs').value}}
+function auto(){var p=par();['T','S','B','M','E','Es'].forEach(function(k){$('v'+k).textContent=p[k]+(k=='B'?' m':'')});
+ ['A','B'].forEach(function(l){var ids=[];mods.forEach(function(m,i){if(m.g[0]==l)ids.push(i)});
+  var d=DIR[l],pr=ids.map(function(i){return mods[i].c[0]*d[0]+mods[i].c[1]*d[1]}),mx=Math.max.apply(null,pr);
+  ids.forEach(function(i,k){F[i]=Math.max(p.M,p.T-p.S*Math.floor((mx-pr[k])/p.B))})});
+ ell.forEach(function(e,j){EF[j]=Math.max(3,p.E-p.Es*Math.abs(j-2))});draw()}
+function color(n){var t=Math.min(1,Math.max(0,(n-4)/26));var h=210-t*190,l=88-t*42;return'hsl('+h+',65%,'+l+'%)'}
+function setBlock(kind,i,v){v=Math.max(2,Math.min(40,Math.round(v)));var st=par().S;var mode=document.querySelector('input[name=mode]:checked').value;
+ if(kind=='m'){var old=F[i];F[i]=v;
+  if(mode=='shift'){var d=v-old;mods.forEach(function(m,j){if(j!=i&&m.g==mods[i].g)F[j]=Math.max(2,F[j]+d)})}
+  if(mode!='solo'){var q=[i],seen={};seen[i]=1;while(q.length){var a=q.shift();NB[a].forEach(function(b){if(F[b]>F[a]+st){F[b]=F[a]+st}else if(F[b]<F[a]-st){F[b]=F[a]-st}else{return}if(!seen[b]){seen[b]=1;q.push(b)}})}}}
+ else{var old2=EF[i];EF[i]=v;var d2=v-old2;
+  if(mode!='solo'){var es=par().Es;for(var j=i-1;j>=0;j--)EF[j]=Math.min(EF[j+1],Math.max(EF[j],EF[j+1]-es));for(j=i+1;j<ell.length;j++)EF[j]=Math.min(EF[j-1],Math.max(EF[j],EF[j-1]-es))}}
+ draw()}
+function ho(){var s=0;F.forEach(function(f){s+=4*f});EF.forEach(function(f){s+=8*f});return s}
+function hm(n){return H0+n*HF}
+function sliders(){var h='';cungs.forEach(function(g){var ids=[];mods.forEach(function(m,i){if(m.g==g)ids.push(i)});var mx=Math.max.apply(null,ids.map(function(i){return F[i]}));
+ h+='<div class="row"><span>'+g+' <small class="mut">('+ids.length+')</small></span><input type="range" min="2" max="40" value="'+mx+'" data-g="'+g+'"><span class="v">'+mx+'</span></div>'});
+ h+='<div class="row"><span>Ellipse</span><span></span><span></span></div>';
+ ell.forEach(function(e,j){h+='<div class="row"><span>E'+(j+1)+'</span><input type="range" min="2" max="40" value="'+EF[j]+'" data-e="'+j+'"><span class="v">'+EF[j]+'</span></div>'});
+ $('cungs').innerHTML=h;
+ Array.prototype.forEach.call($('cungs').querySelectorAll('input'),function(r){r.oninput=function(){
+  if(r.dataset.g){var ids=[];mods.forEach(function(m,i){if(m.g==r.dataset.g)ids.push(i)});var mxi=ids.reduce(function(a,i){return F[i]>F[a]?i:a},ids[0]);
+   var mode=document.querySelector('input[name=mode]:checked').value;if(mode=='solo')mode='shift';var keep=document.querySelector('input[name=mode]:checked');
+   var d=+r.value-F[mxi];ids.forEach(function(i){F[i]=Math.max(2,F[i]+d)});
+   if(keep.value!='shift'){var st=par().S,q=ids.slice(),seen={};ids.forEach(function(i){seen[i]=1});while(q.length){var a=q.shift();NB[a].forEach(function(b){if(mods[b].g==r.dataset.g)return;if(F[b]>F[a]+st)F[b]=F[a]+st;else if(F[b]<F[a]-st)F[b]=F[a]-st;else return;if(!seen[b]){seen[b]=1;q.push(b)}})}}
+   drawNoSlide()}
+  else setBlock('e',+r.dataset.e,+r.value)}})}
+var X0=3240,X1=3900,Y0=900,Y1=1420;
+var PT=null;
+function rotp(x,y){var a=az*Math.PI/180,dx=x-(X0+X1)/2,dy=y-(Y0+Y1)/2;return[dx*Math.cos(a)-dy*Math.sin(a),-(dx*Math.sin(a)+dy*Math.cos(a))]}
+function calcPT(){var mn=[1e9,1e9],mx=[-1e9,-1e9];blocks.forEach(function(b){b.p.forEach(function(q){var r=rotp(q[0],q[1]);mn[0]=Math.min(mn[0],r[0]);mx[0]=Math.max(mx[0],r[0]);mn[1]=Math.min(mn[1],r[1]);mx[1]=Math.max(mx[1],r[1])})});
+ var s=Math.min(600/(mx[0]-mn[0]),470/(mx[1]-mn[1]));PT={s:s,ox:20-mn[0]*s+(600-(mx[0]-mn[0])*s)/2,oy:30-mn[1]*s}}
+function P2(x,y){var r=rotp(x,y);return[PT.ox+r[0]*PT.s,PT.oy+r[1]*PT.s]}
+function ellPts(e,n){var r=[];for(var i=0;i<n;i++){var t=6.2832*i/n,x=e.a*Math.cos(t),y=e.b*Math.sin(t);r.push([e.c[0]+x*Math.cos(e.t)-y*Math.sin(e.t),e.c[1]+x*Math.sin(e.t)+y*Math.cos(e.t)])}return r}
+var blocks=[];mods.forEach(function(m,i){blocks.push({k:'m',i:i,p:m.p,c:m.c,l:m.g})});ell.forEach(function(e,j){blocks.push({k:'e',i:j,p:ellPts(e,40),c:e.c,l:'E'+(j+1)})});
+function fl(b){return b.k=='m'?F[b.i]:EF[b.i]}
+function drawPlan(){calcPT();var h='';blocks.forEach(function(b){var pts=b.p.map(function(q){var a=P2(q[0],q[1]);return a[0].toFixed(1)+','+a[1].toFixed(1)}).join(' ');var c=P2(b.c[0],b.c[1]);var on=sel&&sel.k==b.k&&sel.i==b.i;
+ h+='<polygon points="'+pts+'" fill="'+color(fl(b))+'" stroke="'+(on?'#c2410c':'#555')+'" stroke-width="'+(on?3:.8)+'" data-k="'+b.k+'" data-i="'+b.i+'" style="cursor:pointer"/>';
+ h+='<text x="'+c[0]+'" y="'+(c[1]+3)+'" font-size="9" text-anchor="middle" fill="#111" pointer-events="none">'+fl(b)+'</text>'});
+h+=planLabels();
+ $('plan').innerHTML=h}
+function labels(proj,zf){var o='';cungs.forEach(function(g){var sx=0,sy=0,n=0;mods.forEach(function(m){if(m.g==g){sx+=m.c[0];sy+=m.c[1];n++}});var c=proj(sx/n,sy/n,zf(g));o+=lab(c,g)});
+ ell.forEach(function(e,j){var c=proj(e.c[0],e.c[1],zf('E'+(j+1)));o+=lab(c,'E'+(j+1))});return o}
+function planLabels(){var o='';var lot={};['A','B'].forEach(function(l){var sx=0,sy=0,n=0;mods.forEach(function(m){if(m.g[0]==l){sx+=m.c[0];sy+=m.c[1];n++}});lot[l]=P2(sx/n,sy/n)});
+ cungs.forEach(function(g){var sx=0,sy=0,n=0;mods.forEach(function(m){if(m.g==g){sx+=m.c[0];sy+=m.c[1];n++}});var c=P2(sx/n,sy/n),L=lot[g[0]];var dx=c[0]-L[0],dy=c[1]-L[1],d=Math.hypot(dx,dy)||1;var t=[c[0]+dx/d*46,c[1]+dy/d*46];
+  o+='<line x1="'+c[0]+'" y1="'+c[1]+'" x2="'+t[0]+'" y2="'+t[1]+'" stroke="#111" stroke-width="1" pointer-events="none"/>'+lab([t[0],t[1]+10],g)});
+ ell.forEach(function(e,j){var c=P2(e.c[0],e.c[1]);o+='<line x1="'+c[0]+'" y1="'+(c[1]-14)+'" x2="'+c[0]+'" y2="'+(c[1]-34)+'" stroke="#111" pointer-events="none"/>'+lab([c[0],c[1]-28],'E'+(j+1))});return o}
+function lab(c,t){var w=t.length*8+8;return'<g pointer-events="none"><rect x="'+(c[0]-w/2)+'" y="'+(c[1]-19)+'" width="'+w+'" height="16" rx="3" fill="#111" opacity=".85"/><text x="'+c[0]+'" y="'+(c[1]-7)+'" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">'+t+'</text></g>'}
+function drawIso(){var a=az*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),el=0.62,ce=Math.cos(el),se=Math.sin(el);var cx=(X0+X1)/2,cy=(Y0+Y1)/2;
+ function pr(x,y,z){var dx=x-cx,dy=y-cy;var xr=dx*ca-dy*sa,yr=dx*sa+dy*ca;return[xr,-(z*ce+yr*se),yr]}
+ var S=[],mn=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+ blocks.forEach(function(b){var n=fl(b),z=hm(n),p=b.p;var cpr=pr(b.c[0],b.c[1],0);b._d=cpr[2];
+  [0,z].forEach(function(zz){p.forEach(function(q){var r=pr(q[0],q[1],zz);mn=Math.min(mn,r[0]);mxx=Math.max(mxx,r[0]);mny=Math.min(mny,r[1]);mxy=Math.max(mxy,r[1])})})});
+ var s=Math.min(620/(mxx-mn),500/(mxy-mny)),ox=10-mn*s+(620-(mxx-mn)*s)/2,oy=10-mny*s;
+ function T(r){return(ox+r[0]*s).toFixed(1)+','+(oy+r[1]*s).toFixed(1)}
+ function T2(r){return[ox+r[0]*s,oy+r[1]*s]}
+ var order=blocks.slice().sort(function(u,v){return v._d-u._d});var h='';
+ order.forEach(function(b){var n=fl(b),z=hm(n),p=b.p,on=sel&&sel.k==b.k&&sel.i==b.i,col=color(n);
+  for(var i=0;i<p.length;i++){var q=p[i],q2=p[(i+1)%p.length];var ex=q2[0]-q[0],ey=q2[1]-q[1];
+   var nx=ey,ny=-ex;var vis=(nx*sa*0+0,true);var rn=[nx*ca-ny*sa,nx*sa+ny*ca];
+   if(rn[1]*1>0){} 
+   var dep=rn[1];if(dep>0)continue;
+   var sh=Math.max(.55,Math.min(1,.7+(-rn[0]/Math.hypot(nx,ny))*.2));
+   h+='<polygon points="'+T(pr(q[0],q[1],0))+' '+T(pr(q2[0],q2[1],0))+' '+T(pr(q2[0],q2[1],z))+' '+T(pr(q[0],q[1],z))+'" fill="'+col+'" style="filter:brightness('+sh.toFixed(2)+')" stroke="#444" stroke-width=".25"/>'}
+  var top=p.map(function(q){return T(pr(q[0],q[1],z))}).join(' ');
+  h+='<polygon points="'+top+'" fill="'+col+'" stroke="'+(on?'#c2410c':'#333')+'" stroke-width="'+(on?2.5:.5)+'" data-k="'+b.k+'" data-i="'+b.i+'" style="cursor:pointer"/>'});
+h+=labels(function(x,y,z){return T2(pr(x,y,z))},function(g){var m=0;blocks.forEach(function(b){if(b.l==g)m=Math.max(m,hm(fl(b)))});return m+4});
+ $('iso').innerHTML=h}
+function drawSel(){if(!sel){$('selbox').innerHTML='Bấm một khối trong hình để chọn.';return}
+ var b=blocks.filter(function(b){return b.k==sel.k&&b.i==sel.i})[0],n=fl(b);
+ $('selbox').innerHTML='<b>'+b.l+(b.k=='m'?' · đơn nguyên '+(b.i+1):'')+'</b> · '+n+' tầng ở · cao '+hm(n).toFixed(1)+' m · '+(b.k=='m'?4:8)*n+' hộ'+(n>=13?'<div class="warn">≥13 tầng ở: phải đạt cạnh dài ≥25 m, hồi ≥15 m, SDĐ ≤13</div>':'')+
+ '<div class="row" style="grid-template-columns:30px 1fr 30px"><button id="mn">−</button><input type="range" id="sl" min="2" max="40" value="'+n+'"><button id="pl">+</button></div>';
+ $('sl').oninput=function(){setBlock(sel.k,sel.i,+$('sl').value)};$('mn').onclick=function(){setBlock(sel.k,sel.i,n-1)};$('pl').onclick=function(){setBlock(sel.k,sel.i,n+1)}}
+function stats(){var h=ho();$('ho').textContent=h.toLocaleString('vi-VN');$('ho').className='big '+(h>=2158?'ok':'bad');
+ var mx=Math.max(h,2600);$('barf').style.width=(100*h/mx)+'%';$('barf').style.background=h>=2158?'var(--ok)':'var(--bad)';$('barm').style.left=(100*2158/mx)+'%';
+ $('dan').textContent=(h*4).toLocaleString('vi-VN')+' người ('+(h>=2158?'đạt, dư '+(h-2158):'thiếu '+(2158-h))+' hộ)';
+ var o='',w=[];cungs.forEach(function(g){var a=[];mods.forEach(function(m,i){if(m.g==g)a.push(F[i])});o+=g+': '+a.join(', ')+'\n'});o+='E (trái sang phải theo X): '+EF.join(', ')+'\nTổng hộ: '+h+'\nTầng ở cao '+HF+' m, trệt 4 m';$('out').value=o;
+ var big=0;F.forEach(function(f){if(f>=13)big++});EF.forEach(function(f){if(f>=13)big++});$('warn').textContent=big?big+' khối ≥13 tầng ở (≥46 m): cần kiểm cạnh dài/hồi/SDĐ.':''}
+function drawNoSlide(){drawPlan();drawIso();drawSel();stats()}
+function draw(){sliders();drawNoSlide()}
+var leg='';for(var n=4;n<=30;n+=2)leg+='<i style="background:'+color(n)+'" title="'+n+'"></i>';$('leg').innerHTML=leg+'';
+function pick(e){var t=e.target;if(t.dataset&&t.dataset.k){sel={k:t.dataset.k,i:+t.dataset.i};drawSel();drawPlan();drawIso()}}
+$('plan').onclick=pick;$('plan').onmousedown=function(e){drag=e.clientX};$('iso').onclick=pick;
+var drag=null;$('iso').onmousedown=function(e){drag=e.clientX};window.onmouseup=function(){drag=null};
+window.onmousemove=function(e){if(drag!==null&&Math.abs(e.clientX-drag)>3){az+=(e.clientX-drag)*.4;drag=e.clientX;drawIso();drawPlan()}};
+['pT','pS','pB','pM','pE','pEs'].forEach(function(k){$(k).oninput=function(){var p=par();['T','S','B','M','E','Es'].forEach(function(q){$('v'+q).textContent=p[q]+(q=='B'?' m':'')})}});
+$('auto').onclick=auto;
+Array.prototype.forEach.call(document.querySelectorAll('input[name=hf]'),function(r){r.onchange=function(){HF=+r.value;drawNoSlide()}});
+$('copy').onclick=function(){try{navigator.clipboard.writeText($('out').value).then(function(){$('cmsg').textContent='Đã sao chép'},function(){$('out').select();$('cmsg').textContent='Bôi đen sẵn, bấm Ctrl+C'})}catch(x){$('out').select();$('cmsg').textContent='Bôi đen sẵn, bấm Ctrl+C'}};
+auto();
+</script></body></html>
