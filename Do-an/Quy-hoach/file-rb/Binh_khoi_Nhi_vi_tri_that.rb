@@ -15,8 +15,8 @@ module PhucBinhKhoiNhi
   KT_CAO = 3.5; KT_NHO = 0.5; KT_SAN = 0.35; KT_DON_NGUYEN = [8.0, 9.0]
   # LUẬT BẬC THANG (Phúc nói 10/12/2026; bước 3 tầng khớp số đo mái trong .dae của Nho: 5 cao độ cách đều 10,5 m [File]):
   # khối càng ra "biên ngoài" càng cao; cứ mỗi bậc rộng B mét (đo theo hướng ra ngoài) thì giảm 3 tầng. Ellipse: giữa cao nhất, đối xứng.
-  # Hướng ra ngoài: lô A = hướng mũi tên Phúc vẽ (về góc A4/A6, SUY LUẬN từ ảnh), lô B = +Y (Phúc: xoay ngược lại bản -Y, 10/12 01:37).
-  HUONG = { 'A' => [-0.70710678, 0.70710678], 'B' => [0.0, 1.0] }
+  # Hướng ra ngoài: lô A = hướng mũi tên Phúc vẽ (về góc A4/A6, SUY LUẬN từ ảnh), lô B = -Y (khớp số Phúc đưa 10/12 01:39: B1 15/15/12, B2 12/12/9, B3 15/15/12/12/9, đọc từ đầu -Y).
+  HUONG = { 'A' => [-0.70710678, 0.70710678], 'B' => [0.0, -1.0] }
   # [nhãn, vòng ngoài (m), góc cạnh dài (rad)]
   DON_NGUYEN = [
     ['A1', [[3378.36, 1259.02], [3378.12, 1270.10], [3380.16, 1270.61], [3381.56, 1276.54], [3381.29, 1277.44], [3379.97, 1278.09], [3385.09, 1287.96], [3401.45, 1277.54], [3397.86, 1271.23], [3396.09, 1271.74], [3395.14, 1270.41], [3395.32, 1268.71], [3397.18, 1268.31], [3397.62, 1261.06]], -1.7991],
