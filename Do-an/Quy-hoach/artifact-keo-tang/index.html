@@ -76,7 +76,7 @@ var F=[],EF=[],sel=null,az=-145,HF=3.3,H0=4;
 function $(i){return document.getElementById(i)}
 var NB=mods.map(function(m,i){var r=[];mods.forEach(function(o,j){if(j!=i&&o.g[0]==m.g[0]&&Math.hypot(o.c[0]-m.c[0],o.c[1]-m.c[1])<42)r.push(j)});return r});
 var cungs=[];mods.forEach(function(m,i){if(cungs.indexOf(m.g)<0)cungs.push(m.g)});
-var DIR={A:[-0.7071,0.7071],B:[0,1]};
+var DIR={A:[-0.7071,0.7071],B:[0,-1]};
 var eOrder=ell.map(function(e,i){return i});
 function par(){return{T:+$('pT').value,S:+$('pS').value,B:+$('pB').value,D:+$('pD').value,P:+$('pP').value,M:+$('pM').value,E:+$('pE').value,Es:+$('pEs').value}}
 function auto(){var p=par();['T','S','B','D','P','M','E','Es'].forEach(function(k){$('v'+k).textContent=p[k]+(k=='B'?' m':'')});
@@ -99,16 +99,19 @@ function balance(ex){if(!$('lock').checked)return;var t=Math.max(2158,+$('tgt').
  var pool=[];mods.forEach(function(m,i){if(ex.indexOf(i)<0)pool.push(i)});if(!pool.length)return;
  while(ho()>t&&g++<600){var c=pool.filter(function(i){return F[i]>3});if(!c.length)break;var b=c.reduce(function(a,i){return F[i]>F[a]?i:a},c[0]);F[b]--}
  while(ho()+4<=t&&g++<1200){var c2=pool.filter(function(i){return F[i]<40});if(!c2.length)break;var b2=c2.reduce(function(a,i){return F[i]<F[a]?i:a},c2[0]);F[b2]++}}
-function syncSliders(){Array.prototype.forEach.call($('cungs').querySelectorAll('input'),function(r){if(r===document.activeElement)return;var v;
+function syncSliders(){Array.prototype.forEach.call($('cungs').querySelectorAll('input[type=range]'),function(r){if(r===document.activeElement)return;var v;
  if(r.dataset.g){v=0;mods.forEach(function(m,i){if(m.g==r.dataset.g)v=Math.max(v,F[i])})}else v=EF[+r.dataset.e];r.value=v;if(r.nextSibling)r.nextSibling.textContent=v})}
 function ho(){var s=0;F.forEach(function(f){s+=4*f});EF.forEach(function(f){s+=8*f});return s}
 function hm(n){return H0+n*HF}
 function sliders(){var h='';cungs.forEach(function(g){var ids=[];mods.forEach(function(m,i){if(m.g==g)ids.push(i)});var mx=Math.max.apply(null,ids.map(function(i){return F[i]}));
- h+='<div class="row"><span>'+g+' <small class="mut">('+ids.length+')</small></span><input type="range" min="2" max="40" value="'+mx+'" data-g="'+g+'"><span class="v">'+mx+'</span></div>'});
+ h+='<div class="row"><span>'+g+' <input type="checkbox" data-f="'+g+'" title="Đảo chiều cao thấp trong cung này" style="vertical-align:middle"></span><input type="range" min="2" max="40" value="'+mx+'" data-g="'+g+'"><span class="v">'+mx+'</span></div>'});
  h+='<div class="row"><span>Ellipse</span><span></span><span></span></div>';
  ell.forEach(function(e,j){h+='<div class="row"><span>E'+(j+1)+'</span><input type="range" min="2" max="40" value="'+EF[j]+'" data-e="'+j+'"><span class="v">'+EF[j]+'</span></div>'});
  $('cungs').innerHTML=h;
- Array.prototype.forEach.call($('cungs').querySelectorAll('input'),function(r){r.oninput=function(){
+ Array.prototype.forEach.call($('cungs').querySelectorAll('input[data-f]'),function(c){c.onchange=function(){var g=c.dataset.f,ids=[];mods.forEach(function(m,i){if(m.g==g)ids.push(i)});
+  var d=DIR[g[0]];ids.sort(function(a,b){return(mods[b].c[0]*d[0]+mods[b].c[1]*d[1])-(mods[a].c[0]*d[0]+mods[a].c[1]*d[1])});
+  var v=ids.map(function(i){return F[i]}).reverse();ids.forEach(function(i,k){F[i]=v[k]});c.checked=false;drawNoSlide()}});
+ Array.prototype.forEach.call($('cungs').querySelectorAll('input[type=range]'),function(r){r.oninput=function(){
   if(r.dataset.g){var ids=[];mods.forEach(function(m,i){if(m.g==r.dataset.g)ids.push(i)});var mxi=ids.reduce(function(a,i){return F[i]>F[a]?i:a},ids[0]);
    var mode=document.querySelector('input[name=mode]:checked').value;if(mode=='solo')mode='shift';var keep=document.querySelector('input[name=mode]:checked');
    var d=+r.value-F[mxi];ids.forEach(function(i){F[i]=Math.max(2,F[i]+d)});
