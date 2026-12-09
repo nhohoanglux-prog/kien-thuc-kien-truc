@@ -42,9 +42,11 @@ textarea{width:100%;height:96px;font:11px Consolas,monospace;background:var(--ca
 <main>
 <div>
 <div class="card"><h2>Luật bậc thang (tự điền)</h2>
-<div class="row"><span>Cao nhất</span><input type="range" id="pT" min="4" max="30" value="16"><span class="v" id="vT"></span></div>
+<div class="row"><span>Cao nhất</span><input type="range" id="pT" min="4" max="30" value="15"><span class="v" id="vT"></span></div>
 <div class="row"><span>Giảm/bậc</span><input type="range" id="pS" min="1" max="4" value="3"><span class="v" id="vS"></span></div>
-<div class="row"><span>Bậc rộng</span><input type="range" id="pB" min="20" max="120" value="50"><span class="v" id="vB"></span></div>
+<div class="row"><span>Bậc cung</span><input type="range" id="pB" min="20" max="160" value="60"><span class="v" id="vB"></span></div>
+<div class="row"><span>ĐN/bậc</span><input type="range" id="pP" min="1" max="4" value="2"><span class="v" id="vP"></span></div>
+<div class="row"><span>Dọc cung</span><input type="range" id="pD" min="0" max="4" value="3"><span class="v" id="vD"></span></div>
 <div class="row"><span>Thấp nhất</span><input type="range" id="pM" min="3" max="12" value="5"><span class="v" id="vM"></span></div>
 <div class="row"><span>Ellipse giữa</span><input type="range" id="pE" min="8" max="40" value="24"><span class="v" id="vE"></span></div>
 <div class="row"><span>E giảm/bậc</span><input type="range" id="pEs" min="1" max="6" value="3"><span class="v" id="vEs"></span></div>
@@ -54,7 +56,7 @@ textarea{width:100%;height:96px;font:11px Consolas,monospace;background:var(--ca
 <label class="sw"><input type="radio" name="mode" value="follow" checked>Lan theo: khối kề giữ chênh ≤ bậc</label>
 <label class="sw"><input type="radio" name="mode" value="shift">Dịch cả cung cùng lúc</label>
 <label class="sw"><input type="radio" name="mode" value="solo">Chỉ khối này</label>
-<div id="cungs"></div></div>
+<label class="sw" style="margin-top:8px"><input type="checkbox" id="lock" checked><b>Khóa tổng hộ</b></label><div class="row" style="grid-template-columns:90px 1fr"><span>Mục tiêu (hộ)</span><input type="number" id="tgt" value="2176" min="2158" step="4" style="width:100%;font:inherit;padding:3px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px"></div><div class="mut" id="lockmsg">Kéo khối nào lên thì các khối khác tự hạ (khối cao nhất hạ trước) để giữ tổng; kéo xuống thì khối thấp nhất được nâng.</div><div id="cungs"></div></div>
 <div class="card" style="margin-top:12px"><h2>Khối đang chọn</h2><div id="selbox" class="mut">Bấm một khối trong hình để chọn.</div></div>
 <div class="card" style="margin-top:12px"><h2>Chiều cao tầng</h2>
 <label class="sw"><input type="radio" name="hf" value="3.3" checked>Tầng ở 3,3 m (Phúc nói)</label>
@@ -76,12 +78,14 @@ var NB=mods.map(function(m,i){var r=[];mods.forEach(function(o,j){if(j!=i&&o.g[0
 var cungs=[];mods.forEach(function(m,i){if(cungs.indexOf(m.g)<0)cungs.push(m.g)});
 var DIR={A:[-0.7071,0.7071],B:[1,0]};
 var eOrder=ell.map(function(e,i){return i});
-function par(){return{T:+$('pT').value,S:+$('pS').value,B:+$('pB').value,M:+$('pM').value,E:+$('pE').value,Es:+$('pEs').value}}
-function auto(){var p=par();['T','S','B','M','E','Es'].forEach(function(k){$('v'+k).textContent=p[k]+(k=='B'?' m':'')});
- ['A','B'].forEach(function(l){var ids=[];mods.forEach(function(m,i){if(m.g[0]==l)ids.push(i)});
-  var d=DIR[l],pr=ids.map(function(i){return mods[i].c[0]*d[0]+mods[i].c[1]*d[1]}),mx=Math.max.apply(null,pr);
-  ids.forEach(function(i,k){F[i]=Math.max(p.M,p.T-p.S*Math.floor((mx-pr[k])/p.B))})});
- ell.forEach(function(e,j){EF[j]=Math.max(3,p.E-p.Es*Math.abs(j-2))});draw()}
+function par(){return{T:+$('pT').value,S:+$('pS').value,B:+$('pB').value,D:+$('pD').value,P:+$('pP').value,M:+$('pM').value,E:+$('pE').value,Es:+$('pEs').value}}
+function auto(){var p=par();['T','S','B','D','P','M','E','Es'].forEach(function(k){$('v'+k).textContent=p[k]+(k=='B'?' m':'')});
+ var pj=mods.map(function(m){var d=DIR[m.g[0]];return m.c[0]*d[0]+m.c[1]*d[1]});
+ var mxl={};mods.forEach(function(m,i){var l=m.g[0];if(mxl[l]===undefined||pj[i]>mxl[l])mxl[l]=pj[i]});
+ cungs.forEach(function(g){var ids=[];mods.forEach(function(m,i){if(m.g==g)ids.push(i)});
+  var top=Math.max.apply(null,ids.map(function(i){return pj[i]}));var base=p.T-p.S*Math.floor((mxl[g[0]]-top)/p.B);
+  ids.sort(function(a,b){return pj[b]-pj[a]});ids.forEach(function(i,r){F[i]=Math.max(p.M,base-p.D*Math.floor(r/p.P))})});
+ ell.forEach(function(e,j){EF[j]=Math.max(3,p.E-p.Es*Math.abs(j-2))});$('tgt').value=Math.max(2158,ho());draw()}
 function color(n){var t=Math.min(1,Math.max(0,(n-4)/26));var h=210-t*190,l=88-t*42;return'hsl('+h+',65%,'+l+'%)'}
 function setBlock(kind,i,v){v=Math.max(2,Math.min(40,Math.round(v)));var st=par().S;var mode=document.querySelector('input[name=mode]:checked').value;
  if(kind=='m'){var old=F[i];F[i]=v;
@@ -89,7 +93,14 @@ function setBlock(kind,i,v){v=Math.max(2,Math.min(40,Math.round(v)));var st=par(
   if(mode!='solo'){var q=[i],seen={};seen[i]=1;while(q.length){var a=q.shift();NB[a].forEach(function(b){if(F[b]>F[a]+st){F[b]=F[a]+st}else if(F[b]<F[a]-st){F[b]=F[a]-st}else{return}if(!seen[b]){seen[b]=1;q.push(b)}})}}}
  else{var old2=EF[i];EF[i]=v;var d2=v-old2;
   if(mode!='solo'){var es=par().Es;for(var j=i-1;j>=0;j--)EF[j]=Math.min(EF[j+1],Math.max(EF[j],EF[j+1]-es));for(j=i+1;j<ell.length;j++)EF[j]=Math.min(EF[j-1],Math.max(EF[j],EF[j-1]-es))}}
+ var ex=[];if(kind=='m'){mods.forEach(function(m,j){if(m.g==mods[i].g)ex.push(j)})}balance(ex);
  draw()}
+function balance(ex){if(!$('lock').checked)return;var t=Math.max(2158,+$('tgt').value||2158),g=0;
+ var pool=[];mods.forEach(function(m,i){if(ex.indexOf(i)<0)pool.push(i)});if(!pool.length)return;
+ while(ho()>t&&g++<600){var c=pool.filter(function(i){return F[i]>3});if(!c.length)break;var b=c.reduce(function(a,i){return F[i]>F[a]?i:a},c[0]);F[b]--}
+ while(ho()+4<=t&&g++<1200){var c2=pool.filter(function(i){return F[i]<40});if(!c2.length)break;var b2=c2.reduce(function(a,i){return F[i]<F[a]?i:a},c2[0]);F[b2]++}}
+function syncSliders(){Array.prototype.forEach.call($('cungs').querySelectorAll('input'),function(r){if(r===document.activeElement)return;var v;
+ if(r.dataset.g){v=0;mods.forEach(function(m,i){if(m.g==r.dataset.g)v=Math.max(v,F[i])})}else v=EF[+r.dataset.e];r.value=v;if(r.nextSibling)r.nextSibling.textContent=v})}
 function ho(){var s=0;F.forEach(function(f){s+=4*f});EF.forEach(function(f){s+=8*f});return s}
 function hm(n){return H0+n*HF}
 function sliders(){var h='';cungs.forEach(function(g){var ids=[];mods.forEach(function(m,i){if(m.g==g)ids.push(i)});var mx=Math.max.apply(null,ids.map(function(i){return F[i]}));
@@ -102,7 +113,7 @@ function sliders(){var h='';cungs.forEach(function(g){var ids=[];mods.forEach(fu
    var mode=document.querySelector('input[name=mode]:checked').value;if(mode=='solo')mode='shift';var keep=document.querySelector('input[name=mode]:checked');
    var d=+r.value-F[mxi];ids.forEach(function(i){F[i]=Math.max(2,F[i]+d)});
    if(keep.value!='shift'){var st=par().S,q=ids.slice(),seen={};ids.forEach(function(i){seen[i]=1});while(q.length){var a=q.shift();NB[a].forEach(function(b){if(mods[b].g==r.dataset.g)return;if(F[b]>F[a]+st)F[b]=F[a]+st;else if(F[b]<F[a]-st)F[b]=F[a]-st;else return;if(!seen[b]){seen[b]=1;q.push(b)}})}}
-   drawNoSlide()}
+   balance(ids);drawNoSlide()}
   else setBlock('e',+r.dataset.e,+r.value)}})}
 var X0=3240,X1=3900,Y0=900,Y1=1420;
 var PT=null;
@@ -155,14 +166,14 @@ function stats(){var h=ho();$('ho').textContent=h.toLocaleString('vi-VN');$('ho'
  $('dan').textContent=(h*4).toLocaleString('vi-VN')+' người ('+(h>=2158?'đạt, dư '+(h-2158):'thiếu '+(2158-h))+' hộ)';
  var o='',w=[];cungs.forEach(function(g){var a=[];mods.forEach(function(m,i){if(m.g==g)a.push(F[i])});o+=g+': '+a.join(', ')+'\n'});o+='E (trái sang phải theo X): '+EF.join(', ')+'\nTổng hộ: '+h+'\nTầng ở cao '+HF+' m, trệt 4 m';$('out').value=o;
  var big=0;F.forEach(function(f){if(f>=13)big++});EF.forEach(function(f){if(f>=13)big++});$('warn').textContent=big?big+' khối ≥13 tầng ở (≥46 m): cần kiểm cạnh dài/hồi/SDĐ.':''}
-function drawNoSlide(){drawPlan();drawIso();drawSel();stats()}
+function drawNoSlide(){syncSliders();drawPlan();drawIso();drawSel();stats()}
 function draw(){sliders();drawNoSlide()}
 var leg='';for(var n=4;n<=30;n+=2)leg+='<i style="background:'+color(n)+'" title="'+n+'"></i>';$('leg').innerHTML=leg+'';
 function pick(e){var t=e.target;if(t.dataset&&t.dataset.k){sel={k:t.dataset.k,i:+t.dataset.i};drawSel();drawPlan();drawIso()}}
 $('plan').onclick=pick;$('plan').onmousedown=function(e){drag=e.clientX};$('iso').onclick=pick;
 var drag=null;$('iso').onmousedown=function(e){drag=e.clientX};window.onmouseup=function(){drag=null};
 window.onmousemove=function(e){if(drag!==null&&Math.abs(e.clientX-drag)>3){az+=(e.clientX-drag)*.4;drag=e.clientX;drawIso();drawPlan()}};
-['pT','pS','pB','pM','pE','pEs'].forEach(function(k){$(k).oninput=function(){var p=par();['T','S','B','M','E','Es'].forEach(function(q){$('v'+q).textContent=p[q]+(q=='B'?' m':'')})}});
+['pT','pS','pB','pD','pP','pM','pE','pEs'].forEach(function(k){$(k).oninput=function(){var p=par();['T','S','B','D','P','M','E','Es'].forEach(function(q){$('v'+q).textContent=p[q]+(q=='B'?' m':'')})}});
 $('auto').onclick=auto;
 Array.prototype.forEach.call(document.querySelectorAll('input[name=hf]'),function(r){r.onchange=function(){HF=+r.value;drawNoSlide()}});
 $('copy').onclick=function(){try{navigator.clipboard.writeText($('out').value).then(function(){$('cmsg').textContent='Đã sao chép'},function(){$('out').select();$('cmsg').textContent='Bôi đen sẵn, bấm Ctrl+C'})}catch(x){$('out').select();$('cmsg').textContent='Bôi đen sẵn, bấm Ctrl+C'}};

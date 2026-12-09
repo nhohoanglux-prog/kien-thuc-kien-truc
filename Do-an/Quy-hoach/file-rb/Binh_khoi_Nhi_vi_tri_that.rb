@@ -161,29 +161,32 @@ module PhucBinhKhoiNhi
     (0...n).map { |i| t = 2 * Math::PI * i / n; x = a * Math.cos(t); y = b * Math.sin(t); [cx + x * Math.cos(ang) - y * Math.sin(ang), cy + x * Math.sin(ang) + y * Math.cos(ang)] }
   end
 
-  def self.tang_don_nguyen(tmax, buoc, bac_m, tmin)
+  # Mỗi cung: nền = tmax - buoc * số bậc (bề rộng bac_m, theo hướng ra ngoài) tính từ khối ngoài nhất của cung;
+  # trong cung, khối ngoài hơn cao hơn, mỗi đơn nguyên kế giảm "doc" tầng (Phúc: A2, A6, B3 phải chia nhỏ bậc).
+  def self.tang_don_nguyen(tmax, buoc, bac_m, tmin, doc, per = 2)
+    pj = DON_NGUYEN.map { |nh, lp, _| d = HUONG[nh[0]]; c = Geo.centroid(lp); c[0] * d[0] + c[1] * d[1] }
+    mxl = {}
+    DON_NGUYEN.each_index { |i| l = DON_NGUYEN[i][0][0]; mxl[l] = pj[i] if mxl[l].nil? || pj[i] > mxl[l] }
     kq = {}
-    %w[A B].each do |lo|
-      d = HUONG[lo]
-      ds = DON_NGUYEN.each_index.select { |i| DON_NGUYEN[i][0][0] == lo }
-      pr = ds.map { |i| c = Geo.centroid(DON_NGUYEN[i][1]); c[0] * d[0] + c[1] * d[1] }
-      mx = pr.max
-      ds.each_with_index { |i, j| kq[i] = [tmin, tmax - buoc * ((mx - pr[j]) / bac_m).floor].max }
+    DON_NGUYEN.map { |x| x[0] }.uniq.each do |g|
+      ids = DON_NGUYEN.each_index.select { |i| DON_NGUYEN[i][0] == g }
+      base = tmax - buoc * ((mxl[g[0]] - ids.map { |i| pj[i] }.max) / bac_m).floor
+      ids.sort_by { |i| -pj[i] }.each_with_index { |i, r| kq[i] = [tmin, base - doc * (r / per)].max }
     end
     kq
   end
 
   def self.run
     model = Sketchup.active_model
-    kq = UI.inputbox(['Tầng ở cao nhất của đơn nguyên', 'Giảm mỗi bậc (tầng)', 'Bề rộng mỗi bậc (m)', 'Tầng ở thấp nhất', 'Ellipse giữa (tầng ở)', 'Ellipse giảm mỗi bậc (tầng)'],
-                     [16, 3, 50, 5, 24, 3], 'Bình khối Nhi: luật bậc thang')
+    kq = UI.inputbox(['Tầng ở cao nhất của đơn nguyên', 'Giảm mỗi bậc (tầng)', 'Bề rộng mỗi bậc (m)', 'Tầng ở thấp nhất', 'Giảm dọc cung (tầng mỗi bậc)', 'Số đơn nguyên mỗi bậc (cụm cùng cao)', 'Ellipse giữa (tầng ở)', 'Ellipse giảm mỗi bậc (tầng)'],
+                     [15, 3, 60, 5, 3, 2, 24, 3], 'Bình khối Nhi: luật bậc thang')
     return unless kq
-    tmax, buoc, bac, tmin, emid, estep = kq.map { |v| v.to_f }
-    tmax = tmax.to_i; buoc = buoc.to_i; tmin = tmin.to_i; emid = emid.to_i; estep = estep.to_i
+    tmax, buoc, bac, tmin, doc, per, emid, estep = kq.map { |v| v.to_f }
+    tmax = tmax.to_i; buoc = buoc.to_i; tmin = tmin.to_i; doc = doc.to_i; per = [per.to_i, 1].max; emid = emid.to_i; estep = estep.to_i
     if bac < 5 || tmax < 1 || tmin < 1 || emid < 1 || [tmax, emid].max > 60
       UI.messagebox('Số nhập không hợp lệ (bề rộng bậc >= 5 m, tầng từ 1 đến 60).'); return
     end
-    tn = tang_don_nguyen(tmax, buoc, bac, tmin)
+    tn = tang_don_nguyen(tmax, buoc, bac, tmin, doc, per)
     es = ELLIPSE.each_index.sort_by { |i| ELLIPSE[i][0] }   # sắp theo X: giữa = cao nhất
     th = {}; es.each_with_index { |i, j| th[i] = [1, emid - estep * (j - 2).abs].max }
     ho = tn.values.sum * 4 + th.values.sum * 8

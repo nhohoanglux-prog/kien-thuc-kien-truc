@@ -49,3 +49,9 @@ Nhãn: [Phúc] = Phúc nói; [File] = đo từ `Cơ_cấu_link_revit_new.dwg` (c
 - [Phúc] Việc bình khối quy hoạch/in 3D: LƯU vào kho này (quy hoạch, In-3D, CLAUDE.md), không để rời trong chat. File .rb, trang artifact, luật, số liệu đều có chỗ riêng.
 - [Phúc] Hình diagram/artifact phải đúng HƯỚNG NHÌN của ảnh SketchUp mình gửi (lô B trái, lô A phải, ellipse phía sau); nhãn chữ không được che số.
 - [Phúc] Tạo hình trước (cao thấp, bậc 3 tầng, biên cao nhất, ellipse giữa cao nhất đối xứng), rồi cân số hộ >= 2.158. Cung nào ở biên theo mũi tên vẽ trên ảnh (suy luận: A4/A6 góc ngoài).
+
+- [Phúc 10.12.2026] A2, A6, B3 đang cùng một độ cao, phải chia nhỏ bậc hơn -> [Claude] thêm bậc dọc theo cung (3 tầng/đơn nguyên, tính từ đầu ngoài nhất của cung); gốc từng cung vẫn theo bậc 3 tầng/100 m. Số cụ thể là mặc định thử, Phúc kéo chỉnh trong trang.
+
+- [Phúc 10.12.2026] Tổng hộ phải LUÔN cố định khi kéo: kéo một khối lên thì các khối khác bị ảnh hưởng theo. [Claude] làm công tắc "Khóa tổng hộ" trong trang kéo tầng: chọn khối cao nhất của phần còn lại để hạ (mỗi tầng = 4 hộ, ellipse 8), cách chọn khối bị hạ là quy ước tạm của Claude, chưa hỏi Phúc.
+
+- [Phúc 10.12.2026, ảnh khoanh 4 màu trên mô hình của Nho] [Claude] đọc luật: 4 mức cao (đỏ>vàng>cam>xanh), mỗi mức hơn kém 3 tầng; mỗi vòng màu là cụm 1–2 đơn nguyên cùng cao; cùng mức xuất hiện ở nhiều chỗ tách rời (mức theo khoảng cách tới biên, không theo cung). Áp: bậc theo cụm 2 đơn nguyên trong cung. Chưa đối chiếu được từng vòng màu với vị trí thật trong .dae của Nho (cần thêm dữ liệu).
