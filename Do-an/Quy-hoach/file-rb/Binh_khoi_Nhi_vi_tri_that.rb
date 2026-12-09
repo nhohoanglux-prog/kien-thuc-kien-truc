@@ -176,19 +176,36 @@ module PhucBinhKhoiNhi
     kq
   end
 
+  # SỐ TẦNG ĐÃ CHỐT (Phúc kéo trong trang kéo tầng rồi dán lại 10/12/2026 01:47; thứ tự = trái sang phải theo X trong từng cung).
+  CHOT = { 'A1' => [10, 10, 10, 10], 'A2' => [10, 10, 10, 10], 'A3' => [12, 12, 9, 9], 'A4' => [15, 15, 12], 'A5' => [12, 12],
+           'A6' => [12, 15, 15, 12], 'B1' => [15, 15, 12], 'B2' => [15, 12, 9], 'B3' => [9, 15, 12, 15, 12], 'E' => [14, 18, 24, 18, 14] }
+
+  def self.tang_chot
+    dem = Hash.new(0); tn = {}
+    DON_NGUYEN.each_with_index { |(nh, _, _), i| tn[i] = CHOT[nh][dem[nh]]; dem[nh] += 1 }
+    es = ELLIPSE.each_index.sort_by { |i| ELLIPSE[i][0] }
+    th = {}; es.each_with_index { |i, j| th[i] = CHOT['E'][j] }
+    [tn, th]
+  end
+
   def self.run
     model = Sketchup.active_model
-    kq = UI.inputbox(['Tầng ở cao nhất của đơn nguyên', 'Giảm mỗi bậc (tầng)', 'Bề rộng mỗi bậc (m)', 'Tầng ở thấp nhất', 'Giảm dọc cung (tầng mỗi bậc)', 'Số đơn nguyên mỗi bậc (cụm cùng cao)', 'Ellipse giữa (tầng ở)', 'Ellipse giảm mỗi bậc (tầng)'],
-                     [15, 3, 60, 5, 3, 2, 24, 3], 'Bình khối Nhi: luật bậc thang')
-    return unless kq
-    tmax, buoc, bac, tmin, doc, per, emid, estep = kq.map { |v| v.to_f }
-    tmax = tmax.to_i; buoc = buoc.to_i; tmin = tmin.to_i; doc = doc.to_i; per = [per.to_i, 1].max; emid = emid.to_i; estep = estep.to_i
-    if bac < 5 || tmax < 1 || tmin < 1 || emid < 1 || [tmax, emid].max > 60
-      UI.messagebox('Số nhập không hợp lệ (bề rộng bậc >= 5 m, tầng từ 1 đến 60).'); return
+    chot = UI.messagebox("Dùng SỐ TẦNG ĐÃ CHỐT của Phúc (10/12)?\nCó = dựng ngay. Không = nhập theo luật bậc thang.", MB_YESNO) == IDYES
+    if chot
+      tn, th = tang_chot
+    else
+      kq = UI.inputbox(['Tầng ở cao nhất của đơn nguyên', 'Giảm mỗi bậc (tầng)', 'Bề rộng mỗi bậc (m)', 'Tầng ở thấp nhất', 'Giảm dọc cung (tầng mỗi bậc)', 'Số đơn nguyên mỗi bậc (cụm cùng cao)', 'Ellipse giữa (tầng ở)', 'Ellipse giảm mỗi bậc (tầng)'],
+                       [15, 3, 60, 5, 3, 2, 24, 3], 'Bình khối Nhi: luật bậc thang')
+      return unless kq
+      tmax, buoc, bac, tmin, doc, per, emid, estep = kq.map { |v| v.to_f }
+      tmax = tmax.to_i; buoc = buoc.to_i; tmin = tmin.to_i; doc = doc.to_i; per = [per.to_i, 1].max; emid = emid.to_i; estep = estep.to_i
+      if bac < 5 || tmax < 1 || tmin < 1 || emid < 1 || [tmax, emid].max > 60
+        UI.messagebox('Số nhập không hợp lệ (bề rộng bậc >= 5 m, tầng từ 1 đến 60).'); return
+      end
+      tn = tang_don_nguyen(tmax, buoc, bac, tmin, doc, per)
+      es = ELLIPSE.each_index.sort_by { |i| ELLIPSE[i][0] }   # sắp theo X: giữa = cao nhất
+      th = {}; es.each_with_index { |i, j| th[i] = [1, emid - estep * (j - 2).abs].max }
     end
-    tn = tang_don_nguyen(tmax, buoc, bac, tmin, doc, per)
-    es = ELLIPSE.each_index.sort_by { |i| ELLIPSE[i][0] }   # sắp theo X: giữa = cao nhất
-    th = {}; es.each_with_index { |i, j| th[i] = [1, emid - estep * (j - 2).abs].max }
     ho = tn.values.sum * 4 + th.values.sum * 8
     if ho < 2158 && UI.messagebox("Tổng #{ho} hộ, THIẾU so với 2158 hộ. Vẫn dựng?", MB_YESNO) != IDYES
       return
