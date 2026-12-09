@@ -176,8 +176,8 @@ module PhucBinhKhoiNhi
     kq
   end
 
-  # SỐ TẦNG ĐÃ CHỐT (Phúc kéo trong trang kéo tầng rồi dán lại 10/12/2026 01:47; thứ tự = trái sang phải theo X trong từng cung).
-  CHOT = { 'A1' => [10, 10, 10, 10], 'A2' => [10, 10, 10, 10], 'A3' => [12, 12, 9, 9], 'A4' => [15, 15, 12], 'A5' => [12, 12],
+  # SỐ TẦNG ĐÃ CHỐT (Phúc kéo trong trang kéo tầng rồi dán lại 10/12/2026 01:52; thứ tự = trái sang phải theo X trong từng cung).
+  CHOT = { 'A1' => [10, 10, 7, 7], 'A2' => [10, 10, 10, 7], 'A3' => [12, 12, 9, 9], 'A4' => [15, 15, 12], 'A5' => [12, 12],
            'A6' => [12, 15, 15, 12], 'B1' => [15, 15, 12], 'B2' => [15, 12, 9], 'B3' => [9, 15, 12, 15, 12], 'E' => [14, 18, 24, 18, 14] }
 
   def self.tang_chot
