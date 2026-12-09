@@ -109,6 +109,13 @@ module PhucBinhKhoiNhi
   end
 
 
+  # HÀNH LANG NỐI ELLIPSE (Phúc vẽ vòng xanh 10/12): vòng ngoài = lân cận 7 m quanh ellipse, nối bằng cổ hẹp (đóng 9 m).
+  # SUY LUẬN [Claude] từ ảnh: chưa lấy đúng đường CAD. [vòng ngoài, thứ hạng theo X của các ellipse trong cụm: 0 = trái nhất]
+  HANH_LANG = [
+    [[[3421.54, 1068.88], [3422.75, 1065.11], [3425.06, 1061.33], [3427.92, 1058.39], [3432.15, 1055.57], [3435.98, 1053.97], [3447.49, 1051.73], [3449.73, 1050.25], [3451.85, 1047.39], [3452.62, 1044.81], [3452.40, 1041.25], [3446.01, 1030.78], [3444.85, 1026.83], [3444.58, 1023.17], [3445.15, 1019.27], [3446.62, 1015.58], [3449.04, 1012.14], [3451.98, 1009.51], [3459.06, 1006.12], [3466.80, 1005.16], [3475.20, 1006.50], [3485.49, 1010.83], [3488.98, 1010.67], [3491.41, 1009.68], [3494.02, 1007.36], [3495.54, 1004.22], [3495.09, 993.52], [3497.02, 986.46], [3499.21, 983.17], [3501.90, 980.62], [3508.07, 977.60], [3515.18, 976.94], [3522.90, 978.74], [3530.12, 982.90], [3535.88, 988.74], [3540.16, 996.94], [3541.24, 1004.59], [3540.66, 1008.67], [3539.39, 1012.11], [3535.31, 1017.43], [3529.13, 1020.92], [3522.47, 1021.91], [3514.80, 1020.56], [3504.48, 1015.58], [3501.89, 1015.38], [3498.56, 1016.27], [3495.81, 1018.34], [3494.05, 1021.30], [3493.21, 1032.62], [3491.62, 1036.54], [3488.97, 1040.13], [3482.62, 1044.57], [3477.54, 1046.20], [3470.33, 1047.18], [3466.06, 1050.17], [3464.28, 1054.15], [3464.35, 1057.65], [3469.80, 1067.31], [3470.82, 1071.10], [3470.97, 1075.05], [3470.20, 1078.94], [3468.57, 1082.54], [3463.28, 1088.33], [3457.63, 1091.44], [3450.38, 1093.18], [3443.88, 1093.18], [3436.50, 1091.47], [3430.72, 1088.53], [3425.49, 1083.79], [3422.44, 1078.58], [3421.22, 1072.83]], [0, 1, 2]],
+    [[[3554.65, 983.36], [3550.87, 982.43], [3546.42, 980.18], [3540.24, 974.21], [3537.49, 969.63], [3535.81, 965.30], [3534.48, 955.49], [3535.18, 950.08], [3536.41, 946.18], [3538.44, 942.35], [3541.10, 939.13], [3545.02, 936.20], [3548.67, 934.71], [3553.65, 934.09], [3559.17, 935.09], [3564.00, 937.53], [3568.44, 941.44], [3571.91, 946.33], [3574.31, 951.87], [3575.57, 957.63], [3576.28, 965.71], [3578.04, 968.67], [3580.02, 970.34], [3583.24, 971.56], [3586.68, 971.48], [3595.18, 967.60], [3600.96, 966.80], [3606.75, 967.97], [3611.82, 971.07], [3615.74, 975.79], [3618.16, 981.59], [3619.04, 987.60], [3618.33, 995.11], [3617.03, 999.41], [3614.59, 1004.41], [3611.95, 1008.05], [3608.20, 1011.64], [3604.36, 1014.04], [3600.67, 1015.42], [3596.77, 1016.01], [3592.56, 1015.67], [3589.04, 1014.53], [3585.66, 1012.52], [3582.81, 1009.83], [3580.48, 1006.46], [3577.91, 999.14], [3577.44, 987.32], [3575.27, 983.50], [3572.39, 981.48], [3568.94, 980.71], [3566.31, 981.05], [3558.58, 983.44]], [3, 4]]
+  ]
+
   def self.add_poly(ents, loop2, z)
     ents.add_face(loop2.map { |x, y| Geom::Point3d.new(x * M, y * M, z * M) })
   end
@@ -150,6 +157,28 @@ module PhucBinhKhoiNhi
       tg.entities.grep(Sketchup::Face).each { |f| f.material = mats[:kt] }
     end
     g
+  end
+
+  # sàn có lỗ: mặt ngoài trừ các ellipse (lỗ), dày z0..z1
+  def self.san_lo(ents, ngoai, lo, z0, z1)
+    fo = add_poly(ents, ngoai, z0); return unless fo
+    lo.each { |l| fi = add_poly(ents, l, z0); fi.erase! if fi && fi.valid? }
+    fo = ents.grep(Sketchup::Face).find { |f| f.valid? && f.normal.z.abs > 0.9 && (f.bounds.min.z - z0 * M).abs < 0.01 && f.loops.size > 1 }
+    return unless fo
+    fo.reverse! if fo.normal.z < 0
+    fo.pushpull((z1 - z0) * M)
+  end
+
+  def self.hanh_lang(model, th)
+    g = model.active_entities.add_group; g.name = 'CCNhi hành lang nối ellipse'; g.set_attribute('PhucBinhKhoiNhi', 'ok', true)
+    n = 0
+    es = ELLIPSE.each_index.sort_by { |i| ELLIPSE[i][0] }
+    HANH_LANG.each do |ngoai, hang|
+      ids = hang.map { |r| es[r] }
+      lo = ids.map { |i| Geo.offset(ellipse_loop(*ELLIPSE[i]), GO_NHO) }
+      (0..ids.map { |i| th[i] }.min).each { |k| z = H0 + k * HF; sub = g.entities.add_group; sub.name = "sàn hành lang tầng #{k}"; san_lo(sub.entities, ngoai, lo, z - GO_DAY, z); n += 1 }
+    end
+    n
   end
 
   def self.vat_lieu(model)
@@ -220,9 +249,10 @@ module PhucBinhKhoiNhi
       ELLIPSE.each_with_index do |(cx, cy, a, b, ang), i|
         n += 1 if dung(model, ellipse_loop(cx, cy, a, b, ang), :ellipse, ang, th[i], "E#{i + 1}", mats)
       end
+      nh = UI.messagebox('Thêm HÀNH LANG nối các ellipse (sàn dày 0,5 m ở từng tầng, theo vòng xanh Phúc vẽ)?', MB_YESNO) == IDYES ? hanh_lang(model, th) : 0
       model.commit_operation
       cao = tn.values.uniq.sort.reverse.join('/')
-      msg = "Đã dựng #{n} khối. Tổng #{ho} hộ (cần >= 2158). Các mức tầng đơn nguyên: #{cao}; ellipse: #{th.values.sort.reverse.join('/')}."
+      msg = "Đã dựng #{n} khối#{nh > 0 ? " + #{nh} sàn hành lang" : ''}. Tổng #{ho} hộ (cần >= 2158). Các mức tầng đơn nguyên: #{cao}; ellipse: #{th.values.sort.reverse.join('/')}."
       msg += " Đã ẩn #{hoc} nhóm dựng lần trước." if hoc > 0
       puts msg; Sketchup.status_text = msg
       UI.messagebox(msg + "\nNhấn Zoom Extents nếu chưa thấy.")
