@@ -21,3 +21,7 @@
 - [Claude] Tổng khoảng 1,1 triệu tam giác, SketchUp có thể nặng; ẩn nhóm khi không cần xem.
 
 ![80 căn](hinh/biet-thu-80-can.png)
+
+
+## Sửa khung lô biệt thự theo nhà (10.12.2026, mặt bằng mới)
+- [File] 80 lô "lô_bt_2" ghép 1-1 với 80 biệt thự 3D (sai số 0,002 m); khung + nét 2D nhà lệch nhà 3D trung bình 0,15 m (tối đa 0,153 m), xoay <= 0,2 độ (bỏ qua). Phúc chọn: giữ nhà, dịch khung lô. Bảng dịch nhúng trong file-rb/Binh_khoi_Nhi_mat_bang_moi.rb (BT_LO). CHƯA chạy trên SketchUp thật.

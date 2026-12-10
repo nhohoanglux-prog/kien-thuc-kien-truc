@@ -67,3 +67,20 @@ Nhãn: [Phúc] = Phúc nói; [File] = đo từ `Cơ_cấu_link_revit_new.dwg` (c
 - [Phúc 10.12.2026 01:52] Cập nhật số chốt: A1 10,10,7,7; A2 10,10,10,7 (các cung khác giữ như 01:47). [Claude] cộng tay: 374 tầng-đơn nguyên x 4 = 1.496 hộ + ellipse 88 tầng x 8 = 704 hộ = 2.200 hộ, 8.800 dân chung cư + 824 dân LK/BT = 9.624 dân so với ngưỡng 9.454 (đạt, dư 170 người = 42 hộ chung cư). Trang kéo tầng ghi 2.224, lệch 24 hộ, chưa tìm ra nguyên nhân.
 
 - [Phúc 10.12.2026 01:53] Ảnh vòng xanh quanh ellipse = hành lang/vành nối các ellipse (cụm 3 trái + cụm 2 phải), phải có trong file .rb. [Claude] làm: sàn dày 0,5 m ở từng tầng tới tầng của ellipse thấp nhất trong cụm, vòng ngoài suy luận từ ảnh (lân cận 7 m, đóng 9 m; 5.096 m2 và 3.344 m2). Chưa biết hành lang thật có sàn ở MỌI tầng hay chỉ tầng trệt: cần Phúc xác nhận. [Claude] số hộ với số chốt 01:52: 2.200 hộ, dư 42 hộ so với 2.158 (tương đương 5 tầng ellipse, mỗi tầng 8 hộ).
+
+
+## Mặt bằng mới của Nhi (10.12.2026 11:44) - file CHUẨN_BỊ_FILE_IN_3D_NHIasasasdsad.dae
+- [File] CAD mới: lô 1 = 21 đơn nguyên; lô 2 = 9 đơn nguyên cung + 3 ellipse (853 m2, thay 5 ellipse cũ); lô 3 = 11 đơn nguyên. Tổng 41 đơn nguyên + 3 ellipse. Chưa có bình khối chung cư trong file (chỉ nét CAD).
+- [Phúc] Số hồng Nhi ghi trên mặt bằng = TẦNG MAX cho cụm đó; chung cư dựng lại toàn bộ từ CAD mới; xuất file .rb.
+- [Claude, SUY LUẬN] Đọc số hồng từ ảnh (nhiều số khó đọc, cột "tầng max" trong DON_NGUYEN cần Phúc soát; ảnh đối chiếu KiemTra_tang_max_mat_bang_moi.png). Lô 3: "max 10 tầng" gán cho nửa trên, "max 14" nửa dưới. Ellipse 18/28/21 (số "21" có thể là 27).
+- [Claude] Tầng dựng = max(5, tầng max - 3 x số bậc 60 m từ khối ngoài nhất của lô; hướng ra ngoài lô1 = (-1,1)/căn2, lô2-3 = -Y). Kết quả 2.332 hộ (đơn nguyên x4 + ellipse x8) >= 2.158, dư 174. Nếu cộng toàn bộ tầng max: 2.820 hộ.
+- [Claude] LK 126 + BT 80 giữ nguyên (chưa đếm lại trong file mới).
+
+- [Phúc 10.12.2026 12:01] Bản chất: tạo 1 đơn nguyên chuẩn rồi duplicate, xoay, thêm tầng; không dựng từng vòng CAD. Khe hẹp cắt mất một khúc mặt bằng là sai; cục dư ở góc phải cắt.
+- [Claude] v2: 3 khuôn (420 m2, đầu cung 305, 280), IoU khớp CAD 0,95-1,0; lấp khe; bỏ L2-43 (tam giác thừa chồng lên L2-14, L2-47). Còn 40 đơn nguyên, 2.284 hộ (dư 126 so với 2.158). Tam giác nét CAD ở đầu cung (Phúc khoanh) là nét 2D có sẵn trong CAD, file .rb không đụng.
+
+- [Phúc 10.12.2026 12:37] Giới hạn tầng của Nhi (vd 15) TÍNH CẢ TẦNG TRỆT: trệt + 14 tầng ở. v3: tầng ở = max(5, số ghi - 1 - 3 x số bậc 70 m); ellipse 17/27/20 tầng ở; tổng 2.244 hộ (dư 86). Bậc 60 m chỉ ra 2.112 (thiếu) nên [Claude] nới lên 70 m.
+
+- [Phúc 10.12.2026 12:40] Muốn đánh dấu tầng 5, 10, 15... bằng màu đỏ để dễ đếm. [Claude] v4: gờ sàn đỏ (nhô 0,9 m, dày 0,9 m) ở các tầng đó; tầng đếm cả trệt (trệt = tầng 1).
+
+- [Phúc 10.12.2026 12:49] Muốn hoán đổi 2 đơn nguyên mà vẫn đúng hướng, góc, mặt bằng (không phải xoá rồi xoay lại). [Claude, HIỂU] v5: mọi đơn nguyên là copy của cùng khuôn nên hoán đổi = đổi số tầng; chọn đúng 2 khối rồi chạy file. Khối dựng bằng bản cũ chưa có dữ liệu, phải dựng lại 1 lần.

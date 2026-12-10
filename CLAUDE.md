@@ -9,3 +9,4 @@
 - Đồ án quy hoạch: số liệu và luật ở Do-an/Quy-hoach/chung-cu.md, file .rb ở file-rb/, đánh dấu [Phúc]/[File]/[Claude]. Code Ruby: theo Ponytail (nhỏ nhất làm đủ việc, mỗi script có một phép tự kiểm, ghi "shortcut: ..."), chạy `ruby -c` trước khi giao, nói rõ nếu chưa chạy trên SketchUp thật.
 - Graphify (`pip install --break-system-packages graphifyy`): dùng cho thư mục nhiều file code, `graphify update <thư mục>` rồi `graphify query "<câu>" --budget 400`; chạy trên bản sao trong /tmp.
 - Phúc làm cả với Gemini: đầu phiên đọc He-thong/nhat-ky/chuyen-giao/ (3–5 file mới nhất) và git log, đối chiếu rồi tự làm tiếp; cuối đợt tạo thêm một file chuyển giao theo mẫu trong README của thư mục đó.
+- Dựng bình khối chung cư: đọc phần "QUY TẮC DỰNG BÌNH KHỐI CHUNG CƯ" cuối Do-an/Quy-hoach/chung-cu.md trước (hình = copy module có hốc, tầng tính cả trệt, tối thiểu 7 tầng, kề lệch <= 3, gờ nhô 500 mm nhưng khe hốc >= 1,0 m, gờ đỏ mỗi 5 tầng).
