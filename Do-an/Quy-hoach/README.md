@@ -1,5 +1,7 @@
 # Đồ án quy hoạch
 
+⛔🔴 **LUẬT ĐỎ (Phúc, 13.12.2026):** mặc định Phúc đã chạy file mới nhất AI giao (trừ khi Phúc nói chưa); cái Phúc không nhắc = đã OK, không đụng, không dựng lại; bản sau chỉ làm đúng cái được nhắc (.rb là file vá). Đủ 7 điều: `He-thong/quy-tac/luat-do-chi-sua-cai-duoc-nhac.md`.
+
 Thư mục gom mọi thứ của đồ án quy hoạch, để mở ở project nào cũng dựa vào được.
 
 **Cách dùng ở project khác:** nói với Claude: *"Đọc Do-an/Quy-hoach/README.md trong kho kien-thuc-kien-truc rồi làm tiếp"*.

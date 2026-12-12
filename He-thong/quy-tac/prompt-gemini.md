@@ -1,5 +1,7 @@
 # Prompt cho Gemini (dán vào đầu chat Gemini, hoặc lưu thành skill/thông tin cá nhân trong Gemini)
 
+⛔🔴 **LUẬT ĐỎ (Phúc, 13.12.2026):** mặc định Phúc đã chạy file mới nhất AI giao (trừ khi Phúc nói chưa); cái Phúc không nhắc = đã OK, không đụng, không dựng lại; bản sau chỉ làm đúng cái được nhắc (.rb là file vá). Đủ 7 điều: `He-thong/quy-tac/luat-do-chi-sua-cai-duoc-nhac.md`.
+
 Cập nhật 10.12.2026. Gem trên tài khoản cá nhân đã chỉ đọc từ 17.11.2026 và bị gỡ 17.12.2026 (nguồn: ai-toolbox.co, tóm tắt thông báo của Google); dùng skill của Gemini hoặc dán đầu mỗi chat.
 
 ```

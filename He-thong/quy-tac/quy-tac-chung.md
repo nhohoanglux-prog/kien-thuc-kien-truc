@@ -1,5 +1,7 @@
 # Quy tắc chung của Phúc (áp dụng mọi project)
 
+⛔🔴 **LUẬT ĐỎ (Phúc, 13.12.2026):** mặc định Phúc đã chạy file mới nhất AI giao (trừ khi Phúc nói chưa); cái Phúc không nhắc = đã OK, không đụng, không dựng lại; bản sau chỉ làm đúng cái được nhắc (.rb là file vá). Đủ 7 điều: `He-thong/quy-tac/luat-do-chi-sua-cai-duoc-nhac.md`.
+
 - Trả lời tiếng Việt có dấu.
 - Hỏi 4–5 câu làm rõ trước khi làm việc mới.
 - Ghi nguồn; phần nào là suy luận của Claude thì nói rõ.

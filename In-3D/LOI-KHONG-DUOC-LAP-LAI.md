@@ -1,5 +1,7 @@
 # ⛔ IN 3D: LỖI KHÔNG ĐƯỢC LẶP LẠI
 
+⛔🔴 **LUẬT ĐỎ (Phúc, 13.12.2026):** mặc định Phúc đã chạy file mới nhất AI giao (trừ khi Phúc nói chưa); cái Phúc không nhắc = đã OK, không đụng, không dựng lại; bản sau chỉ làm đúng cái được nhắc (.rb là file vá). Đủ 7 điều: `He-thong/quy-tac/luat-do-chi-sua-cai-duoc-nhac.md`.
+
 > **[Phúc, 08.12.2026]** "Những cái lỗi sai này mình không bao giờ muốn gặp lại." Sửa một lần rất mất thời gian.
 > **Claude: đọc hết file này TRƯỚC khi đụng vào bất kỳ file in nào.**
 

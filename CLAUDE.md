@@ -1,4 +1,6 @@
 # kien-thuc-kien-truc (kho công khai): ghi chú cho Claude
+
+⛔🔴 **LUẬT ĐỎ (Phúc, 13.12.2026):** mặc định Phúc đã chạy file mới nhất AI giao (trừ khi Phúc nói chưa); cái Phúc không nhắc = đã OK, không đụng, không dựng lại; bản sau chỉ làm đúng cái được nhắc (.rb là file vá). Đủ 7 điều: `He-thong/quy-tac/luat-do-chi-sua-cai-duoc-nhac.md`.
 - Trả lời Phúc bằng tiếng Việt có dấu. Luôn ghi nguồn, nói rõ đâu là suy luận. Không xóa file của Phúc.
 - Kho này CÔNG KHAI: không đưa vào đây mật khẩu, token, email, số điện thoại, thông tin thực tập hay tài khoản AI, dữ liệu riêng của người khác. Nghi ngờ thì hỏi Phúc.
 - Phần riêng tư (thực tập, tài khoản, prompt cá nhân, trang tổng) nằm ở kho riêng `nhohoanglux-prog/KienThucKienTruc`. Claude gắn được cả hai kho; Gemini mỗi chat chỉ nhập một kho.
