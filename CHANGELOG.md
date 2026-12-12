@@ -1,4 +1,5 @@
 # Nhật ký thay đổi
+- 2026-12-13: Tool web SKP: thêm bản tóm tắt .txt cho Claude đọc và DAE không nén.
 - 2026-12-13: Tool web Đổi SKP sang DAE: nhận nhiều file, tách riêng hoặc gộp một file.
 
 - 2026-12-10: Đồng bộ từ kho riêng: file-rb/Binh_khoi_Nhi_mat_bang_moi.rb v11 (mặt bằng mới, module có hốc, gờ 500 mm, khe hốc >= 1,0 m), chung-cu.md (QUY TẮC DỰNG BÌNH KHỐI), thap-tang.md.
