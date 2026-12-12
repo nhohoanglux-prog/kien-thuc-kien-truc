@@ -44,3 +44,5 @@ Hồ sơ `minimal` gồm rules-core, agents-core, commands-core, platform-config
 - Suy luận riêng: rules cho Dart, Kotlin, Swift... không liên quan việc kiến trúc; nếu bị nạp mỗi phiên thì tốn token vô ích. Cài xong nên kiểm bằng `/context`.
 - (10.12.2026, bổ sung) Gói npm ecc-universal 2.2.3 KHÁC mã trên GitHub main (agents 10, commands 21, rules 8, manifests 7 chỗ lệch) dù cùng file VERSION. Quét lại bản npm: agents/commands/rules vẫn 100/100 (22/13/21 cờ, cùng loại). 7 skill chọn thử: 22/100 MEDIUM, không có cờ HIGH. Script cài chỉ gọi `git rev-parse`, không gọi mạng. Dry-run hồ sơ minimal: 1.200 thao tác (122 file rules, 68 agent, 94 lệnh); rules theo ngôn ngữ có `paths:` nên chỉ nạp khi mở file khớp (đọc từ frontmatter). Chưa đo token thực.
 
+## openskp 1.8.0 (12.12.2026, thư viện đọc .skp, MIT)
+Quét `skillspector --no-llm` gói npm: 19/100 LOW, không có cờ HIGH; cờ nằm ở README và package.json (phiên bản không ghim). Tìm trong `dist/index.mjs` không thấy fetch, XMLHttpRequest, WebSocket, eval, child_process. Kết luận: CẨN THẬN nhẹ (định dạng .skp được dịch ngược, có thể đọc thiếu). Dùng trong tool web, ghim đúng bản 1.8.0.
