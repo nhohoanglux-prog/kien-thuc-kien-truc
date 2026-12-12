@@ -4,7 +4,7 @@ Mọi tool của Phúc, chia theo nơi chạy. Khi nói "tool web" hay "tool tr�
 
 | Loại | Tool | Chạy ở đâu | Mã nguồn |
 |---|---|---|---|
-| Web | Đổi SKP/SKB sang DAE (SketchUp) | Trang "Kiến thức kiến trúc" > Công cụ | `BoToolSketchUp/Web/skp-sang-dae/` |
+| Web | Đổi SKP/SKB sang DAE, một hoặc nhiều file, tách hoặc gộp (SketchUp) | Trang "Kiến thức kiến trúc" > Công cụ | `BoToolSketchUp/Web/skp-sang-dae/` |
 | Trên máy | Bộ Tool SketchUp | Trong SketchUp | kho `nhohoanglux-prog/BoToolSketchUp` (`MaNguon/`) |
 | Trên máy | Bộ Tool Photoshop | Trong Photoshop | kho `nhohoanglux-prog/BoToolPhotoshop` |
 
