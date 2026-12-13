@@ -48,7 +48,7 @@ module PhucCatNuoc
     model.commit_operation
 
     # phép tự kiểm: diện tích đất còn lại phải đúng như tính
-    UI.messagebox((area - 657.6).abs < 8 ? "Xong: đã cắt nước, còn {area.round} ha đất." : "Kiểm lại: còn {area.round} ha, dự tính 658 ha. Sai thì bấm Ctrl+Z.")
+    UI.messagebox((area - 657.6).abs < 8 ? "Xong: đã cắt nước, còn #{area.round} ha đất." : "Kiểm lại: còn #{area.round} ha, dự tính 658 ha. Sai thì bấm Ctrl+Z.")
   end
 end
 PhucCatNuoc.run
