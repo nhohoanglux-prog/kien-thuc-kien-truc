@@ -26,7 +26,7 @@
 
 ## Phương án NHI: bình khối chung cư (10.12.2026)
 Nhãn: [Phúc] = Phúc nói; [File] = đo từ `Cơ_cấu_link_revit_new.dwg` (của Nhi); [Claude] = suy luận. File DAE gốc (hai file đầu) là của Nho, không dùng cho Nhi.
-- [Phúc] Ranh tính dân theo đề **26,47 ha** (CAD đo 26,79 ha). 1 đơn nguyên = 4 hộ/tầng; 1 ellipse = 8 hộ/tầng (5 ellipse = 40 hộ/tầng); 4 người/hộ.
+- [Phúc] Ranh tính dân theo đề **26,47 ha** (CAD đo 26,79 ha). 13.12.2026 Phúc xác nhận lại: 26,47 ha là số đúng của đề. 1 đơn nguyên = 4 hộ/tầng; 1 ellipse = 8 hộ/tầng (5 ellipse = 40 hộ/tầng); 4 người/hộ.
 - [Phúc] Ellipse công trình là vòng trong (35,9 × 26,7 m, ≈ 753 m²); vòng ngoài 44,6 × 33,2 m chỉ là lối đi, hành lang, ban công.
 - [File] 32 đơn nguyên (lô phải 21 gồm 6 cung 4+4+3+4+2+4; lô trái 11 gồm 3 cung 5+3+3) + 5 ellipse (cụm 3 và cụm 2). Đơn nguyên ≈ 23,0 × 29,3 m, ≈ 418–438 m² theo nét ngoài.
 - [Claude, tính] Dân: 264.700 ÷ 28 = 9.453,6 → 9.454; LK 126 + BT 80 = 824 dân; chung cư ≥ 8.630 dân = 2.158 hộ = 540 tầng-đơn nguyên. Phương trình: 4 × Σ tầng ở (32 đơn nguyên) + 8 × Σ tầng ở (5 ellipse) ≥ 2.158 hộ.
