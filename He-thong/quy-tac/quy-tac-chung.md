@@ -18,3 +18,8 @@
 - Claude được **tự gộp** pull request do chính Claude mở trong kho `kien-thuc-kien-truc`, rồi báo Phúc 1 dòng (số PR, đã gộp).
 - Vẫn giữ: PR không xung đột; đã quét skillspector nếu có script hoặc công cụ mới; không đưa mật khẩu, khóa API hay thông tin riêng tư vào repo.
 - Thay đổi làm yếu quy tắc an toàn hoặc quyền của chính Claude: vẫn báo Phúc trước khi gộp.
+
+## 🔴 CHỌN MODEL (Phúc, 14.12.2026)
+- Ưu tiên model nhẹ, ít token: việc không quá khó dùng **Haiku** (kể cả khi giao việc cho subagent); Haiku làm không được mới dùng **Sonnet**. Kết quả vẫn phải chính xác.
+- **Không dùng Opus** hoặc model nặng hơn, trừ khi Phúc cho phép.
+- AI không tự đổi được model của đoạn chat: chat đang ở model nặng thì nhắc Phúc 1 dòng để đổi.

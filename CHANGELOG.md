@@ -8,6 +8,9 @@
 - 2026-12-12: Bộ tool tổng và tool web Đổi SKP/SKB sang DAE.
 - 2026-12-13: Thêm Xưởng File (bộ tool nén, đổi file) vào bộ tool tổng.
 ## 2026-12-14
+- Quy tắc chọn model; khối bối cảnh xa cho đồ án quy hoạch.
+
+## 2026-12-14
 - Đồ án quy hoạch: trả lại đất khúc kênh bị cắt nhầm trên bản đồ nền.
 
 ## 2026-12-14
