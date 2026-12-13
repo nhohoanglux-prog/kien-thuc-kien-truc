@@ -7,6 +7,9 @@
 - 2026-12-10: AGENTS.md, GEMINI.md, thư mục chuyển giao giữa các AI (He-thong/nhat-ky/chuyen-giao/), prompt-gemini.md.
 - 2026-12-12: Bộ tool tổng và tool web Đổi SKP/SKB sang DAE.
 - 2026-12-13: Thêm Xưởng File (bộ tool nén, đổi file) vào bộ tool tổng.
+## 2026-12-14
+- Đồ án quy hoạch: cắt bù sông rạch trên bản đồ nền.
+
 ## 2026-12-13 (cắt nước bản đồ)
 - Đồ án quy hoạch: thêm file-rb/cat_nuoc_ban_do.rb (cắt sông, biển khỏi bản đồ nền để D5 đặt mặt nước; chưa chạy trên SketchUp thật).
 
