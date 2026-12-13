@@ -11,6 +11,7 @@ Phúc nói "tìm trong Kiến thức kiến trúc" thì đọc file này rồi c
 | Công cụ | Bộ tool tổng (tool web và tool trên máy); tool web Đổi SKP sang DAE | `Cong-cu/README.md` | 12.12.2026 |
 | Công cụ | SketchUp | kho `nhohoanglux-prog/BoToolSketchUp` (đọc CLAUDE.md, CHANGELOG.md); cách cập nhật: `Cong-cu/SketchUp/` | 08.12.2026 |
 | Công cụ | Photoshop | `Cong-cu/Photoshop/`; kho `nhohoanglux-prog/BoToolPhotoshop` | 26.11.2026 |
+| Soạn thảo văn bản | | `He-thong/quy-tac/soan-thao-van-ban.md`: tạo sẵn, KHÔNG tự gửi | 14.12.2026 |
 | Quy tắc, plugin/MCP, skill | | `He-thong/`, đọc `He-thong/MUC-LUC.md`; công cụ đã duyệt: `He-thong/cong-cu/cong-cu-da-duyet.md` | 10.12.2026 |
 | Cho AI khác (Gemini, Codex) | | `AGENTS.md`, `GEMINI.md`; chuyển giao: `He-thong/nhat-ky/chuyen-giao/`; prompt dán vào Gemini: `He-thong/quy-tac/prompt-gemini.md` | 10.12.2026 |
 

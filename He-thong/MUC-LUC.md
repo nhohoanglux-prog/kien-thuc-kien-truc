@@ -3,6 +3,7 @@
 Đường dẫn tính từ `He-thong/`. Viết tiếng Việt có dấu. Kho công khai: không đưa mật khẩu, token, thông tin cá nhân.
 
 ## A. Quy tắc
+- **Soạn thảo văn bản** (tạo sẵn, không tự gửi): `quy-tac/soan-thao-van-ban.md`
 - `quy-tac/quy-tac-chung.md`: quy tắc làm việc chung và gộp pull request.
 - `quy-tac/bai-hoc-sai-lam.md`: những lỗi đã gặp, đọc để khỏi lặp lại.
 - `quy-tac/prompt-gemini.md`: đoạn dán vào đầu chat Gemini.
