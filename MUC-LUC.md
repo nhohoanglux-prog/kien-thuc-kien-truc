@@ -15,5 +15,6 @@ Phúc nói "tìm trong Kiến thức kiến trúc" thì đọc file này rồi c
 | Công cụ | Dựng bối cảnh địa hình (link SketchUp) | `Cong-cu/Dung-boi-canh-dia-hinh/`; skill `He-thong/skills/dung-boi-canh-dia-hinh/` | 14.12.2026 |
 | Quy tắc, plugin/MCP, skill | | `He-thong/`, đọc `He-thong/MUC-LUC.md`; công cụ đã duyệt: `He-thong/cong-cu/cong-cu-da-duyet.md` | 10.12.2026 |
 | Cho AI khác (Gemini, Codex) | | `AGENTS.md`, `GEMINI.md`; chuyển giao: `He-thong/nhat-ky/chuyen-giao/`; prompt dán vào Gemini: `He-thong/quy-tac/prompt-gemini.md` | 10.12.2026 |
+| Công cụ | Revit + AI (MCP) | `Cong-cu/Revit/` | 14.12.2026 |
 
 Ghi chú: Phúc còn một kho riêng tư (không công khai) do Claude giữ. Việc nào thuộc phần đó thì không có trong kho này; đừng đoán nội dung.
