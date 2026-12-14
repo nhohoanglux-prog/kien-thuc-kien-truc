@@ -24,3 +24,5 @@ Chủ kho: Phúc (Đinh Nho Hoàng Phúc), sinh viên kiến trúc và chủ stu
 
 ## Cập nhật kho
 Có thông tin, quyết định, file mới thì ghi đúng mục, cập nhật dòng và ngày trong `MUC-LUC.md`, thêm một dòng vào `CHANGELOG.md`. Làm trên nhánh riêng, mở pull request. Chi tiết nằm trong `CLAUDE.md` (viết cho Claude, đọc thêm nếu cần).
+
+Chia việc giữa Claude và Gemini: `He-thong/quy-tac/phan-viec-claude-gemini.md`.
