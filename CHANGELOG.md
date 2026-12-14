@@ -1,4 +1,5 @@
 # Nhật ký thay đổi
+- 2026-12-14: Thêm Cong-cu/Revit/ (Revit + AI qua MCP; chưa cài, chưa thử).
 - 2026-12-13: Tool web SKP: thêm bản tóm tắt .txt cho Claude đọc và DAE không nén.
 - 2026-12-13: Tool web Đổi SKP sang DAE: nhận nhiều file, tách riêng hoặc gộp một file.
 
