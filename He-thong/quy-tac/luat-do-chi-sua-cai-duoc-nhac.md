@@ -11,3 +11,9 @@
 7. Không chắc Phúc đang ở bản nào (vd ảnh chụp giống bản cũ): hỏi đúng 1 câu trước khi làm.
 
 Lỗi đã mắc: render v4 (13.12.2026) xoá cả cụm của v3 rồi dựng lại, cây và người bị xê dịch dù Phúc không yêu cầu. Phúc đã chạy v4 và chấp nhận; từ v5 làm theo luật này.
+
+## 🧭 KIM CHỈ NAM (Phúc dặn 15.12.2026)
+**Cái gì đã tạo rồi thì CẬP NHẬT TIẾP, CẢI THIỆN TIẾP trên bản đó, không tạo lại từ đầu.** Áp cho mô hình SketchUp, tool, plugin, trang, tài liệu, slide.
+- File .rb bản sau tìm nhóm của bản trước trong mô hình và vá vào đó. Phần phải thay thì chuyển sang tag `_Ban cu (an)` và ẩn, không xoá; Phúc tự xoá khi muốn.
+- Tool, trang, tài liệu: sửa trên file đang có, tăng phiên bản, ghi CHANGELOG; không mở file hay trang mới thay thế.
+- Ví dụ đầu tiên: Bussi v3 (15.12.2026) vá lên v2, giữ nhà thờ, chỉ làm sạch lưới và đổ vật liệu.

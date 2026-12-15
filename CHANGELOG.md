@@ -21,3 +21,4 @@
 ## 2026-12-13 (cắt nước bản đồ)
 - Đồ án quy hoạch: thêm file-rb/cat_nuoc_ban_do.rb (cắt sông, biển khỏi bản đồ nền để D5 đặt mặt nước; chưa chạy trên SketchUp thật).
 
+- 2026-12-15 Kim chỉ nam 'cập nhật tiếp, không tạo lại' (luat-do)
