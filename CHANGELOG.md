@@ -1,4 +1,6 @@
 # Nhật ký thay đổi
+
+- 17.12.2026: thêm quy tắc và skill "Làm theo ảnh ref".
 - 2026-12-14: Thêm He-thong/quy-tac/phan-viec-claude-gemini.md.
 - 2026-12-14: Thêm Cong-cu/Revit/ (Revit + AI qua MCP; chưa cài, chưa thử).
 - 2026-12-13: Tool web SKP: thêm bản tóm tắt .txt cho Claude đọc và DAE không nén.

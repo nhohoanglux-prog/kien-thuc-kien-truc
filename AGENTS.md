@@ -26,3 +26,7 @@ Chủ kho: Phúc (Đinh Nho Hoàng Phúc), sinh viên kiến trúc và chủ stu
 Có thông tin, quyết định, file mới thì ghi đúng mục, cập nhật dòng và ngày trong `MUC-LUC.md`, thêm một dòng vào `CHANGELOG.md`. Làm trên nhánh riêng, mở pull request. Chi tiết nằm trong `CLAUDE.md` (viết cho Claude, đọc thêm nếu cần).
 
 Chia việc giữa Claude và Gemini: `He-thong/quy-tac/phan-viec-claude-gemini.md`.
+
+## ⛔ Làm theo ảnh ref (Phúc, 17.12.2026, BẮT BUỘC)
+Trước khi làm theo ảnh ref: phóng to ảnh, lập bảng cho từng thành phần (số lượng, ngang/dọc, kích thước và tỷ lệ, cách mỗi mép, khoảng cách giữa các cái, lớp trong/ngoài, xử lý góc). Số ước từ ảnh ghi là SUY LUẬN; không rõ thì hỏi. Làm xong đối chiếu lại từng dòng với ref.
+Đủ quy trình: `He-thong/quy-tac/lam-theo-ref.md`.

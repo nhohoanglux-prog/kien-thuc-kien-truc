@@ -1,0 +1,21 @@
+---
+name: lam-theo-ref
+description: Dùng khi Phúc đưa ảnh ref và yêu cầu làm theo (mô hình, tool SketchUp, bản vẽ, slide, giao diện): đếm, đo, xét hướng và khoảng cách mép trước khi làm.
+---
+# Làm theo ảnh ref (Phúc yêu cầu 17.12.2026, BẮT BUỘC cho mọi việc, mọi AI)
+
+Khi Phúc đưa ảnh ref và yêu cầu làm theo (mô hình, tool, bản vẽ, slide, giao diện...), PHẢI đọc ảnh thật kỹ TRƯỚC khi làm.
+
+## Các bước
+1. Phóng to, cắt từng vùng của ảnh. Xem hết các ảnh cùng ref, kể cả nét Phúc khoanh, vạch.
+2. Lập bảng cho từng loại cấu kiện / thành phần:
+   - Có bao nhiêu (đếm, không ước đại).
+   - Đặt ngang, dọc hay xiên; đặt nằm hay đứng cạnh (chiều tiết diện).
+   - Kích thước, tiết diện, tỷ lệ so với chiều cao / chiều dài tổng.
+   - Cách mỗi mép (đỉnh, đáy, đầu, góc) bao nhiêu; khoảng cách giữa các cái.
+   - Lớp nào trong, lớp nào ngoài; bắt đầu và kết thúc ở đâu; góc ghép thế nào.
+3. Số đo ước từ ảnh phải ghi là SUY LUẬN. Chỗ bị che hoặc không rõ thì nói rõ và hỏi.
+4. Làm xong đối chiếu lại từng dòng trong bảng với kết quả; nêu chỗ nào chưa giống.
+
+## Bài học
+- 17.12.2026, tool Khung gân: đếm 3 thanh ngang trong khi ảnh có 4; cho thanh đứng chạy tới đỉnh và đứng sát góc gấp. Phải làm lại.
