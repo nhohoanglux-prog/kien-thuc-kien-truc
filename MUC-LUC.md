@@ -5,6 +5,7 @@ Phúc nói "tìm trong Kiến thức kiến trúc" thì đọc file này rồi c
 
 | Mục | Nhánh | Nội dung nằm ở đâu | Cập nhật |
 |---|---|---|---|
+| ⛔ Làm theo ref | Đọc ảnh kỹ trước khi làm | `He-thong/quy-tac/lam-theo-ref.md`; skill `He-thong/skills/lam-theo-ref/` | 17.12.2026 |
 | Đồ án | Đồ án quy hoạch | `Do-an/Quy-hoach/` (có file-rb/, artifact-keo-tang/) | 10.12.2026 |
 | Đồ án | Phụ tốt nghiệp Hương Phan | `Do-an/Tot-nghiep/Phu-tot-nghiep-Huong-Phan/` (ảnh case study không nằm trong kho) | 10.12.2026 |
 | In 3D | Máy, vật liệu, quy trình, việc đã in | ⛔ đọc `In-3D/LOI-KHONG-DUOC-LAP-LAI.md` trước; `In-3D/` | 10.12.2026 |
