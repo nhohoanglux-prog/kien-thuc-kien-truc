@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 19.12.2026: thêm `Cong-cu/SketchUp/khung-go-chuan.md` (hệ khung gỗ chuẩn, bảng so sánh, tool KhungGan v1.5.0 mỗi khung là Component) + 5 bài học vào lam-theo-ref.md và SKILL.
 - 17.12.2026: thêm quy tắc và skill "Làm theo ảnh ref".
 - 2026-12-14: Thêm He-thong/quy-tac/phan-viec-claude-gemini.md.
 - 2026-12-14: Thêm Cong-cu/Revit/ (Revit + AI qua MCP; chưa cài, chưa thử).

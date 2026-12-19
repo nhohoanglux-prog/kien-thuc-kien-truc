@@ -10,7 +10,7 @@ Phúc nói "tìm trong Kiến thức kiến trúc" thì đọc file này rồi c
 | Đồ án | Phụ tốt nghiệp Hương Phan | `Do-an/Tot-nghiep/Phu-tot-nghiep-Huong-Phan/` (ảnh case study không nằm trong kho) | 10.12.2026 |
 | In 3D | Máy, vật liệu, quy trình, việc đã in | ⛔ đọc `In-3D/LOI-KHONG-DUOC-LAP-LAI.md` trước; `In-3D/` | 10.12.2026 |
 | Công cụ | Bộ tool tổng (tool web và tool trên máy); tool web Đổi SKP sang DAE | `Cong-cu/README.md` | 12.12.2026 |
-| Công cụ | SketchUp | kho `nhohoanglux-prog/BoToolSketchUp` (đọc CLAUDE.md, CHANGELOG.md); cách cập nhật: `Cong-cu/SketchUp/` | 08.12.2026 |
+| Công cụ | SketchUp | kho `nhohoanglux-prog/BoToolSketchUp` (đọc CLAUDE.md, CHANGELOG.md); cách cập nhật: `Cong-cu/SketchUp/`; hệ khung gỗ chuẩn + tool KhungGan (mỗi khung là Component): `Cong-cu/SketchUp/khung-go-chuan.md` | 19.12.2026 |
 | Công cụ | Photoshop | `Cong-cu/Photoshop/`; kho `nhohoanglux-prog/BoToolPhotoshop` | 26.11.2026 |
 | Soạn thảo văn bản | | `He-thong/quy-tac/soan-thao-van-ban.md`: tạo sẵn, KHÔNG tự gửi | 14.12.2026 |
 | Công cụ | Dựng bối cảnh địa hình (link SketchUp) | `Cong-cu/Dung-boi-canh-dia-hinh/`; skill `He-thong/skills/dung-boi-canh-dia-hinh/` | 14.12.2026 |

@@ -19,3 +19,4 @@ Khi Phúc đưa ảnh ref và yêu cầu làm theo (mô hình, tool, bản vẽ,
 
 ## Bài học
 - 17.12.2026, tool Khung gân: đếm 3 thanh ngang trong khi ảnh có 4; cho thanh đứng chạy tới đỉnh và đứng sát góc gấp. Phải làm lại.
+- 19.12.2026, khung gỗ chống tấm ván: hỏi Nho cỡ và số khung của hệ mình trước khi dựng; một kiểu khung = một Component (đặt nhiều bản); dùng tiết diện gỗ thật và một vật liệu; dựng theo trục X sâu, Y dọc tường, Z lên; Nho có hệ chuẩn thì xin file/bản liệt kê làm gốc đối chiếu. Chi tiết: `Cong-cu/SketchUp/khung-go-chuan.md`.
