@@ -15,3 +15,9 @@ Khi Phúc đưa ảnh ref và yêu cầu làm theo (mô hình, tool, bản vẽ,
 
 ## Bài học
 - 17.12.2026, tool Khung gân: đếm 3 thanh ngang trong khi ảnh có 4; cho thanh đứng chạy tới đỉnh và đứng sát góc gấp. Phải làm lại.
+- 19.12.2026, khung gỗ chống tấm ván (ảnh ref, xuất .rb): dựng 43 group rời, thanh đặc, cỡ tự chọn; Nho gửi hệ khung chuẩn của mình để so. Rút ra 5 điều, chi tiết ở `Cong-cu/SketchUp/khung-go-chuan.md`:
+  1. Hỏi Nho cỡ và số khung của hệ mình trước khi dựng (một ảnh một góc không chốt được bề rộng).
+  2. Một kiểu khung = một Component đặt nhiều bản, không dựng group rời (để chỉnh hàng loạt).
+  3. Dùng tiết diện gỗ thật (thanh kép mỏng, 50 x 150) và một vật liệu cho cả hệ.
+  4. Dựng theo trục chuẩn của Nho (X sâu, Y dọc tường, Z lên); kiểm ảnh có bị đối xứng gương không.
+  5. Nho có sẵn mẫu/hệ chuẩn thì xin file đó làm gốc đối chiếu trước khi vẽ lại.
