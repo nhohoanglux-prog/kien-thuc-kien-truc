@@ -31,7 +31,7 @@ KP.carve = function (b, opt) {
   var starts = [], sigs = [
     ['jpg', [0xFF, 0xD8, 0xFF]], ['png', [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]], ['pdf', U.ascii('%PDF-')], ['zip', [0x50, 0x4B, 3, 4]],
     ['gif', U.ascii('GIF89a')], ['gif', U.ascii('GIF87a')], ['psd', U.ascii('8BPS\x00\x01\x00\x00\x00\x00\x00\x00')], ['ole', [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]],
-    ['skp', [0xFF, 0xFE, 0xFF, 0x0E, 0x53, 0x00, 0x6B, 0x00, 0x65, 0x00]], ['dwg', U.ascii('AC10')], ['bmp', U.ascii('BM')], ['webp', U.ascii('RIFF')], ['raw', [0x49, 0x49, 0x2A, 0x00]], ['raw', [0x4D, 0x4D, 0x00, 0x2A]], ['raf', U.ascii('FUJIFILMCCD-RAW')], ['orf', [0x49, 0x49, 0x52, 0x4F]], ['rw2', [0x49, 0x49, 0x55, 0x00]], ['cr3', U.ascii('ftypcrx ')]
+    ['skp', [0xFF, 0xFE, 0xFF, 0x0E, 0x53, 0x00, 0x6B, 0x00, 0x65, 0x00]], ['dwg', U.ascii('AC10')], ['bmp', U.ascii('BM')], ['webp', U.ascii('RIFF')], ['raw', [0x49, 0x49, 0x2A, 0x00]], ['raw', [0x4D, 0x4D, 0x00, 0x2A]], ['raf', U.ascii('FUJIFILMCCD-RAW')], ['orf', [0x49, 0x49, 0x52, 0x4F]], ['rw2', [0x49, 0x49, 0x55, 0x00]], ['cr3', U.ascii('ftyp')]
   ];
   // một lượt quét theo byte đầu để nhanh
   var first = {}; sigs.forEach(function (s) { (first[s[1][0]] = first[s[1][0]] || []).push(s); });
@@ -42,7 +42,7 @@ KP.carve = function (b, opt) {
     for (var k = 0; k < cand.length; k++) { var s = cand[k]; if (U.startsWith(b, s[1], i)) { hit = s; break; } }
     if (!hit) { i++; continue; }
     var t = hit[0], len = 0, est = false, extra = null;
-    if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64) { i++; continue; } i -= 4; }
+    if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64 || !/^[A-Za-z0-9 ]{4}$/.test(U.str(b, i + 4, 4))) { i++; continue; } i -= 4; var brd = U.str(b, i + 8, 4); t = brd === 'crx ' ? 'cr3' : /^(heic|heix|hevc|mif1|msf1|avif|avis)/.test(brd) ? 'heic' : brd === 'qt  ' ? 'mov' : 'mp4'; }
     if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6)); if (r.eoi && r.scans && r.w >= 16) len = r.end - i; else if (r.scans && r.w >= 16) { len = r.lastOk - i; est = true; extra = { cut: true }; } }
     else if (t === 'png') { var p = i + 8, ok = false; while (p + 12 <= n) { var l = U.be32(b, p), ty = U.str(b, p + 4, 4); if (!/^[A-Za-z]{4}$/.test(ty) || p + 12 + l > n) break; p += 12 + l; if (ty === 'IEND') { ok = true; break; } } if (U.str(b, i + 12, 4) === 'IHDR') { len = p - i; if (!ok) { est = true; extra = { cut: true }; } } }
     else if (t === 'pdf') { var e = U.indexOf(b, '%%EOF', i + 5), nx = U.indexOf(b, '%PDF-', i + 5), last = -1; if (e >= 0) { var q = e; while (q >= 0 && (nx < 0 || q < nx)) { last = q; q = U.indexOf(b, '%%EOF', q + 5); } } if (last >= 0) len = last + 5 - i; else { len = (nx > 0 ? nx : n) - i; est = true; } if (len < 200) len = 0; }
@@ -55,7 +55,7 @@ KP.carve = function (b, opt) {
     else if (t === 'ole') { if (b[i + 28] === 0xFE && b[i + 29] === 0xFF) { est = true; len = 0; extra = { chuaBietDoDai: true }; } }
     else if (t === 'raw') { var sp = tiffSpan(b, i); if (sp) { len = Math.min(sp.len, n - i); extra = { cr2: sp.cr2 }; if (sp.len) { for (var pq = i + 4096; pq + 16 < i + len; pq += 512) { if ((b[pq] === 0x49 && b[pq + 1] === 0x49 && b[pq + 2] === 0x2A && b[pq + 3] === 0) || (b[pq] === 0x4D && b[pq + 1] === 0x4D && b[pq + 2] === 0 && b[pq + 3] === 0x2A)) { var s2 = tiffSpan(b, pq); if (s2 && s2.len) { extra.daBiDe = len - (pq - i); len = pq - i; est = true; extra.cut = true; break; } } } } if (!sp.len) { est = true; extra.chuaBietDoDai = true; } else if (sp.len > n - i) { est = true; extra.cut = true; } } }
     else if (t === 'raf' || t === 'orf' || t === 'rw2') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
-    else if (t === 'cr3') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
+    else if (t === 'cr3' || t === 'heic' || t === 'mp4' || t === 'mov') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
     else if (t === 'skp') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
     if (len > 0 && len >= minKB * 1024 * (t === 'gif' || t === 'bmp' ? 0 : 1) && !(t === 'jpg' && len < 2048 && minKB >= 1)) { add(t, i, len, est, extra); i += (est || t === 'zip' ? 4 : len); lastEnd = i; if (!(est || t === 'zip')) continue; }
     else if (extra && extra.chuaBietDoDai) { add(t, i, 0, true, extra); i += 8; continue; }
@@ -67,7 +67,7 @@ KP.carve = function (b, opt) {
 };
 /* Cắt riêng một kết quả ra bản sao và đặt tên/đuôi theo loại */
 KP.carveExtract = function (b, r) {
-  var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3' }[r.loai];
+  var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
   var bytes = U.copy(b.subarray(r.offset, r.offset + r.length)), name = r.ten + '.' + ext;
   if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }
   return { name: name, bytes: bytes };

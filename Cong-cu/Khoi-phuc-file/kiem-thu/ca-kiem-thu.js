@@ -184,5 +184,15 @@ module.exports = function (KP) {
   add('dxf-lat-bit', 'mat-bang.dxf', 'DXF đổi bit giữa', flip(0.5, 20), 'dxf', { loai: 'dxf' });
   add('dxf-rac-sau', 'mat-bang.dxf', 'DXF có 2 KB rác phía sau', tailJunk(2048), 'dxf', { loai: 'dxf' });
   add('dxf-chen-dong', 'mat-bang.dxf', 'DXF chèn 300 byte lệch dòng giữa file', insertAt(0.5, 300), 'dxf', { loai: 'dxf' });
+
+  // ----- Đợt 10: video MP4/MOV (kiểm cấu trúc khối, không giải mã hình) -----
+  add('mp4-lanh', 'video.mp4', 'MP4 lành', function (b) { return b; }, null, { loai: 'mp4', suckhoe: 'tot', coFile: false });
+  add('mp4-cut-50', 'video.mp4', 'MP4 cắt 50% (mất moov ở cuối)', cut(0.5), null, { loai: 'mp4', suckhoe: 'hong' });
+  add('mp4-mat-moov', 'video.mp4', 'MP4 mất 1400 byte cuối (moov)', dropTail(1400), null, { loai: 'mp4', suckhoe: 'hong' });
+  add('mp4fs-lanh', 'video-faststart.mp4', 'MP4 faststart lành', function (b) { return b; }, null, { loai: 'mp4', suckhoe: 'tot', coFile: false });
+  add('mp4fs-cut-60', 'video-faststart.mp4', 'MP4 faststart cắt 60% (moov còn, mdat cụt)', cut(0.6), null, { loai: 'mp4', suckhoe: 'hong' });
+  add('mp4-giua-0', 'video.mp4', 'MP4 giữa file ghi 0 (2 KB)', zeroRange(3000, 2000), null, { loai: 'mp4', suckhoe: ['nhe', 'hong', 'luu-y'] });
+  add('mp4-sai-duoi', 'video.mp4', 'MP4 đặt đuôi .jpg', function (b) { return b; }, null, { loai: 'mp4' }, 'video.jpg');
+  add('mp4-dau-0', 'video.mp4', 'MP4 ghi đè 8 byte đầu bằng 0', zeroRange(0, 8), null, { suckhoe: ['hong', 'nhe'] });
   return K;
 };
