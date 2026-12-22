@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.26 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.27 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.26';
+KP.VERSION = '0.2.27';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -394,12 +394,13 @@ var KP = root.KP;
 /* Bộ kiểm XML nhẹ + đóng thẻ cho XML bị cắt cụt. Không cần DOMParser nên chạy được ở Node. */
 function badNs(inner) { var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
 function scan(s) {
-  var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0;
+  var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0, rootDone = false;
   while (i < n) {
     var lt = s.indexOf('<', i);
-    if (lt < 0) { lastGood = n; i = n; break; }
+    if (lt < 0) { if (rootDone && /\S/.test(s.substring(i))) { err = { pos: i, msg: 'còn nội dung thừa sau thẻ gốc' }; break; } lastGood = n; i = n; break; }
     lastGood = lt;
     var txt = s.substring(i, lt);
+    if (rootDone && /\S/.test(txt)) { err = { pos: i, msg: 'còn nội dung thừa sau thẻ gốc' }; break; }
     if (txt && (/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/.test(txt) || /&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/.test(txt))) { err = { pos: i, msg: 'ký tự/thực thể không hợp lệ trong nội dung' }; break; }
     if (s.substr(lt, 4) === '<!--') { var e = s.indexOf('-->', lt + 4); if (e < 0) { err = { pos: lt, msg: 'chú thích không đóng' }; break; } i = e + 3; lastGood = i; continue; }
     if (s.substr(lt, 9) === '<![CDATA[') { var e2 = s.indexOf(']]>', lt + 9); if (e2 < 0) { err = { pos: lt, msg: 'CDATA không đóng' }; break; } i = e2 + 3; lastGood = i; continue; }
@@ -417,7 +418,8 @@ function scan(s) {
     if (closing) {
       if (!stack.length || stack[stack.length - 1] !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> không khớp' + (stack.length ? ' (đang mở <' + stack[stack.length - 1] + '>)' : '') }; break; }
       stack.pop();
-    } else if (!selfClose) stack.push(name);
+    } else { if (rootDone) { err = { pos: lt, msg: 'có thêm thẻ gốc thứ hai' }; break; } if (!selfClose) stack.push(name); else if (!stack.length) rootDone = true; }
+    if (closing && !stack.length) rootDone = true;
     i = end + 1; lastGood = i; lastTagEnd = i;
   }
   return { stack: stack, err: err, lastGood: lastGood, ok: !err && stack.length === 0 };
@@ -442,7 +444,7 @@ function repairXml(s, trunc) {
     if (!nm) { drops++; i = end + 1; continue; }
     if (closing) {
       var idx = stack.lastIndexOf(nm[0]);
-      if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); }
+      if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); if (!stack.length) { if (/\S/.test(s.substring(end + 1))) drops++; i = n; break; } }
     } else {
       if (badNs(inner) || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { drops++; i = end + 1; continue; }
       out.push(tok); if (tok.charAt(tok.length - 2) !== '/') stack.push(nm[0]);
@@ -730,6 +732,7 @@ function repairZip(b, ctx, out) {
   if (ok) {
     if (!parts['[Content_Types].xml']) { parts['[Content_Types].xml'] = { data: U.utf8(synthContentTypes(kind, names)), dirty: true }; order.unshift('[Content_Types].xml'); added.push('[Content_Types].xml'); }
     if (!parts['_rels/.rels']) { parts['_rels/.rels'] = { data: U.utf8(synthRootRels(kind)), dirty: true }; order.splice(1, 0, '_rels/.rels'); added.push('_rels/.rels'); }
+    if (parts['_rels/.rels'] && parts['_rels/.rels'].data && !/relationships\/officeDocument"/.test(U.fromUtf8(parts['_rels/.rels'].data))) { parts['_rels/.rels'] = { data: U.utf8(synthRootRels(kind)), dirty: true }; log.push('Dựng lại _rels/.rels (bản cũ mất quan hệ tới phần chính nên Office không mở được).'); }
     var declN = 0; try { var dpn = kind === 'pptx' ? 'ppt/presentation.xml' : kind === 'xlsx' ? 'xl/workbook.xml' : null, dpd = dpn && parts[dpn] && parts[dpn].data ? U.fromUtf8(parts[dpn].data) : ''; if (dpd) declN = (dpd.match(kind === 'pptx' ? /<p:sldId\b/g : /<sheet\b/g) || []).length; } catch (e) { declN = 0; }
     var before = Object.keys(parts), fx = KP.officeFix(parts, kind, log);
     Object.keys(parts).forEach(function (n) { if (before.indexOf(n) < 0) order.push(n); });

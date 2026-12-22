@@ -249,6 +249,7 @@ function repairZip(b, ctx, out) {
   if (ok) {
     if (!parts['[Content_Types].xml']) { parts['[Content_Types].xml'] = { data: U.utf8(synthContentTypes(kind, names)), dirty: true }; order.unshift('[Content_Types].xml'); added.push('[Content_Types].xml'); }
     if (!parts['_rels/.rels']) { parts['_rels/.rels'] = { data: U.utf8(synthRootRels(kind)), dirty: true }; order.splice(1, 0, '_rels/.rels'); added.push('_rels/.rels'); }
+    if (parts['_rels/.rels'] && parts['_rels/.rels'].data && !/relationships\/officeDocument"/.test(U.fromUtf8(parts['_rels/.rels'].data))) { parts['_rels/.rels'] = { data: U.utf8(synthRootRels(kind)), dirty: true }; log.push('Dựng lại _rels/.rels (bản cũ mất quan hệ tới phần chính nên Office không mở được).'); }
     var declN = 0; try { var dpn = kind === 'pptx' ? 'ppt/presentation.xml' : kind === 'xlsx' ? 'xl/workbook.xml' : null, dpd = dpn && parts[dpn] && parts[dpn].data ? U.fromUtf8(parts[dpn].data) : ''; if (dpd) declN = (dpd.match(kind === 'pptx' ? /<p:sldId\b/g : /<sheet\b/g) || []).length; } catch (e) { declN = 0; }
     var before = Object.keys(parts), fx = KP.officeFix(parts, kind, log);
     Object.keys(parts).forEach(function (n) { if (before.indexOf(n) < 0) order.push(n); });
