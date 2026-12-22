@@ -30,3 +30,10 @@ function mkSub(sz,be){var b=Buffer.alloc(sz,0x6B);var w16=function(v,o){be?b.wri
 var nef=mkSub(700000,true),arw=mkSub(500000,false);var im4=Buffer.concat([Buffer.alloc(3000,5),nef,Buffer.alloc(1500,0),arw]);
 var q4=KP.carve(new Uint8Array(im4),{minKB:0}).filter(function(x){return x.loai==='raw'});console.log('NEF/ARW:',q4.map(function(x){return x.offset+':'+x.length}).join(' '),'(mong 3000:700000 và 704500:500000)');
 if(!(q4.length===2&&q4[0].length===700000&&q4[1].length===500000)){console.log('LỖI');process.exit(1)}
+// MP4/MOV/HEIC: tìm theo hộp ftyp, độ dài = cộng các hộp
+var mp4=fs.readFileSync('/tmp/kp-mau/video.mp4');function bx(t,n,br){var b=Buffer.alloc(n,0x21);b.writeUInt32BE(n,0);b.write(t,4,'latin1');if(br)b.write(br,8,'latin1');return b}
+var heic=Buffer.concat([bx('ftyp',24,'heic'),bx('meta',3000),bx('mdat',200000)]);
+var im5=Buffer.concat([Buffer.alloc(6000,3),mp4,Buffer.alloc(2000),heic,Buffer.alloc(700,0),mp4]);
+var q5=KP.carve(new Uint8Array(im5),{minKB:0}).filter(function(x){return x.loai==='mp4'||x.loai==='heic'});
+console.log('video/HEIC:',q5.map(function(x){return x.loai+'@'+x.offset+':'+x.length}).join(' '),'(mp4 '+mp4.length+', heic '+heic.length+')');
+if(!(q5.length===3&&q5[0].length===mp4.length&&q5[1].loai==='heic'&&q5[1].length===heic.length&&q5[2].length===mp4.length)){console.log('LỖI');process.exit(1)}

@@ -271,4 +271,17 @@ KP.formats.heic = {
     else if (bad) ctx.add('loi', 'heic-box', 'Cấu trúc khối bị phá'); else ctx.add('ok', 'heic-box', 'Cấu trúc khối HEIF khớp độ dài file');
   }
 };
+KP.formats.mp4 = {
+  analyze: function (b, ctx) {
+    var p = 0, n = 0, bad = false, seen = {}, order = []; while (p + 8 <= b.length && n < 200) { var s = U.be32(b, p), t = U.str(b, p + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(t)) { bad = true; break; } if (s === 1) { if (p + 16 > b.length) break; s = U.be32(b, p + 8) * 4294967296 + U.be32(b, p + 12); } else if (s === 0) s = b.length - p; if (s < 8) { bad = true; break; } seen[t] = (seen[t] || 0) + 1; order.push(t); p += s; n++; if (p >= b.length) break; }
+    ctx.meta.mp4Hop = order.slice(0, 8).join(',');
+    if (bad) ctx.add('loi', 'mp4-box', 'Cấu trúc khối bị phá sau ' + n + ' khối (tên khối không hợp lệ hoặc độ dài sai)', 'Đầu file có thể còn nguyên nhưng giữa/cuối file bị ghi đè.');
+    if (p > b.length) ctx.add('loi', 'mp4-cut', 'Video bị cắt cụt: khối cuối khai báo dài hơn file thực tế ' + U.fmtSize(p - b.length), 'Video quay xong mới ghi chỉ mục (moov) ở cuối; mất đuôi nghĩa là mất chỉ mục và không phát được. Công cụ không dựng lại được chỉ mục; thử untrunc (cần một video lành quay cùng máy/cùng cài đặt) hoặc phần mềm cứu video.');
+    if (!seen.moov) ctx.add('loi', 'mp4-moov', 'Không có khối "moov" (chỉ mục video)', 'Không có moov thì trình phát không biết cách đọc dữ liệu: video không phát được dù dữ liệu còn. Cần file video lành cùng máy để dựng lại (untrunc).'); else ctx.add('ok', 'mp4-moov', 'Có chỉ mục video (moov)');
+    if (!seen.mdat) ctx.add('loi', 'mp4-mdat', 'Không có khối dữ liệu hình/tiếng (mdat)'); else ctx.add('ok', 'mp4-mdat', 'Có khối dữ liệu hình/tiếng (mdat)');
+    if (!bad && p === b.length) ctx.add('ok', 'mp4-dai', 'Độ dài các khối khớp độ dài file');
+    var mz = midZero(b, 64, Math.max(64, b.length - 64), 1500); if (mz > 0) ctx.add('canh-bao', 'mp4-0-giua', 'Có ít nhất 1500 byte liền toàn số 0 giữa dữ liệu video (từ byte ' + mz + ')', 'Vùng ghi hỏng/bị xóa: video thường giật hình/vỡ khối đoạn đó, đôi khi vẫn phát được.');
+    ctx.add('info', 'mp4-note', 'Công cụ kiểm cấu trúc, không giải mã hình/tiếng.');
+  }
+};
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));

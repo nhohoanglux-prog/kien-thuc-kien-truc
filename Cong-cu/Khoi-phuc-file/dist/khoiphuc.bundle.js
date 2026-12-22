@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.17 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.18 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.17';
+KP.VERSION = '0.2.18';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -1529,6 +1529,19 @@ KP.formats.heic = {
     else if (bad) ctx.add('loi', 'heic-box', 'Cấu trúc khối bị phá'); else ctx.add('ok', 'heic-box', 'Cấu trúc khối HEIF khớp độ dài file');
   }
 };
+KP.formats.mp4 = {
+  analyze: function (b, ctx) {
+    var p = 0, n = 0, bad = false, seen = {}, order = []; while (p + 8 <= b.length && n < 200) { var s = U.be32(b, p), t = U.str(b, p + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(t)) { bad = true; break; } if (s === 1) { if (p + 16 > b.length) break; s = U.be32(b, p + 8) * 4294967296 + U.be32(b, p + 12); } else if (s === 0) s = b.length - p; if (s < 8) { bad = true; break; } seen[t] = (seen[t] || 0) + 1; order.push(t); p += s; n++; if (p >= b.length) break; }
+    ctx.meta.mp4Hop = order.slice(0, 8).join(',');
+    if (bad) ctx.add('loi', 'mp4-box', 'Cấu trúc khối bị phá sau ' + n + ' khối (tên khối không hợp lệ hoặc độ dài sai)', 'Đầu file có thể còn nguyên nhưng giữa/cuối file bị ghi đè.');
+    if (p > b.length) ctx.add('loi', 'mp4-cut', 'Video bị cắt cụt: khối cuối khai báo dài hơn file thực tế ' + U.fmtSize(p - b.length), 'Video quay xong mới ghi chỉ mục (moov) ở cuối; mất đuôi nghĩa là mất chỉ mục và không phát được. Công cụ không dựng lại được chỉ mục; thử untrunc (cần một video lành quay cùng máy/cùng cài đặt) hoặc phần mềm cứu video.');
+    if (!seen.moov) ctx.add('loi', 'mp4-moov', 'Không có khối "moov" (chỉ mục video)', 'Không có moov thì trình phát không biết cách đọc dữ liệu: video không phát được dù dữ liệu còn. Cần file video lành cùng máy để dựng lại (untrunc).'); else ctx.add('ok', 'mp4-moov', 'Có chỉ mục video (moov)');
+    if (!seen.mdat) ctx.add('loi', 'mp4-mdat', 'Không có khối dữ liệu hình/tiếng (mdat)'); else ctx.add('ok', 'mp4-mdat', 'Có khối dữ liệu hình/tiếng (mdat)');
+    if (!bad && p === b.length) ctx.add('ok', 'mp4-dai', 'Độ dài các khối khớp độ dài file');
+    var mz = midZero(b, 64, Math.max(64, b.length - 64), 1500); if (mz > 0) ctx.add('canh-bao', 'mp4-0-giua', 'Có ít nhất 1500 byte liền toàn số 0 giữa dữ liệu video (từ byte ' + mz + ')', 'Vùng ghi hỏng/bị xóa: video thường giật hình/vỡ khối đoạn đó, đôi khi vẫn phát được.');
+    ctx.add('info', 'mp4-note', 'Công cụ kiểm cấu trúc, không giải mã hình/tiếng.');
+  }
+};
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
@@ -1901,7 +1914,7 @@ KP.carve = function (b, opt) {
   var starts = [], sigs = [
     ['jpg', [0xFF, 0xD8, 0xFF]], ['png', [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]], ['pdf', U.ascii('%PDF-')], ['zip', [0x50, 0x4B, 3, 4]],
     ['gif', U.ascii('GIF89a')], ['gif', U.ascii('GIF87a')], ['psd', U.ascii('8BPS\x00\x01\x00\x00\x00\x00\x00\x00')], ['ole', [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]],
-    ['skp', [0xFF, 0xFE, 0xFF, 0x0E, 0x53, 0x00, 0x6B, 0x00, 0x65, 0x00]], ['dwg', U.ascii('AC10')], ['bmp', U.ascii('BM')], ['webp', U.ascii('RIFF')], ['raw', [0x49, 0x49, 0x2A, 0x00]], ['raw', [0x4D, 0x4D, 0x00, 0x2A]], ['raf', U.ascii('FUJIFILMCCD-RAW')], ['orf', [0x49, 0x49, 0x52, 0x4F]], ['rw2', [0x49, 0x49, 0x55, 0x00]], ['cr3', U.ascii('ftypcrx ')]
+    ['skp', [0xFF, 0xFE, 0xFF, 0x0E, 0x53, 0x00, 0x6B, 0x00, 0x65, 0x00]], ['dwg', U.ascii('AC10')], ['bmp', U.ascii('BM')], ['webp', U.ascii('RIFF')], ['raw', [0x49, 0x49, 0x2A, 0x00]], ['raw', [0x4D, 0x4D, 0x00, 0x2A]], ['raf', U.ascii('FUJIFILMCCD-RAW')], ['orf', [0x49, 0x49, 0x52, 0x4F]], ['rw2', [0x49, 0x49, 0x55, 0x00]], ['cr3', U.ascii('ftyp')]
   ];
   // một lượt quét theo byte đầu để nhanh
   var first = {}; sigs.forEach(function (s) { (first[s[1][0]] = first[s[1][0]] || []).push(s); });
@@ -1912,7 +1925,7 @@ KP.carve = function (b, opt) {
     for (var k = 0; k < cand.length; k++) { var s = cand[k]; if (U.startsWith(b, s[1], i)) { hit = s; break; } }
     if (!hit) { i++; continue; }
     var t = hit[0], len = 0, est = false, extra = null;
-    if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64) { i++; continue; } i -= 4; }
+    if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64 || !/^[A-Za-z0-9 ]{4}$/.test(U.str(b, i + 4, 4))) { i++; continue; } i -= 4; var brd = U.str(b, i + 8, 4); t = brd === 'crx ' ? 'cr3' : /^(heic|heix|hevc|mif1|msf1|avif|avis)/.test(brd) ? 'heic' : brd === 'qt  ' ? 'mov' : 'mp4'; }
     if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6)); if (r.eoi && r.scans && r.w >= 16) len = r.end - i; else if (r.scans && r.w >= 16) { len = r.lastOk - i; est = true; extra = { cut: true }; } }
     else if (t === 'png') { var p = i + 8, ok = false; while (p + 12 <= n) { var l = U.be32(b, p), ty = U.str(b, p + 4, 4); if (!/^[A-Za-z]{4}$/.test(ty) || p + 12 + l > n) break; p += 12 + l; if (ty === 'IEND') { ok = true; break; } } if (U.str(b, i + 12, 4) === 'IHDR') { len = p - i; if (!ok) { est = true; extra = { cut: true }; } } }
     else if (t === 'pdf') { var e = U.indexOf(b, '%%EOF', i + 5), nx = U.indexOf(b, '%PDF-', i + 5), last = -1; if (e >= 0) { var q = e; while (q >= 0 && (nx < 0 || q < nx)) { last = q; q = U.indexOf(b, '%%EOF', q + 5); } } if (last >= 0) len = last + 5 - i; else { len = (nx > 0 ? nx : n) - i; est = true; } if (len < 200) len = 0; }
@@ -1925,7 +1938,7 @@ KP.carve = function (b, opt) {
     else if (t === 'ole') { if (b[i + 28] === 0xFE && b[i + 29] === 0xFF) { est = true; len = 0; extra = { chuaBietDoDai: true }; } }
     else if (t === 'raw') { var sp = tiffSpan(b, i); if (sp) { len = Math.min(sp.len, n - i); extra = { cr2: sp.cr2 }; if (sp.len) { for (var pq = i + 4096; pq + 16 < i + len; pq += 512) { if ((b[pq] === 0x49 && b[pq + 1] === 0x49 && b[pq + 2] === 0x2A && b[pq + 3] === 0) || (b[pq] === 0x4D && b[pq + 1] === 0x4D && b[pq + 2] === 0 && b[pq + 3] === 0x2A)) { var s2 = tiffSpan(b, pq); if (s2 && s2.len) { extra.daBiDe = len - (pq - i); len = pq - i; est = true; extra.cut = true; break; } } } } if (!sp.len) { est = true; extra.chuaBietDoDai = true; } else if (sp.len > n - i) { est = true; extra.cut = true; } } }
     else if (t === 'raf' || t === 'orf' || t === 'rw2') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
-    else if (t === 'cr3') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
+    else if (t === 'cr3' || t === 'heic' || t === 'mp4' || t === 'mov') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
     else if (t === 'skp') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
     if (len > 0 && len >= minKB * 1024 * (t === 'gif' || t === 'bmp' ? 0 : 1) && !(t === 'jpg' && len < 2048 && minKB >= 1)) { add(t, i, len, est, extra); i += (est || t === 'zip' ? 4 : len); lastEnd = i; if (!(est || t === 'zip')) continue; }
     else if (extra && extra.chuaBietDoDai) { add(t, i, 0, true, extra); i += 8; continue; }
@@ -1937,7 +1950,7 @@ KP.carve = function (b, opt) {
 };
 /* Cắt riêng một kết quả ra bản sao và đặt tên/đuôi theo loại */
 KP.carveExtract = function (b, r) {
-  var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3' }[r.loai];
+  var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
   var bytes = U.copy(b.subarray(r.offset, r.offset + r.length)), name = r.ten + '.' + ext;
   if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }
   return { name: name, bytes: bytes };
@@ -2588,7 +2601,7 @@ KP.mountUI = function (el, opts) {
       if (st.stop || off >= f.size) { st.busy = false; showProg(null); status.textContent = (st.stop ? 'Đã dừng. ' : 'Xong. ') + 'Tìm thấy ' + found + ' file trong ảnh ổ (mục "Tìm thấy theo chữ ký").'; render(); run(); return; }
       f.slice(off, Math.min(f.size, off + CH + OV)).arrayBuffer().then(function (ab) {
         var b = new Uint8Array(ab), res = KP.carve(b, { minKB: 1, max: 20000 });
-        res.forEach(function (r) { var go = off + r.offset; if (seen[go] || (off > 0 && r.offset >= CH + 1 && false)) return; if (r.offset >= CH && off + CH < f.size) return; seen[go] = 1; if (r.length < 512) return; found++; var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + ({ jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3' }[r.loai] || 'bin'); var L = Math.min(r.length, 2e9); st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); });
+        res.forEach(function (r) { var go = off + r.offset; if (seen[go] || (off > 0 && r.offset >= CH + 1 && false)) return; if (r.offset >= CH && off + CH < f.size) return; seen[go] = 1; if (r.length < 512) return; found++; var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + ({ jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai] || 'bin'); var L = Math.min(r.length, 2e9); st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); });
         off += CH; showProg(Math.min(1, off / f.size), 'Đã quét ' + U.fmtSize(Math.min(off, f.size)) + ' / ' + U.fmtSize(f.size) + ' – tìm thấy ' + found + ' file'); st.tong = st.items.length; setTimeout(step, 0);
       });
     })();

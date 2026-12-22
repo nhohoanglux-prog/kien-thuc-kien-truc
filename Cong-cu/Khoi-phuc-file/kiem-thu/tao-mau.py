@@ -22,6 +22,10 @@ im.convert('P').save(f'{out}/anh.gif')
 im.save(f'{out}/anh.bmp')
 im.save(f'{out}/anh.tif')
 im.save(f'{out}/anh.webp', quality=85)
+import shutil, subprocess
+if shutil.which('ffmpeg'):  # video mẫu thật (H.264): moov ở cuối và moov ở đầu (faststart)
+    for nm, fl in (('video.mp4', []), ('video-faststart.mp4', ['-movflags', '+faststart'])):
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=15:duration=3', '-pix_fmt', 'yuv420p'] + fl + [f'{out}/{nm}'], check=True)
 im.save(f'{out}/anh-tien-trinh.jpg', quality=85, progressive=True)
 im.convert('CMYK').save(f'{out}/anh-cmyk.jpg', quality=85)
 im.convert('L').save(f'{out}/anh-xam.png')
