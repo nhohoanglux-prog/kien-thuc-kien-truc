@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.32 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.33 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.32';
+KP.VERSION = '0.2.33';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -393,7 +393,7 @@ KP.analyzeRansom = function (b, ctx) {
 var KP = root.KP;
 /* Bộ kiểm XML nhẹ + đóng thẻ cho XML bị cắt cụt. Không cần DOMParser nên chạy được ở Node. */
 function dupAttr(inner) { var re = /\s([A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?)\s*=\s*("[^"<]*"|'[^'<]*')/g, seen = {}, m; while ((m = re.exec(inner))) { if (seen[m[1]]) return true; seen[m[1]] = 1; } return false; }
-function badNs(inner) { if (dupAttr(inner)) return true; var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
+function badNs(inner) { if (dupAttr(inner)) return true; var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f<>{}|\\^`]/.test(m[1].slice(1, -1))) return true; } return false; }
 function scan(s) {
   var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0, rootDone = false;
   while (i < n) {

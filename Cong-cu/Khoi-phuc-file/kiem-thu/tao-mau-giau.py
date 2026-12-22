@@ -46,3 +46,24 @@ with zipfile.ZipFile(out + '/ho-so-z64.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for n in src.namelist():
         with z.open(zipfile.ZipInfo(n), 'w', force_zip64=True) as w: w.write(src.read(n))
 print('Đã tạo thêm van-ban-stream.docx (data descriptor) và ho-so-z64.zip (ZIP64). Fuzz: KP_FILES=van-ban-stream.docx,ho-so-z64.zip ...')
+# thêm: PDF nhiều trang có ảnh/bookmark/link (reportlab) và ảnh các kiểu (JPEG progressive, PNG palette/alpha/xám, TIFF LZW/deflate, WebP, GIF, BMP)
+try:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(out + '/ho-so-giau.pdf', pagesize=A4); c.setTitle('Hồ sơ giàu')
+    for p_ in range(1, 26):
+        c.setFont('Helvetica-Bold', 18); c.drawString(60, 780, 'Trang %d - Thuyet minh do an' % p_); c.bookmarkPage('p%d' % p_); c.addOutlineEntry('Trang %d' % p_, 'p%d' % p_, level=0)
+        c.setFont('Times-Roman', 11)
+        for i in range(35): c.drawString(60, 740 - i * 17, 'Dong %d: Cong trinh nha may, vat lieu da, ket cau thep, mai va tuong bao. ' % i)
+        c.drawImage(png, 60, 60, width=160, height=100); c.linkURL('http://example.com', (60, 60, 220, 160)); c.showPage()
+    c.save()
+except ImportError: print('thiếu reportlab: bỏ qua PDF giàu')
+import random
+from PIL import ImageDraw
+random.seed(3); W, H = 640, 480; im = Image.new('RGB', (W, H)); dr = ImageDraw.Draw(im)
+for y in range(0, H, 8):
+    for x in range(0, W, 8): dr.rectangle([x, y, x + 7, y + 7], fill=(random.randint(0, 255), (x * 255) // W, (y * 255) // H))
+im.save(out + '/prog.jpg', progressive=True, quality=85, optimize=True); im.save(out + '/base.jpg', quality=90, subsampling=0)
+im.convert('P', palette=Image.ADAPTIVE, colors=64).save(out + '/pal.png'); im.convert('RGBA').save(out + '/alpha.png'); im.convert('L').save(out + '/gray16.png')
+im.save(out + '/anh.tiff', compression='tiff_lzw'); im.save(out + '/anh-deflate.tif', compression='tiff_adobe_deflate'); im.save(out + '/anh2.webp', quality=80); im.save(out + '/anh2.gif'); im.save(out + '/anh2.bmp')
+print('Đã tạo thêm PDF giàu + 10 ảnh các kiểu')
