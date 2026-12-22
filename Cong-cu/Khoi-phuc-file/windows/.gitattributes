@@ -1,0 +1,3 @@
+# Giữ nguyên byte (BOM + CRLF) cho Windows; nút Cập nhật tải đúng byte này và kiểm SHA-256.
+*.ps1 -text
+*.bat -text

@@ -1,7 +1,9 @@
-# Khôi phục file vạn năng – trình mở app trên Windows (PowerShell 5.1 trở lên).
+﻿# Khôi phục file vạn năng – trình mở app trên Windows (PowerShell 5.1 trở lên).
 # Làm gì: mở một máy chủ nhỏ CHỈ trong máy bạn (127.0.0.1), mở trang công cụ trong cửa sổ Edge/Chrome dạng app.
-# Không ghi/xóa file của bạn. Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
+# Không ghi/xóa file của bạn. Mỗi lần mở sẽ tự kiểm tra bản mới (không có mạng thì mở bản đang có).
+# Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # thanh tiến trình làm PowerShell 5.1 tải rất chậm
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $www  = Join-Path $root 'www'
 $cfgF = Join-Path $root 'cau-hinh.json'
@@ -24,14 +26,14 @@ function Send-Text($ctx, $text, $type = 'text/plain; charset=utf-8', $code = 200
 function Send-Json($ctx, $obj, $code = 200) { Send-Text $ctx ($obj | ConvertTo-Json -Depth 6 -Compress) 'application/json; charset=utf-8' $code }
 
 # ---- Cập nhật từ GitHub: chỉ host raw.githubusercontent.com, kiểm SHA-256 từng file ----
-function Update-App {
+function Update-App([int]$cho = 25) {
   $base = $cfg.nguon.TrimEnd('/') + '/'
   $uri = [Uri]$base
   if ($uri.Host -ne 'raw.githubusercontent.com') { return @{ thongBao = 'Nguồn cập nhật phải là raw.githubusercontent.com'; canTaiLai = $false } }
-  try { $man = (Invoke-WebRequest -UseBasicParsing -Uri ($base + 'capnhat.json') -TimeoutSec 25).Content | ConvertFrom-Json }
+  try { $man = (Invoke-WebRequest -UseBasicParsing -Uri ($base + 'capnhat.json') -TimeoutSec $cho).Content | ConvertFrom-Json }
   catch { return @{ thongBao = 'Không tải được danh sách cập nhật. Kiểm tra mạng, hoặc kho chưa công khai (sẽ chỉ rõ trong HUONG-DAN.txt).'; canTaiLai = $false } }
   $cur = Get-LocalVer
-  if ($man.phienBan -eq $cur) { return @{ thongBao = "Đang là bản mới nhất ($cur)."; canTaiLai = $false } }
+  if ([version]$man.phienBan -le [version]$cur) { return @{ thongBao = "Đang là bản mới nhất ($cur)."; canTaiLai = $false } }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('kp-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp | Out-Null
   $got = @()
   foreach ($f in $man.files) {
@@ -41,6 +43,12 @@ function Update-App {
     Invoke-WebRequest -UseBasicParsing -Uri ($base + $rel) -OutFile $dst -TimeoutSec 60
     $sha = (Get-FileHash -Algorithm SHA256 -Path $dst).Hash.ToLower()
     if ($sha -ne ([string]$f.sha256).ToLower()) { Remove-Item $tmp -Recurse -Force; return @{ thongBao = "Tệp $rel tải về bị sai mã SHA-256, đã hủy cập nhật (không đổi gì)."; canTaiLai = $false } }
+    # trình mở mới phải đọc được trên máy này thì mới nhận, tránh tự cập nhật thành bản không mở được
+    if ($rel -eq 'windows/launcher.ps1') {
+      $loi = $null; $tk = $null
+      [void][System.Management.Automation.Language.Parser]::ParseFile($dst, [ref]$tk, [ref]$loi)
+      if ($loi.Count) { Remove-Item $tmp -Recurse -Force; return @{ thongBao = 'Bản mới có lỗi ở phần mở app, đã hủy cập nhật (không đổi gì).'; canTaiLai = $false } }
+    }
     $got += @{ rel = $rel; path = $dst }
   }
   New-Item -ItemType Directory -Path $www -Force | Out-Null
@@ -49,13 +57,31 @@ function Update-App {
       'dist/*'                  { Copy-Item $g.path (Join-Path $www (Split-Path $g.rel -Leaf)) -Force }
       'windows/launcher.ps1'    { Copy-Item $g.path (Join-Path $root 'launcher.ps1.moi') -Force }
       'HUONG-DAN.txt'           { Copy-Item $g.path (Join-Path $root 'HUONG-DAN.txt') -Force }
+      'windows/KhoiPhucFile.bat' { Copy-Item $g.path (Join-Path $root 'KhoiPhucFile.bat') -Force }
       'windows/Chay-voi-quyen-Quan-tri.bat' { Copy-Item $g.path (Join-Path $root 'Chay-voi-quyen-Quan-tri.bat') -Force }
       default                   { }
     }
   }
   Set-Content -Path $verF -Value $man.phienBan -Encoding ASCII
   Remove-Item $tmp -Recurse -Force
-  return @{ thongBao = "Đã cập nhật lên bản $($man.phienBan). Trang sẽ tự tải lại. (Phần mở app sẽ đổi ở lần mở sau.)"; canTaiLai = $true }
+  return @{ thongBao = "Đã cập nhật lên bản $($man.phienBan). Trang sẽ tự tải lại. (Nếu phần mở app có đổi thì dùng từ lần mở sau.)"; canTaiLai = $true }
+}
+
+# ---- Tự cập nhật khi mở. Lỗi gì cũng bỏ qua để app vẫn mở. ----
+if (-not $env:KP_DA_CAP_NHAT) {
+  try {
+    Write-Host 'Đang kiểm tra bản mới...'
+    $kq = Update-App 6
+    Write-Host $kq.thongBao
+    $moi = Join-Path $root 'launcher.ps1.moi'
+    if (Test-Path $moi) {
+      # PowerShell đã đọc hết file này vào bộ nhớ nên thay được ngay, rồi chạy bản mới
+      Copy-Item (Join-Path $root 'launcher.ps1') (Join-Path $root 'launcher.ps1.cu') -Force
+      Move-Item $moi (Join-Path $root 'launcher.ps1') -Force
+      $env:KP_DA_CAP_NHAT = '1'
+    }
+  } catch { Write-Host "Chưa cập nhật được, mở bản đang có. ($($_.Exception.Message))" }
+  if ($env:KP_DA_CAP_NHAT) { try { & (Join-Path $root 'launcher.ps1') } finally { $env:KP_DA_CAP_NHAT = $null }; return }
 }
 
 # ---- Thông tin hệ thống: CHỈ ĐỌC ----
@@ -80,11 +106,21 @@ function Get-Disks {
   try { foreach ($v in (Get-Volume | Where-Object { $_.DriveLetter })) { $l += @{ dev = "$($v.DriveLetter):"; ten = ("Ổ " + $v.DriveLetter + ": " + $v.FileSystemLabel); size = [int64]$v.Size } } } catch { }
   return ,$l
 }
+# .NET Framework (PowerShell 5.1) không cho FileStream mở thẳng ổ đĩa, nên phải gọi CreateFile của Windows (quyền ĐỌC).
+Add-Type -Namespace Kp -Name O -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, System.IntPtr sec, uint disposition, uint flags, System.IntPtr template);
+'@
 function Read-Raw([string]$dev, [int64]$off, [int]$len) {
   if ($dev -notmatch '^(PhysicalDrive\d{1,2}|[A-Za-z]:)$') { throw 'thiết bị không hợp lệ' }
   if ($len -lt 1 -or $len -gt 16777216 -or $off -lt 0) { throw 'tham số sai' }
   $a = $off - ($off % 4096); $n = [int]([math]::Ceiling(($off + $len - $a) / 4096.0)) * 4096
-  try { $fs = New-Object IO.FileStream(('\\.\' + $dev), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite, 4096) }
+  try {
+    # 0x80000000 = GENERIC_READ (chỉ đọc); 3 = cho phép chia sẻ đọc/ghi với Windows; 3 = OPEN_EXISTING
+    $h = [Kp.O]::CreateFileW(('\\.\' + $dev), [uint32]2147483648, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
+    if ($h.IsInvalid) { throw (New-Object ComponentModel.Win32Exception([Runtime.InteropServices.Marshal]::GetLastWin32Error())) }
+    $fs = New-Object IO.FileStream($h, [IO.FileAccess]::Read, 4096)
+  }
   catch { throw 'Không mở được ổ để đọc. Cần quyền Quản trị: đóng app rồi bấm đôi Chay-voi-quyen-Quan-tri.bat (Windows sẽ hỏi Yes/No). App chỉ ĐỌC ổ, không ghi gì. (chi tiết: ' + $_.Exception.Message + ')' }
   try { [void]$fs.Seek($a, [IO.SeekOrigin]::Begin); $buf = New-Object byte[] $n; $got = 0; while ($got -lt $n) { $r = $fs.Read($buf, $got, $n - $got); if ($r -le 0) { break }; $got += $r } } finally { $fs.Dispose() }
   $start = [int]($off - $a); $avail = [math]::Max(0, [math]::Min($len, $got - $start)); $out = New-Object byte[] $avail
@@ -94,9 +130,10 @@ function Read-Raw([string]$dev, [int64]$off, [int]$len) {
 
 # ---- Máy chủ cục bộ ----
 $port = 0; $listener = $null
-foreach ($p in 17890..17909) { try { $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$p/"); $l.Start(); $listener = $l; $port = $p; break } catch { } }
+$may = '127.0.0.1'
+foreach ($h in '127.0.0.1', 'localhost') { foreach ($p in 17890..17909) { try { $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://${h}:$p/"); $l.Start(); $listener = $l; $port = $p; $may = $h; break } catch { } }; if ($listener) { break } }
 if (-not $listener) { throw 'Không mở được cổng cục bộ 17890-17909.' }
-$url = "http://127.0.0.1:$port/"
+$url = "http://${may}:$port/"
 function Open-App {
   $cands = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe")
   foreach ($c in $cands) { if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url", "--user-data-dir=`"$env:TEMP\kp-hoso`"", '--no-first-run' ; return } }
@@ -114,7 +151,7 @@ while ($listener.IsListening) {
   $ctx = $listener.EndGetContext($async)
   try {
     $path = $ctx.Request.Url.AbsolutePath
-    $hostOk = $ctx.Request.Url.Host -eq '127.0.0.1'
+    $hostOk = $ctx.Request.IsLocal -and $ctx.Request.Url.Host -eq $may
     if (-not $hostOk) { Send-Text $ctx 'cấm' 'text/plain; charset=utf-8' 403; continue }
     if ($path -eq '/api/ping') { $script:lastPing = Get-Date; $script:seenPing = $true; Send-Json $ctx @{ app = $true; version = (Get-LocalVer); token = $script:token }; continue }
     if ($path -like '/api/*') {
