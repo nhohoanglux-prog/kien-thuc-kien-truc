@@ -203,6 +203,16 @@ function analyzeZip(b, ctx) {
   }
   ctx.zipNames = names;
 }
+function officeText(parts, kind) { // chữ thuần của Word/Excel/PowerPoint để giữ lại phòng khi file vẫn không mở được
+  function dec(t) { return t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(+n); }).replace(/&amp;/g, '&'); }
+  function xml(n) { return parts[n] && parts[n].data ? U.fromUtf8(parts[n].data) : ''; }
+  function grab(x, tag) { var re = new RegExp('<' + tag + '(?:\\s[^>]*)?>([^<]*)</' + tag + '>', 'g'), m, r = []; while ((m = re.exec(x))) r.push(dec(m[1])); return r; }
+  var out = [];
+  if (kind === 'docx') xml('word/document.xml').split(/<\/w:p>/).forEach(function (pp) { var t = grab(pp, 'w:t').join(''); if (t.trim()) out.push(t); });
+  else if (kind === 'xlsx') out = grab(xml('xl/sharedStrings.xml'), 't').filter(function (t) { return t.trim(); });
+  else if (kind === 'pptx') Object.keys(parts).filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).sort(function (a, c) { return parseInt(a.replace(/\D/g, '')) - parseInt(c.replace(/\D/g, '')); }).forEach(function (n) { var t = grab(xml(n), 'a:t').filter(function (x) { return x.trim(); }); if (t.length) out.push('--- Slide ' + n.replace(/\D/g, '') + ' ---\n' + t.join('\n')); });
+  return out.join('\n');
+}
 function repairZip(b, ctx, out) {
   var z = ctx.zip || load(b, true), ents = z.entries, kind = ctx.det.id, parts = {}, order = [], rep = [], lost = [], partial = [], fixedXml = [], enc = 0;
   ents.forEach(function (e) {
@@ -254,6 +264,7 @@ function repairZip(b, ctx, out) {
   if (ok && !parts['word/document.xml'] && kind === 'docx') conf = Math.min(conf, 10);
   var nm = U.stem(ctx.name) + '.khoi-phuc.' + (ok ? kind : (U.extOf(ctx.name) === 'skp_zip' ? 'zip' : (KP.types[ctx.det.id] && U.extOf(ctx.name)) || 'zip'));
   out.push({ name: nm, bytes: bytes, mota: 'Bản đã dựng lại' + (partial.length || lost.length ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
+  if (ok && (partial.length || lost.length || rep.length)) { try { var ot = officeText(parts, kind); if (ot.length >= 20) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(ot), mota: 'Chữ thuần trích từ các phần đọc được (dùng khi bản khôi phục vẫn không mở được)', tin: 70 }); } catch (e) {} }
   out.actions = (out.actions || []).concat(acts);
   out.partial = partial.length > 0 || lost.length > 0;
 }
