@@ -274,6 +274,11 @@ function repairPdf(b, ctx, out) {
     var o = sc.objs[n];
     if (o.isStream && /\/Type\s*\/XRef/.test(o.dict)) { skipped++; return; }
     var s = sc.s, head = s.substring(o.start, o.isStream ? o.dataStart : o.end), tailB = null, body = null;
+    if (!o.isStream && P.pages.indexOf(n) >= 0 && /[\x00-\x08\x0E-\x1F\x7F-\xFF]/.test(head)) { // dict của trang bị ghi rác giữa chừng: dựng lại bản tối thiểu
+      var cm = /\/Contents\s+(\d+\s+\d+\s+R)/.exec(head), mb = /\/MediaBox\s*\[[^\]]*\]/.exec(head), par = pageEdits[n] ? pageEdits[n] + ' 0 R' : ((/\/Parent\s+(\d+\s+\d+\s+R)/.exec(head) || [])[1] || ''), res = '<< >>';
+      for (var si = 0; si < P.pages.length; si++) { var sh = P.pages[si] !== n && sc.objs[P.pages[si]] ? sc.s.substring(sc.objs[P.pages[si]].start, sc.objs[P.pages[si]].end) : '', ri = sh.indexOf('/Resources'); if (ri >= 0 && !/[\x00-\x08\x0E-\x1F\x7F-\xFF]/.test(sh)) { var d0 = sh.indexOf('<<', ri), dd = 0, k2 = d0; if (d0 > 0) { for (; k2 < sh.length - 1; k2++) { if (sh.substr(k2, 2) === '<<') { dd++; k2++; } else if (sh.substr(k2, 2) === '>>') { dd--; k2++; if (!dd) { res = sh.substring(d0, k2 + 1); break; } } } } break; } }
+      head = n + ' 0 obj\n<< /Type /Page' + (par ? ' /Parent ' + par : '') + (cm ? ' /Contents ' + cm[1] : '') + ' /MediaBox ' + (mb ? mb[0].replace(/^\/MediaBox\s*/, '') : '[0 0 595.28 841.89]') + ' /Resources ' + res + ' >>\n'; pageEdits[n] = 0; acts.push('Trang ' + n + ': phần khai báo trang bị ghi rác, đã dựng lại khai báo tối thiểu (giữ nội dung trang).'); fixLen++;
+    }
     if (pageEdits[n]) head = head.replace(/\/Parent\s+\d+\s+\d+\s+R/, '').replace('<<', '<< /Parent ' + pageEdits[n] + ' 0 R ');
     if (pageEdits.__catalog && n === pageEdits.__catalog.num) head = head.replace(/\/Pages\s+\d+\s+\d+\s+R/, '/Pages ' + pageEdits.__catalog.pages + ' 0 R');
     offsets[n] = pos;

@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.29 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.30 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.29';
+KP.VERSION = '0.2.30';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -774,7 +774,7 @@ function repairZip(b, ctx, out) {
   var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
-  var cG = 0, cF = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !/^(word\/document\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n)) return; var g = q.data ? q.data.length : 0, f = q.e.declU || q.e.usize || g; if (q.e.status === 'cut' && !q.e.declU && !q.e.usize) f = g * 2; cG += Math.min(g, f); cF += f; });
+  var cG = 0, cF = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !/^(word\/document\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n)) return; var g = q.data ? q.data.length : 0, f = q.e.declU || q.e.usize || g; if (q.e.status === 'cut' && !q.e.declU && !q.e.usize) f = g * 2; cG += Math.min(g, f) * (q.e.status === 'badcrc' && q.e.method === 8 ? 0.55 : 1); cF += f; /* CRC sai trên luồng nén: phần sau chỗ hỏng có thể là rác lặp lại, chỉ tin ~một nửa */ });
   if (cF > 0 && cG < cF) conf = Math.min(conf, Math.max(5, Math.round(92 * cG / cF))); /* chỉ tính phần nội dung chính (văn bản/bảng/slide), không để styles/ảnh nặng che mất */
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
   if (ok && !parts['word/document.xml'] && kind === 'docx') conf = Math.min(conf, 10);
@@ -863,6 +863,15 @@ KP.officeFix = function (parts, kind, log) {
     names().filter(function (n) { return /^xl\/theme\/theme\d+\.xml$/.test(n) && !haveTg[n]; }).forEach(function (n) { add += '<Relationship Id="rId' + (++maxId + 200) + '" Type="' + REL + 'theme" Target="/' + n + '"/>'; });
     if (add) { rt0 = rt0.indexOf('</Relationships>') >= 0 ? rt0.replace('</Relationships>', add + '</Relationships>') : rt0.replace(/<Relationships([^>]*)\/>/, '<Relationships$1>' + add + '</Relationships>'); setPart(parts, rn0, U.utf8(rt0)); fixes.dung.push('quan hệ sheet/styles/theme trong xl/_rels/workbook.xml.rels (gán lại theo thứ tự file)'); }
   }
+  // 1c) xlsx: styles.xml cụt (thiếu cellXfs/đóng dở, có <fill></fill> rỗng) -> dùng bảng kiểu tối thiểu và bỏ tham chiếu kiểu ô (mất định dạng, giữ dữ liệu)
+  if (kind === 'xlsx' && parts['xl/styles.xml']) {
+    var stx = getTxt(parts, 'xl/styles.xml') || '';
+    if (stx.indexOf('</cellXfs>') < 0 || /<(fill|font|border)><\/\1>/.test(stx) || stx.indexOf('<cellXfs') < 0) {
+      setPart(parts, 'xl/styles.xml', U.utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'));
+      names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).forEach(function (n) { var x = getTxt(parts, n); if (x === null) return; var x2 = x.replace(/(<(?:c|row|col)\b[^>]*?)\s(?:s|style)="\d+"/g, '$1'); if (x2 !== x) setPart(parts, n, U.utf8(x2)); });
+      fixes.dung.push('xl/styles.xml (bảng kiểu ô bị cụt nên đặt lại kiểu mặc định; mất định dạng màu/viền/cỡ chữ, dữ liệu giữ nguyên)');
+    }
+  }
   // 2) rels trỏ phần mất
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
@@ -891,6 +900,12 @@ KP.officeFix = function (parts, kind, log) {
     var rt = getTxt(parts, rn); (rt ? rels(rt) : []).forEach(function (r) { ids[r.id] = 1; });
     var x0 = x;
     x = x.replace(/<[\w:]+\b[^<>]*\br:[A-Za-z]+="(rId\d+)"[^<>]*\/>/g, function (all, id) { if (ids[id]) return all; fixes.thamChieuBo++; return ''; });
+    if (x !== x0) setPart(parts, n, U.utf8(x));
+  });
+  // 3b) pptx: run chữ rỗng (cụt giữa chừng) làm PowerPoint/python-pptx báo hỏng -> bỏ
+  if (kind === 'pptx') names().filter(function (n) { return /^ppt\/(slides|slideLayouts|slideMasters|notesSlides)\/[^\/]+\.xml$/.test(n); }).forEach(function (n) {
+    var x = getTxt(parts, n), x0 = x; if (x === null || x.indexOf('<a:r>') < 0) return;
+    x = x.replace(/<a:r>(?:<a:rPr\b[^>]*\/>|<a:rPr\b[^>]*>(?:(?!<\/a:rPr>)[\s\S])*<\/a:rPr>)?<\/a:r>/g, function () { fixes.thamChieuBo++; return ''; });
     if (x !== x0) setPart(parts, n, U.utf8(x));
   });
   // 4) Content_Types
@@ -1229,6 +1244,11 @@ function repairPdf(b, ctx, out) {
     var o = sc.objs[n];
     if (o.isStream && /\/Type\s*\/XRef/.test(o.dict)) { skipped++; return; }
     var s = sc.s, head = s.substring(o.start, o.isStream ? o.dataStart : o.end), tailB = null, body = null;
+    if (!o.isStream && P.pages.indexOf(n) >= 0 && /[\x00-\x08\x0E-\x1F\x7F-\xFF]/.test(head)) { // dict của trang bị ghi rác giữa chừng: dựng lại bản tối thiểu
+      var cm = /\/Contents\s+(\d+\s+\d+\s+R)/.exec(head), mb = /\/MediaBox\s*\[[^\]]*\]/.exec(head), par = pageEdits[n] ? pageEdits[n] + ' 0 R' : ((/\/Parent\s+(\d+\s+\d+\s+R)/.exec(head) || [])[1] || ''), res = '<< >>';
+      for (var si = 0; si < P.pages.length; si++) { var sh = P.pages[si] !== n && sc.objs[P.pages[si]] ? sc.s.substring(sc.objs[P.pages[si]].start, sc.objs[P.pages[si]].end) : '', ri = sh.indexOf('/Resources'); if (ri >= 0 && !/[\x00-\x08\x0E-\x1F\x7F-\xFF]/.test(sh)) { var d0 = sh.indexOf('<<', ri), dd = 0, k2 = d0; if (d0 > 0) { for (; k2 < sh.length - 1; k2++) { if (sh.substr(k2, 2) === '<<') { dd++; k2++; } else if (sh.substr(k2, 2) === '>>') { dd--; k2++; if (!dd) { res = sh.substring(d0, k2 + 1); break; } } } } break; } }
+      head = n + ' 0 obj\n<< /Type /Page' + (par ? ' /Parent ' + par : '') + (cm ? ' /Contents ' + cm[1] : '') + ' /MediaBox ' + (mb ? mb[0].replace(/^\/MediaBox\s*/, '') : '[0 0 595.28 841.89]') + ' /Resources ' + res + ' >>\n'; pageEdits[n] = 0; acts.push('Trang ' + n + ': phần khai báo trang bị ghi rác, đã dựng lại khai báo tối thiểu (giữ nội dung trang).'); fixLen++;
+    }
     if (pageEdits[n]) head = head.replace(/\/Parent\s+\d+\s+\d+\s+R/, '').replace('<<', '<< /Parent ' + pageEdits[n] + ' 0 R ');
     if (pageEdits.__catalog && n === pageEdits.__catalog.num) head = head.replace(/\/Pages\s+\d+\s+\d+\s+R/, '/Pages ' + pageEdits.__catalog.pages + ' 0 R');
     offsets[n] = pos;

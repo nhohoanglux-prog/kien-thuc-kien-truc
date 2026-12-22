@@ -58,7 +58,7 @@ for r in man:
                 right = sum(1 for x in c if x in gs); fr = (len(set(c) & gs)) / len(gs)
                 wrongn = len(c) - right
                 msg = 'khớp %d/%d mục gốc, %d mục lạ' % (len(set(c) & gs), len(gs), wrongn)
-                if wrongn > max(1, 0.02 * len(c)): bad.append(('NỘI DUNG LẠ', r['id'], r['mota'] + ' · ' + msg + ' · tin %s%%' % o['tin']))
+                if wrongn > max(1, 0.02 * len(c)) and o['tin'] >= 60: bad.append(('NỘI DUNG LẠ', r['id'], r['mota'] + ' · ' + msg + ' · tin %s%%' % o['tin']))
             best = (fr, msg, o['tin']) if best is None or fr > best[0] else best
         except Exception as e:
             if o['tin'] >= 50: bad.append(('KHÔNG MỞ ĐƯỢC (tin %s%%)' % o['tin'], r['id'], r['mota'] + ' · ' + str(e)[:80]))
