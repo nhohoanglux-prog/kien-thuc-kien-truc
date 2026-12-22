@@ -17,6 +17,15 @@ WINDOWS (chính)
    Cần kho công khai kien-thuc-kien-truc có thư mục Cong-cu/Khoi-phuc-file/ (xem README trong kho).
 6. Khóa mã PIN + lịch sử 3 lần quét gần nhất: ở thanh trên cùng (lưu mã hóa trên máy, không lên mạng).
 
+THẺ NHỚ MÁY ẢNH – ẢNH RAW/VIDEO VỪA XÓA (Windows)
+1. NGỪNG dùng thẻ ngay: đừng chụp/quay thêm, đừng format, đừng chép gì vào thẻ. Ảnh mới có thể đè lên ảnh cũ.
+2. Cắm thẻ vào máy tính bằng đầu đọc thẻ (không cắm máy ảnh). Nếu Windows hỏi "format thẻ?" thì bấm Hủy.
+3. Bấm đôi Chay-voi-quyen-Quan-tri.bat, bấm Yes ở hộp thoại Windows (app chỉ ĐỌC thẻ, không ghi).
+4. Trong app: "Quét ổ đĩa thật" > chọn đúng thẻ (xem dung lượng, ví dụ 64 GB) > Quét. Chờ chạy hết (thẻ lớn có thể lâu).
+5. Kết quả nằm ở danh sách: file có tên (nếu còn) và mục "Tìm thấy theo chữ ký" (RAW/JPEG/video tìm theo nội dung).
+6. Chọn các file cần > "Lưu vào thư mục" ở ổ KHÁC (đừng lưu lại vào thẻ).
+Thật thà: ảnh đã bị ảnh mới ghi đè thì không lấy lại được; ảnh bị đè một phần thường vẫn còn ảnh JPEG xem trước bên trong RAW.
+
 MAC (phụ)
 - Giải nén, mở Terminal: chmod +x KhoiPhucFile.command rồi bấm đôi. Cần python3 (có sẵn khi cài Xcode CLT).
 - Bản Mac chỉ mở trang công cụ; không có Cập nhật và không đọc ổ thật. Muốn bản mới nhất: dùng trang web.

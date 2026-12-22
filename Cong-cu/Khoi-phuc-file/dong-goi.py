@@ -22,7 +22,7 @@ if os.path.exists(os.path.join(d, 'tien-do.json')):
       '<p class="note">Thử ngay bên dưới: kéo thả file (kể cả file hỏng) vào khung. File xử lý trong trình duyệt, không gửi đi đâu. Trên trang xem thử này, nút tải xuống bị khung bảo mật của claude.ai chặn; bản đầy đủ (lưu vào thư mục, app Windows) nằm trên GitHub.</p></section>\n'
       '<div id="kp"></div></main>\n<script>\n%s\n</script>\n<script>KP.mountUI(document.getElementById("kp"),{app:false});</script></body></html>') % (ver, td['gio'], td['tomTat'], rows, kq, bundle.replace('</script>', '<\\/script>'))
     open(os.path.join(d, 'dist', 'artifact.html'), 'w', encoding='utf-8').write(art)
-files = ['dist/khoiphuc.bundle.js', 'dist/index.html', 'windows/KhoiPhucFile.bat', 'windows/launcher.ps1', 'mac/KhoiPhucFile.command', 'HUONG-DAN.txt']
+files = ['dist/khoiphuc.bundle.js', 'dist/index.html', 'windows/KhoiPhucFile.bat', 'windows/Chay-voi-quyen-Quan-tri.bat', 'windows/launcher.ps1', 'mac/KhoiPhucFile.command', 'HUONG-DAN.txt']
 man = {'ten': 'Khôi phục file vạn năng', 'phienBan': ver, 'ngay': datetime.date.today().isoformat(), 'files': []}
 for f in files:
     p = os.path.join(d, f)
@@ -35,7 +35,7 @@ out = os.environ.get('KP_OUT', '/home/user/kp-out'); os.makedirs(out, exist_ok=T
 def addz(z, src, dst): z.write(os.path.join(d, src), dst)
 with zipfile.ZipFile(os.path.join(out, 'KhoiPhucFile-Windows.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
     pre = 'KhoiPhucFile-Windows/'
-    for s_, d_ in [('windows/KhoiPhucFile.bat', 'KhoiPhucFile.bat'), ('windows/launcher.ps1', 'launcher.ps1'), ('windows/cau-hinh.json', 'cau-hinh.json'), ('HUONG-DAN.txt', 'HUONG-DAN.txt'), ('dist/index.html', 'www/index.html'), ('dist/khoiphuc.bundle.js', 'www/khoiphuc.bundle.js')]:
+    for s_, d_ in [('windows/KhoiPhucFile.bat', 'KhoiPhucFile.bat'), ('windows/Chay-voi-quyen-Quan-tri.bat', 'Chay-voi-quyen-Quan-tri.bat'), ('windows/launcher.ps1', 'launcher.ps1'), ('windows/cau-hinh.json', 'cau-hinh.json'), ('HUONG-DAN.txt', 'HUONG-DAN.txt'), ('dist/index.html', 'www/index.html'), ('dist/khoiphuc.bundle.js', 'www/khoiphuc.bundle.js')]:
         addz(z, s_, pre + d_)
     z.writestr(pre + 'phien-ban.txt', ver)
 with zipfile.ZipFile(os.path.join(out, 'KhoiPhucFile-Mac.zip'), 'w', zipfile.ZIP_DEFLATED) as z:

@@ -49,6 +49,7 @@ function Update-App {
       'dist/*'                  { Copy-Item $g.path (Join-Path $www (Split-Path $g.rel -Leaf)) -Force }
       'windows/launcher.ps1'    { Copy-Item $g.path (Join-Path $root 'launcher.ps1.moi') -Force }
       'HUONG-DAN.txt'           { Copy-Item $g.path (Join-Path $root 'HUONG-DAN.txt') -Force }
+      'windows/Chay-voi-quyen-Quan-tri.bat' { Copy-Item $g.path (Join-Path $root 'Chay-voi-quyen-Quan-tri.bat') -Force }
       default                   { }
     }
   }
@@ -83,7 +84,8 @@ function Read-Raw([string]$dev, [int64]$off, [int]$len) {
   if ($dev -notmatch '^(PhysicalDrive\d{1,2}|[A-Za-z]:)$') { throw 'thiết bị không hợp lệ' }
   if ($len -lt 1 -or $len -gt 16777216 -or $off -lt 0) { throw 'tham số sai' }
   $a = $off - ($off % 4096); $n = [int]([math]::Ceiling(($off + $len - $a) / 4096.0)) * 4096
-  $fs = New-Object IO.FileStream(('\\.\' + $dev), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite, 4096)
+  try { $fs = New-Object IO.FileStream(('\\.\' + $dev), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite, 4096) }
+  catch { throw 'Không mở được ổ để đọc. Cần quyền Quản trị: đóng app rồi bấm đôi Chay-voi-quyen-Quan-tri.bat (Windows sẽ hỏi Yes/No). App chỉ ĐỌC ổ, không ghi gì. (chi tiết: ' + $_.Exception.Message + ')' }
   try { [void]$fs.Seek($a, [IO.SeekOrigin]::Begin); $buf = New-Object byte[] $n; $got = 0; while ($got -lt $n) { $r = $fs.Read($buf, $got, $n - $got); if ($r -le 0) { break }; $got += $r } } finally { $fs.Dispose() }
   $start = [int]($off - $a); $avail = [math]::Max(0, [math]::Min($len, $got - $start)); $out = New-Object byte[] $avail
   if ($avail -gt 0) { [Array]::Copy($buf, $start, $out, 0, $avail) }
@@ -98,7 +100,7 @@ $url = "http://127.0.0.1:$port/"
 function Open-App {
   $cands = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe")
   foreach ($c in $cands) { if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url", "--user-data-dir=`"$env:TEMP\kp-hoso`"", '--no-first-run' ; return } }
-  Start-Process $url
+  try { Start-Process $url } catch { Write-Host "Không tự mở được trình duyệt. Hãy mở Edge/Chrome và vào: $url" }
 }
 Open-App
 Write-Host "Khôi phục file vạn năng đang chạy ở $url (đóng cửa sổ app để thoát)."
