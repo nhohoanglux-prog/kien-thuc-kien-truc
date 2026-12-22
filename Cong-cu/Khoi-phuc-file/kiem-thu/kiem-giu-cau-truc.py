@@ -13,10 +13,8 @@ with sync_playwright() as p:
     pg.goto('http://127.0.0.1:8767/index.html')
     pg.set_input_files('input[webkitdirectory]', tree)
     n = sum(len(f) for _, _, f in os.walk(tree))
-    pg.wait_for_function('document.querySelectorAll(".kp .it").length>=%d' % n, timeout=60000)
-    pg.wait_for_function('document.querySelector(".kp .prog").style.display=="none"', timeout=120000); pg.wait_for_timeout(1500)
-    pg.get_by_text('Chọn mọi file cần sửa').click(); pg.wait_for_timeout(300)
-    pg.evaluate("document.querySelectorAll('.kp .it input[type=checkbox]').forEach(c=>{if(!c.checked)c.click()})"); pg.wait_for_timeout(300)
+    # giao diện duyệt theo thư mục nên không đếm thẻ file: chờ dòng trạng thái báo xong đủ số file; không tích gì, bấm lưu là ra đủ cây
+    pg.wait_for_function('document.querySelector(".kp").innerText.includes("Xong %d file")' % n, timeout=120000); pg.wait_for_timeout(1500)
     with pg.expect_download(timeout=60000) as dl: pg.get_by_text('Tải 1 gói .zip').click()
     path = '/tmp/kp-giu-cau-truc.zip'; dl.value.save_as(path); b.close()
 names = zipfile.ZipFile(path).namelist(); print('\n'.join(sorted(names)))
