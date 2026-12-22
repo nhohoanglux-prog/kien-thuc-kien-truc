@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.37 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.38 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.37';
+KP.VERSION = '0.2.38';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -801,6 +801,7 @@ function repairZip(b, ctx, out) {
   var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
+  if (z.mode !== 'cd' && !(kind === 'docx' || kind === 'xlsx' || kind === 'pptx') && U.indexOf(b, [0x50, 0x4B, 1, 2], 0) < 0) { conf = Math.min(conf, 60); acts.push('⚠ File không còn thư mục trung tâm (nhiều khả năng bị cắt cụt): chỉ lấy được các mục đầu đọc thấy; số mục phía sau không biết được, nên độ tin cậy bị giới hạn.'); } /* ZIP thường (không phải Office) cụt: không biết còn mất bao nhiêu mục */
   if (!ok && /\.(docx|xlsx|pptx)$/i.test(ctx.name || '')) { conf = Math.min(conf, 8); acts.push('⚠ Không còn phần nội dung chính của file Office (chỉ còn ' + Object.keys(parts).length + ' mục phụ): bản này KHÔNG mở được bằng Word/Excel/PowerPoint. Hãy tìm bản sao lưu/lịch sử phiên bản.'); }
   var cG = 0, cF = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !/^(word\/document\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n)) return; var g = q.data ? q.data.length : 0, f = q.e.declU || q.e.usize || g; if (q.e.status === 'cut' && !q.e.declU && !q.e.usize) f = g * 2; cG += Math.min(g, f) * (q.e.status === 'badcrc' && q.e.method === 8 ? 0.55 : 1); cF += f; /* CRC sai trên luồng nén: phần sau chỗ hỏng có thể là rác lặp lại, chỉ tin ~một nửa */ });
   if (typeof fx !== 'undefined' && fx && fx.dung && fx.dung.some(function (d) { return /^(word\/document\.xml|xl\/workbook\.xml|ppt\/presentation\.xml)/.test(d); })) conf = Math.min(conf, 60); /* phần chính phải dựng lại: không biết còn thiếu sheet/slide nào */
