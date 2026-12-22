@@ -43,7 +43,12 @@ KP.carve = function (b, opt) {
     if (!hit) { i++; continue; }
     var t = hit[0], len = 0, est = false, extra = null;
     if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64 || !/^[A-Za-z0-9 ]{4}$/.test(U.str(b, i + 4, 4))) { i++; continue; } i -= 4; var brd = U.str(b, i + 8, 4); t = brd === 'crx ' ? 'cr3' : /^(heic|heix|hevc|mif1|msf1|avif|avis)/.test(brd) ? 'heic' : brd === 'qt  ' ? 'mov' : 'mp4'; }
-    if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6)); if (r.eoi && r.scans && r.w >= 16) len = r.end - i; else if (r.scans && r.w >= 16) { len = r.lastOk - i; est = true; extra = { cut: true }; } }
+    if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6));
+      if (r.scans && r.w >= 16 && r.sos) { // phân mảnh: có đầu ảnh JPEG khác nằm đúng ranh giới 512 byte ngay giữa dữ liệu ảnh này -> ảnh này bị file khác chen vào, cắt tại đó
+        var endJ = r.eoi ? r.end - 2 : r.lastOk, fr = -1; for (var pj = (Math.floor(r.sos / 512) + 1) * 512; pj + 4 < endJ; pj += 512) { if (b[pj] === 0xFF && b[pj + 1] === 0xD8 && b[pj + 2] === 0xFF && (b[pj + 3] === 0xE0 || b[pj + 3] === 0xE1 || b[pj + 3] === 0xDB || b[pj + 3] === 0xEE)) { var r2 = KP.jpegScan(b, pj, Math.min(n, pj + 80e6)); if (r2.scans && r2.w >= 16) { fr = pj; break; } } }
+        if (fr > 0) { len = fr - i; est = true; extra = { cut: true, phanManh: true }; }
+      }
+      if (len) { } else if (r.eoi && r.scans && r.w >= 16) len = r.end - i; else if (r.scans && r.w >= 16) { len = r.lastOk - i; est = true; extra = { cut: true }; } }
     else if (t === 'png') { var p = i + 8, ok = false; while (p + 12 <= n) { var l = U.be32(b, p), ty = U.str(b, p + 4, 4); if (!/^[A-Za-z]{4}$/.test(ty) || p + 12 + l > n) break; p += 12 + l; if (ty === 'IEND') { ok = true; break; } } if (U.str(b, i + 12, 4) === 'IHDR') { len = p - i; if (!ok) { est = true; extra = { cut: true }; } } }
     else if (t === 'pdf') { var e = U.indexOf(b, '%%EOF', i + 5), nx = U.indexOf(b, '%PDF-', i + 5), last = -1; if (e >= 0) { var q = e; while (q >= 0 && (nx < 0 || q < nx)) { last = q; q = U.indexOf(b, '%%EOF', q + 5); } } if (last >= 0) len = last + 5 - i; else { len = (nx > 0 ? nx : n) - i; est = true; } if (len < 200) len = 0; }
     else if (t === 'zip') { var ln = U.u16(b, i + 26); var okName = ln > 0 && ln < 300 && U.u16(b, i + 4) <= 100; if (okName) { var ee = U.indexOf(b, [0x50, 0x4B, 5, 6], i); if (ee >= 0 && ee + 22 <= n) { len = ee + 22 + U.u16(b, ee + 20) - i; } else { len = n - i; est = true; extra = { cut: true }; } if (len < 60) len = 0; } }

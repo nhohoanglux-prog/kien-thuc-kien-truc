@@ -22,7 +22,7 @@ function jpegScan(b, st, limit) {
     if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { res.h = U.be16(b, p + 5); res.w = U.be16(b, p + 7); res.comps = b[p + 9]; res.prog = (m === 0xC2 || m === 0xC6 || m === 0xCA || m === 0xCE); res.sof = m; }
     p += 2 + len; res.lastOk = p;
     if (m === 0xDA) { // dữ liệu entropy
-      res.scans++;
+      res.scans++; if (!res.sos) res.sos = p;
       while (p < limit) {
         var f = b.indexOf ? -1 : -1; // (Uint8Array.indexOf nhanh hơn vòng lặp)
         f = Uint8Array.prototype.indexOf.call(b.subarray(0, limit), 0xFF, p); if (f < 0) { p = limit; break; }
