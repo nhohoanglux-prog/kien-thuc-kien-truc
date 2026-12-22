@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.43 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.44 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.43';
+KP.VERSION = '0.2.44';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -842,7 +842,7 @@ function repairZip(b, ctx, out) {
   if (ok && kind === 'xlsx' && !Object.keys(parts).some(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); })) conf = Math.min(conf, 10);
   var nm = U.stem(ctx.name) + '.khoi-phuc.' + (ok ? kind : (U.extOf(ctx.name) === 'skp_zip' ? 'zip' : (KP.types[ctx.det.id] && U.extOf(ctx.name)) || 'zip'));
   out.push({ name: nm, bytes: bytes, mota: 'Bản đã dựng lại' + (partial.length || lost.length ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
-  if (ok && (partial.length || lost.length || rep.length)) { try { var ot = officeText(parts, kind); if (ot.length >= 20) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(ot), mota: 'Chữ thuần trích từ các phần đọc được (dùng khi bản khôi phục vẫn không mở được)', tin: 70 }); } catch (e) {} }
+  if (ok && (partial.length || lost.length || rep.length)) { try { var ot = officeText(parts, kind); if (ot.length >= 20) { out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(ot), mota: 'Chữ thuần trích từ các phần đọc được (dùng khi bản khôi phục vẫn không mở được)', tin: 70 }); if (KP.themUnicode) KP.themUnicode(out, ot, U.stem(ctx.name), 70); } } catch (e) {} }
   out.actions = (out.actions || []).concat(acts);
   out.partial = partial.length > 0 || lost.length > 0;
 }
@@ -1368,7 +1368,7 @@ function repairPdf(b, ctx, out) {
   var nm = U.stem(ctx.name) + '.khoi-phuc.pdf';
   out.push({ name: nm, bytes: bytes, mota: 'PDF đã dựng lại xref/trailer' + (ctx.meta.flateHong || sc.trunc ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
   out.actions = (out.actions || []).concat(acts); out.partial = !!(ctx.meta.flateHong || sc.trunc);
-  if (!ctx._onlyGood && !ctx._noText && (ctx.meta.flateHong || sc.trunc || blankN > 0)) { try { var tx = pdfText(S, bb, P); if (tx) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(tx), mota: 'Chữ trích ra từ các trang đọc được (phòng khi PDF vẫn không mở trọn vẹn); font không có bảng ToUnicode có thể ra ký tự lạ', tin: 60 }); } catch (e) {} }
+  if (!ctx._onlyGood && !ctx._noText && (ctx.meta.flateHong || sc.trunc || blankN > 0)) { try { var tx = pdfText(S, bb, P); if (tx) { out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(tx), mota: 'Chữ trích ra từ các trang đọc được (phòng khi PDF vẫn không mở trọn vẹn); font không có bảng ToUnicode có thể ra ký tự lạ', tin: 60 }); if (KP.themUnicode) KP.themUnicode(out, tx, U.stem(ctx.name), 60); } } catch (e) {} }
   if (!ctx._onlyGood && blankN > 0 && blankN < P.pages.length) { // bản thứ hai: bỏ trang trắng (mất nội dung)
     ctx._onlyGood = true; var o2 = []; try { repairPdf(b, ctx, o2); } finally { ctx._onlyGood = false; }
     if (o2.length) { out.push({ name: U.stem(ctx.name) + '.chi-trang-con-noi-dung.pdf', bytes: o2[0].bytes, mota: 'Chỉ giữ ' + (P.pages.length - blankN) + '/' + P.pages.length + ' trang còn nội dung (bỏ ' + blankN + ' trang trắng; số trang sẽ lệch so với bản gốc)', tin: Math.max(5, conf - 5) }); }
@@ -3609,6 +3609,11 @@ KP.detect = function (b, name) {
   if (d.id !== 'unknown' || !LOAI[U.extOf(name)] || b.length < 1024 || U.u16(b, 28) === 0xFFFE) return d;
   if (U.indexOf(b, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], 0, 1 << 17) >= 0 || U.entropy(b) > 7.5 || !conDauVet(b)) return d;
   return { id: 'ole', nhan: KP.types.ole.nhan, nhom: 'ole', chiTiet: 'phần đầu OLE hỏng, đoán theo đuôi và nội dung', chacChan: false };
+};
+/* chữ VNI/TCVN3 lấy từ docx/xlsx/pptx/pdf: thêm bản đã chuyển sang Unicode, giữ nguyên bản thô */
+KP.themUnicode = function (out, text, stem, tin) {
+  var ma = doanMa(text.split('\n'));
+  if (ma) out.push({ name: stem + '.van-ban-unicode.txt', bytes: U.utf8('\uFEFF' + chuyenVanBan(text, ma)), mota: 'Chữ đã chuyển từ ' + TENMA[ma] + ' sang Unicode (nhận diện theo thống kê, hãy đối chiếu bản thô)', tin: tin });
 };
 /* dùng cho kiểm thử/dòng lệnh: trích cả khi file đang lành */
 KP.officeCu = { trich: function (b, name) { var out = [], ctx = { name: name, ext: U.extOf(name), det: KP.detect(b, name), meta: {} }; xuat(U.u8(b), ctx, out); return out; }, docXls: docXls, csv: csv, doanMa: doanMa, chuyen: chuyen, chuyenVanBan: chuyenVanBan, VNI: VNI, TCVN: TCVN, moOle: moOle };

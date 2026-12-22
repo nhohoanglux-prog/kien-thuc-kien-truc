@@ -318,7 +318,7 @@ function repairZip(b, ctx, out) {
   if (ok && kind === 'xlsx' && !Object.keys(parts).some(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); })) conf = Math.min(conf, 10);
   var nm = U.stem(ctx.name) + '.khoi-phuc.' + (ok ? kind : (U.extOf(ctx.name) === 'skp_zip' ? 'zip' : (KP.types[ctx.det.id] && U.extOf(ctx.name)) || 'zip'));
   out.push({ name: nm, bytes: bytes, mota: 'Bản đã dựng lại' + (partial.length || lost.length ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
-  if (ok && (partial.length || lost.length || rep.length)) { try { var ot = officeText(parts, kind); if (ot.length >= 20) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(ot), mota: 'Chữ thuần trích từ các phần đọc được (dùng khi bản khôi phục vẫn không mở được)', tin: 70 }); } catch (e) {} }
+  if (ok && (partial.length || lost.length || rep.length)) { try { var ot = officeText(parts, kind); if (ot.length >= 20) { out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(ot), mota: 'Chữ thuần trích từ các phần đọc được (dùng khi bản khôi phục vẫn không mở được)', tin: 70 }); if (KP.themUnicode) KP.themUnicode(out, ot, U.stem(ctx.name), 70); } } catch (e) {} }
   out.actions = (out.actions || []).concat(acts);
   out.partial = partial.length > 0 || lost.length > 0;
 }
