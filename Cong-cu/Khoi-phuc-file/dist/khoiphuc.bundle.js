@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.45 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.46 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.45';
+KP.VERSION = '0.2.46';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -4990,7 +4990,7 @@ KP.hexdump = function (b, off, len) {
 (function (root) {
 'use strict';
 var KP = root.KP;
-var GIA = { opus: { ten: 'Claude Opus 5.6', vao: 4, ra: 20 }, sonnet: { ten: 'Claude Sonnet 5.6', vao: 2, ra: 10 }, haiku: { ten: 'Claude Haiku 5.5', vao: 0.5, ra: 2.5 } }; // USD / 1 triệu token; Haiku lấy giá prompt >100.000 token
+var GIA = { fable: { ten: 'Claude Fable 5', vao: 10, ra: 50 }, opus: { ten: 'Claude Opus 5.6', vao: 4, ra: 20 }, sonnet: { ten: 'Claude Sonnet 5.6', vao: 2, ra: 10 }, haiku: { ten: 'Claude Haiku 5.5', vao: 0.5, ra: 2.5 } }; // USD / 1 triệu token; Haiku lấy giá prompt >100.000 token
 var TY_GIA = 26340; // đồng/USD, giá bán Vietcombank 22.12.2026 (doanhnghiepkinhtexanh.vn)
 var MUC = [{ tu: 0, ten: 'Vừa phải', tok: 40000 }, { tu: 35, ten: 'Khó', tok: 120000 }, { tu: 55, ten: 'Rất khó', tok: 250000 }, { tu: 75, ten: 'Cực khó', tok: 400000 }];
 var LOP = { zip: [10, 'gói nén nhiều lớp'], docx: [15, 'Word: gói nén chứa XML'], xlsx: [15, 'Excel: gói nén chứa XML'], pptx: [15, 'PowerPoint: gói nén chứa XML'], ole: [20, 'định dạng Office đời cũ, có bảng cấp phát riêng'], pdf: [15, 'PDF: nhiều đối tượng trỏ lẫn nhau'], psd: [20, 'Photoshop: nhiều lớp ảnh'], psb: [20, 'Photoshop cỡ lớn'], rvt: [30, 'Revit: định dạng đóng, không công bố'], dwg: [30, 'AutoCAD DWG: định dạng đóng'], skp: [25, 'SketchUp: định dạng đóng'], '3dm': [20, 'Rhino'], raw: [20, 'ảnh RAW của máy cơ'], tif: [15, 'TIFF'], mp4: [20, 'video'], mov: [20, 'video'] };
@@ -5008,7 +5008,7 @@ function doKho(a, them) {
 }
 /* ca: [{kho (kết quả doKho), vao (byte file gốc), ra (byte bản cứu được lớn nhất)}] */
 function chiPhi(ca, model, tyGia) {
-  var g = GIA[model] || GIA.sonnet, t = tyGia > 0 ? tyGia : TY_GIA;
+  var g = GIA[model] || GIA.fable, t = tyGia > 0 ? tyGia : TY_GIA;
   function tien(vao, ra) { var usd = (vao * g.vao + ra * g.ra) / 1e6; return { vao: vao, ra: ra, tong: vao + ra, usd: usd, vnd: Math.round(usd * t) }; }
   var tac = 0, dv = 0, dr = 0;
   ca.forEach(function (c) { tac += c.kho.tok; dv += c.vao; dr += c.ra; });
@@ -5117,6 +5117,7 @@ var CSS = '.kp{--kbg:var(--bg,#eef0ee);--kcard:var(--card,#fff);--kink:var(--ink
 + '.kp .cuu{margin-bottom:14px;padding:10px;border:2px solid var(--kacc);border-radius:12px}.kp .cuu h4{margin:0 0 8px}.kp .cuu .it{cursor:pointer}.kp .th .dong{font:9px/1.3 ui-monospace,Consolas,monospace;padding:6px;white-space:pre-wrap;word-break:break-all;overflow:hidden;align-self:stretch;width:100%}'
 + '.kp .xem>img,.kp .xem>video{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:6px}.kp .xem>embed{width:100%;height:60vh}.kp .xem>audio{width:100%}.kp .xem .van{white-space:pre-wrap;word-break:break-word}'
 + '.kp .the .khoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.kp .the .o{background:var(--kbg);border-radius:10px;padding:10px;text-align:center}.kp .the .o b{display:block;font-size:24px;color:var(--kacc)}.kp .the .o span{font-size:12px;color:var(--kmut)}.kp .the .dong1{border-left:3px solid var(--kacc);padding:4px 10px;margin:8px 0;word-break:break-word}.kp .the .tbl td:first-child{white-space:normal}'
++ '.kp .the .quy{margin-top:10px;border-radius:14px;padding:18px 14px;text-align:center;color:#fff;background:linear-gradient(135deg,#0d2b20,#1f5c46 60%,#8a6a1f);border:1px solid #d9b65a}.kp .the .quy>*{display:block}.kp .the .quy small{letter-spacing:.08em;color:#f1d58a;font-weight:700}.kp .the .quy b{font-size:34px;line-height:1.3;color:#ffe9a8}.kp .the .quy span{font-size:13px;margin-top:2px}.kp .the .quy em{font-size:11.5px;opacity:.75;margin-top:8px}'
 + '.kp .tbl{overflow:auto;max-height:360px}.kp .tbl table{border-collapse:collapse;font-size:12.5px}.kp .tbl td{border:1px solid var(--kline);padding:2px 8px;white-space:nowrap}'
 + '.kp .modal{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}.kp .modal .khung{background:var(--kcard);border-radius:12px;padding:14px;width:min(900px,100%);max-height:90vh;overflow:auto}.kp .modal .dau{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kp .modal .dau b{flex:1;min-width:0;word-break:break-all}'
 + '@media(max-width:760px){.kp .bar,.kp .foot,.kp .app.on,.kp .drop{display:block}.kp .bar>*,.kp .foot>*,.kp .app.on>*,.kp .drop>*{display:inline-block;vertical-align:middle;margin:0 8px 8px 0;max-width:100%;box-sizing:border-box}.kp .bar>.seg{display:inline-flex}.kp .bar input[type=search]{display:block;width:100%;margin-right:0}.kp .secbar .note,.kp .foot .note,.kp .drop p{display:block;width:100%;margin-right:0}.kp .foot .sp{display:none}.kp .foot{position:static}.kp .drop{text-align:center}.kp .drop p{margin:6px 0 0}.kp .grid.list .it{flex-wrap:wrap}.kp .grid.list .nm{flex:1 1 calc(100% - 110px);min-width:0;white-space:normal;word-break:break-all}.kp .grid.list .meta{flex:1 1 100%}.kp .grid.list .th{width:48px}}';
@@ -5428,7 +5429,7 @@ KP.mountUI = function (el, opts) {
   }
 
   // ---- thẻ trình chiếu: độ khó, việc đã làm, mô phỏng chi phí ----
-  var theChon = { model: 'sonnet', tyGia: 0, anTen: true };
+  var theChon = { model: 'fable', tyGia: 0, anTen: true };
   function so(n) { return Math.round(n).toLocaleString('vi-VN'); }
   function moThe(chiMot) {
     var ds = st.items.filter(function (i) { return i.a && (chiMot ? i === chiMot : (i.a.suckhoe !== 'tot' || (i.rep && i.rep.length))); });
@@ -5442,6 +5443,7 @@ KP.mountUI = function (el, opts) {
     var p = KP.moPhong.chiPhi(ca, theChon.model, theChon.tyGia), dinh = ca[0].kho;
     function o(so1, chu1) { return h('div', { 'class': 'o' }, [h('b', { text: so1 }), h('span', { text: chu1 })]); }
     khung.appendChild(h('div', { 'class': 'khoi' }, [o(String(ca.length), 'file gặp sự cố'), o(cuuDuoc.length + '/' + ca.length, 'file cứu được (ít nhất một phần)'), o(String(muc), 'mục lấy lại được'), o(dinh.ten, 'độ khó cao nhất (' + dinh.diem + '/100)')]));
+    khung.appendChild(h('div', { 'class': 'quy' }, [h('small', { text: 'DỮ LIỆU CỰC KỲ QUÝ GIÁ – GIÁ TRỊ QUY ĐỔI' }), h('b', { text: so(p.vietMa.vnd) + ' đ' }), h('span', { text: '≈ $' + p.vietMa.usd.toFixed(2) + ' · ' + so(p.vietMa.tong) + ' token nếu giao AI mày mò cứu, quy theo giá ' + p.model }), h('span', { text: 'Nếu bắt AI đọc từng byte rồi chép lại: ' + so(p.docByte.vnd) + ' đ (' + so(p.docByte.tong) + ' token)' }), h('em', { text: 'Chỉ để thấy việc này đáng giá và không hề dễ. Mô phỏng theo giá niêm yết, không phải hóa đơn; công cụ không gọi AI nào khi cứu.' })]));
     khung.appendChild(h('h4', { text: 'Vì sao không dễ' }));
     ca.slice(0, 6).forEach(function (c, k) {
       var ten = theChon.anTen ? 'File ' + (k + 1) + ' (' + (U.extOf(c.it.name) || '?').toUpperCase() + ', ' + U.fmtSize(c.it.size) + ')' : c.it.name;
