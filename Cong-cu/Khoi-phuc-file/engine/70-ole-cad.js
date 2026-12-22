@@ -179,7 +179,7 @@ function carveImages(b, max) {
   return res;
 }
 /* ===== DWG ===== */
-var DWGV = { AC1001: 'R2.0', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9', AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004', AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018 trở lên' };
+var DWGV = { AC1001: 'R2.0', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9', AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000–2002', AC1018: 'AutoCAD 2004–2006', AC1021: 'AutoCAD 2007–2009', AC1024: 'AutoCAD 2010–2012', AC1027: 'AutoCAD 2013–2017', AC1032: 'AutoCAD 2018 trở lên' };
 KP.dwgVersion = function (c) { return DWGV[c] ? DWGV[c] + ' (' + c + ')' : 'phiên bản ' + c; };
 var DWG_SENT = [0x1F, 0x25, 0x6D, 0x07, 0xD4, 0x36, 0x28, 0x28, 0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B];
 /* tìm đúng đầu ảnh xem trước quanh con trỏ khai báo (vài bản ghi lệch 16 byte tùy bản AutoCAD) */
@@ -188,11 +188,12 @@ function dwgFindImg(b, pos, code) {
   return -1;
 }
 function dwgPreview(b) {
-  var ver = U.str(b, 0, 6); if (ver < 'AC1015' || b.length < 40) return null;
+  var ver = U.str(b, 0, 6); if (ver < 'AC1012' || b.length < 40) return null;
+  var cu = ver < 'AC1015'; // R13/R14: cùng con trỏ 0x0D (ODA spec), ảnh là tùy chọn nên thiếu mốc thì im lặng
   var seek = U.u32(b, 13); if (!seek) return null;
   var r = { seek: seek, ent: {}, bad: [] };
-  if (seek + 21 > b.length) { r.beyond = true; return r; }
-  if (!U.startsWith(b, DWG_SENT, seek)) { r.noSent = true; return r; }
+  if (seek + 21 > b.length) { if (cu) return null; r.beyond = true; return r; }
+  if (!U.startsWith(b, DWG_SENT, seek)) { if (cu) return null; r.noSent = true; return r; }
   var cnt = b[seek + 20]; if (cnt > 10) { r.noSent = true; return r; }
   for (var i = 0; i < cnt; i++) {
     var o = seek + 21 + i * 9; if (o + 9 > b.length) { r.beyond = true; break; }
@@ -230,7 +231,7 @@ KP.formats.dwg = {
     else if (pv && pv.beyond) ctx.add('loi', 'dwg-pv-cut', 'Con trỏ ảnh xem trước (0x' + pv.seek.toString(16) + ') nằm ngoài file', 'File bị cắt ngắn hơn cả vùng ảnh xem trước, hoặc con trỏ ở đầu file bị ghi đè.');
     else if (pv && pv.noSent) ctx.add('canh-bao', 'dwg-pv', 'Con trỏ ảnh xem trước không trỏ tới đúng mốc nhận dạng', 'Vùng ảnh xem trước bị lệch/ghi đè.');
     else if (pv && pv.bad.length) ctx.add('canh-bao', 'dwg-pv', 'Ảnh xem trước bị cắt (mã ' + pv.bad.join(',') + ')'); else if (ver >= 'AC1015') ctx.add('info', 'dwg-pv', 'Không đọc được ảnh xem trước nhúng');
-    var st = readableStrings(b, {}); ctx.dwgStr = st; ctx.meta.dwgChuoi = st.wide.length + st.ascii.length;
+    var st = readableStrings(b, ver <= 'AC1015' ? { minAscii: 5 } : {}); ctx.dwgStr = st; // đời cũ lưu chữ ANSI không nén: tên layer ngắn vẫn đọc được ctx.meta.dwgChuoi = st.wide.length + st.ascii.length;
     if (st.wide.length + st.ascii.length) ctx.add('info', 'dwg-chuoi', 'Đọc thẳng được ' + st.wide.length + ' chuỗi UTF-16 và ' + st.ascii.length + ' chuỗi ASCII (tên lớp, chữ, tham chiếu…)' + (st.ref.length ? '; ' + st.ref.length + ' tham chiếu file ngoài (xref/ảnh/font): ' + st.ref.slice(0, 3).join(', ') : ''), ver >= 'AC1018' ? 'DWG 2004+ nén phần thân nên chuỗi thấy được rất ít; không đại diện cho toàn bộ bản vẽ.' : 'Danh sách đầy đủ nằm trong file .chuoi-doc-duoc.txt khi bấm sửa.');
     if (ver >= 'AC1018') ctx.add('info', 'dwg-kt', 'DWG 2004+ mã hóa/nén phần thân; công cụ không kiểm được từng đối tượng bên trong. Chỉ AutoCAD (RECOVER/AUDIT) hoặc ODA/RealDWG xác nhận được toàn vẹn.');
     if (ctx.findings.some(function (f) { return f.nivel === 'loi' || f.nivel === 'canh-bao'; })) ctx.add('info', 'dwg-cuu', 'Cách cứu DWG trong AutoCAD (làm theo thứ tự)', '1) Gõ RECOVER (hoặc RECOVERALL nếu có xref) rồi chọn file; 2) nếu mở được thì chạy AUDIT, chọn Yes để sửa; 3) tìm tên.bak (đổi đuôi thành .dwg), tên.sv$ và file tự lưu (biến SAVEFILEPATH, thường %TEMP%), chỉ để ý file sv$ mới nhất; 4) sau sự cố, bảng Drawing Recovery Manager (lệnh DRAWINGRECOVERY) liệt kê bản tự lưu; 5) Windows: Previous Versions / lịch sử phiên bản đám mây; 6) thử DWG TrueView hoặc phần mềm CAD khác rồi xuất lại. Công cụ này KHÔNG ghi lại DWG vì không kiểm được bên trong.');
@@ -354,7 +355,7 @@ KP.r3Parse = r3Parse;
 KP.formats.r3dm = {
   analyze: function (b, ctx) {
     var ver = r3Ver(b), vtxt = U.str(b, 24, 8).trim();
-    ctx.add('ok', 'r3dm-ver', 'Rhino 3DM, phiên bản tệp ' + vtxt + (ver !== null ? (ver >= 50 ? ' (Rhino ' + (ver / 10) + ')' : ' (Rhino ' + ver + ' trở xuống)') : ''));
+    ctx.add('ok', 'r3dm-ver', 'Rhino 3DM, phiên bản tệp ' + vtxt + (ver !== null ? ' (Rhino ' + (ver >= 50 ? ver / 10 : ver) + ')' : ''));
     var tz = U.zeroRun(b, true);
     if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
     var R = r3Parse(b); ctx.r3 = R;
@@ -695,8 +696,8 @@ KP.formats.skp = {
   analyze: function (b, ctx) {
     var head = U.utf16le(b, 4, 120), v = /\{(\d+)\.(\d+)\.(\d+)\}/.exec(head), maj = v ? +v[1] : null;
     ctx.meta.skpVer = v ? v[0] : null;
-    if (/SketchUp Model/.test(head)) ctx.add('ok', 'skp-hdr', 'Đầu file SketchUp hợp lệ' + (v ? ', lưu bằng phiên bản ' + v[1] + '.' + v[2] + '.' + v[3] + ' (SketchUp ' + (maj >= 17 ? (2000 + maj) : (maj >= 8 ? 'ver ' + maj : maj)) + ')' : '')); else ctx.add('loi', 'skp-hdr', 'Đầu file không có chuỗi "SketchUp Model"');
-    if (v) ctx.add('info', 'skp-ver', 'Phải mở bằng SketchUp ' + (maj >= 17 ? 2000 + maj : maj) + ' trở lên', 'SketchUp bản cũ hơn sẽ báo "không mở được" dù file không hỏng.');
+    if (/SketchUp Model/.test(head)) ctx.add('ok', 'skp-hdr', 'Đầu file SketchUp hợp lệ' + (v ? ', lưu bằng phiên bản ' + v[1] + '.' + v[2] + '.' + v[3] + ' (SketchUp ' + (maj >= 13 ? 2000 + maj : maj) + ')' : '')); else ctx.add('loi', 'skp-hdr', 'Đầu file không có chuỗi "SketchUp Model"');
+    if (v) ctx.add('info', 'skp-ver', maj >= 21 ? 'Định dạng SketchUp 2021 trở lên (không theo đời): cần SketchUp 2021+' : 'Phải mở bằng SketchUp ' + (maj >= 13 ? 2000 + maj : maj) + ' trở lên', 'SketchUp bản cũ hơn sẽ báo "không mở được" dù file không hỏng.');
     if (b.length < 3000) ctx.add('loi', 'skp-ngan', 'File chỉ ' + b.length + ' byte: quá nhỏ cho một mô hình');
     var tz = U.zeroRun(b, true); if (tz > 256) ctx.add('loi', 'skp-0', 'Đuôi file ' + U.fmtSize(tz) + ' toàn số 0', 'SketchUp ghi dở (mất điện/ổ lỗi). Tìm .skb cạnh file hoặc AutoSave.');
     var imgs = carveImages(b, 40), tp = null; ctx.skpImgs = imgs;

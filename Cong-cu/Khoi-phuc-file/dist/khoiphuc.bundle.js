@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.42 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.43 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.42';
+KP.VERSION = '0.2.43';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -1846,7 +1846,7 @@ function carveImages(b, max) {
   return res;
 }
 /* ===== DWG ===== */
-var DWGV = { AC1001: 'R2.0', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9', AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004', AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018 trở lên' };
+var DWGV = { AC1001: 'R2.0', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9', AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000–2002', AC1018: 'AutoCAD 2004–2006', AC1021: 'AutoCAD 2007–2009', AC1024: 'AutoCAD 2010–2012', AC1027: 'AutoCAD 2013–2017', AC1032: 'AutoCAD 2018 trở lên' };
 KP.dwgVersion = function (c) { return DWGV[c] ? DWGV[c] + ' (' + c + ')' : 'phiên bản ' + c; };
 var DWG_SENT = [0x1F, 0x25, 0x6D, 0x07, 0xD4, 0x36, 0x28, 0x28, 0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B];
 /* tìm đúng đầu ảnh xem trước quanh con trỏ khai báo (vài bản ghi lệch 16 byte tùy bản AutoCAD) */
@@ -1855,11 +1855,12 @@ function dwgFindImg(b, pos, code) {
   return -1;
 }
 function dwgPreview(b) {
-  var ver = U.str(b, 0, 6); if (ver < 'AC1015' || b.length < 40) return null;
+  var ver = U.str(b, 0, 6); if (ver < 'AC1012' || b.length < 40) return null;
+  var cu = ver < 'AC1015'; // R13/R14: cùng con trỏ 0x0D (ODA spec), ảnh là tùy chọn nên thiếu mốc thì im lặng
   var seek = U.u32(b, 13); if (!seek) return null;
   var r = { seek: seek, ent: {}, bad: [] };
-  if (seek + 21 > b.length) { r.beyond = true; return r; }
-  if (!U.startsWith(b, DWG_SENT, seek)) { r.noSent = true; return r; }
+  if (seek + 21 > b.length) { if (cu) return null; r.beyond = true; return r; }
+  if (!U.startsWith(b, DWG_SENT, seek)) { if (cu) return null; r.noSent = true; return r; }
   var cnt = b[seek + 20]; if (cnt > 10) { r.noSent = true; return r; }
   for (var i = 0; i < cnt; i++) {
     var o = seek + 21 + i * 9; if (o + 9 > b.length) { r.beyond = true; break; }
@@ -1897,7 +1898,7 @@ KP.formats.dwg = {
     else if (pv && pv.beyond) ctx.add('loi', 'dwg-pv-cut', 'Con trỏ ảnh xem trước (0x' + pv.seek.toString(16) + ') nằm ngoài file', 'File bị cắt ngắn hơn cả vùng ảnh xem trước, hoặc con trỏ ở đầu file bị ghi đè.');
     else if (pv && pv.noSent) ctx.add('canh-bao', 'dwg-pv', 'Con trỏ ảnh xem trước không trỏ tới đúng mốc nhận dạng', 'Vùng ảnh xem trước bị lệch/ghi đè.');
     else if (pv && pv.bad.length) ctx.add('canh-bao', 'dwg-pv', 'Ảnh xem trước bị cắt (mã ' + pv.bad.join(',') + ')'); else if (ver >= 'AC1015') ctx.add('info', 'dwg-pv', 'Không đọc được ảnh xem trước nhúng');
-    var st = readableStrings(b, {}); ctx.dwgStr = st; ctx.meta.dwgChuoi = st.wide.length + st.ascii.length;
+    var st = readableStrings(b, ver <= 'AC1015' ? { minAscii: 5 } : {}); ctx.dwgStr = st; // đời cũ lưu chữ ANSI không nén: tên layer ngắn vẫn đọc được ctx.meta.dwgChuoi = st.wide.length + st.ascii.length;
     if (st.wide.length + st.ascii.length) ctx.add('info', 'dwg-chuoi', 'Đọc thẳng được ' + st.wide.length + ' chuỗi UTF-16 và ' + st.ascii.length + ' chuỗi ASCII (tên lớp, chữ, tham chiếu…)' + (st.ref.length ? '; ' + st.ref.length + ' tham chiếu file ngoài (xref/ảnh/font): ' + st.ref.slice(0, 3).join(', ') : ''), ver >= 'AC1018' ? 'DWG 2004+ nén phần thân nên chuỗi thấy được rất ít; không đại diện cho toàn bộ bản vẽ.' : 'Danh sách đầy đủ nằm trong file .chuoi-doc-duoc.txt khi bấm sửa.');
     if (ver >= 'AC1018') ctx.add('info', 'dwg-kt', 'DWG 2004+ mã hóa/nén phần thân; công cụ không kiểm được từng đối tượng bên trong. Chỉ AutoCAD (RECOVER/AUDIT) hoặc ODA/RealDWG xác nhận được toàn vẹn.');
     if (ctx.findings.some(function (f) { return f.nivel === 'loi' || f.nivel === 'canh-bao'; })) ctx.add('info', 'dwg-cuu', 'Cách cứu DWG trong AutoCAD (làm theo thứ tự)', '1) Gõ RECOVER (hoặc RECOVERALL nếu có xref) rồi chọn file; 2) nếu mở được thì chạy AUDIT, chọn Yes để sửa; 3) tìm tên.bak (đổi đuôi thành .dwg), tên.sv$ và file tự lưu (biến SAVEFILEPATH, thường %TEMP%), chỉ để ý file sv$ mới nhất; 4) sau sự cố, bảng Drawing Recovery Manager (lệnh DRAWINGRECOVERY) liệt kê bản tự lưu; 5) Windows: Previous Versions / lịch sử phiên bản đám mây; 6) thử DWG TrueView hoặc phần mềm CAD khác rồi xuất lại. Công cụ này KHÔNG ghi lại DWG vì không kiểm được bên trong.');
@@ -2021,7 +2022,7 @@ KP.r3Parse = r3Parse;
 KP.formats.r3dm = {
   analyze: function (b, ctx) {
     var ver = r3Ver(b), vtxt = U.str(b, 24, 8).trim();
-    ctx.add('ok', 'r3dm-ver', 'Rhino 3DM, phiên bản tệp ' + vtxt + (ver !== null ? (ver >= 50 ? ' (Rhino ' + (ver / 10) + ')' : ' (Rhino ' + ver + ' trở xuống)') : ''));
+    ctx.add('ok', 'r3dm-ver', 'Rhino 3DM, phiên bản tệp ' + vtxt + (ver !== null ? ' (Rhino ' + (ver >= 50 ? ver / 10 : ver) + ')' : ''));
     var tz = U.zeroRun(b, true);
     if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
     var R = r3Parse(b); ctx.r3 = R;
@@ -2362,8 +2363,8 @@ KP.formats.skp = {
   analyze: function (b, ctx) {
     var head = U.utf16le(b, 4, 120), v = /\{(\d+)\.(\d+)\.(\d+)\}/.exec(head), maj = v ? +v[1] : null;
     ctx.meta.skpVer = v ? v[0] : null;
-    if (/SketchUp Model/.test(head)) ctx.add('ok', 'skp-hdr', 'Đầu file SketchUp hợp lệ' + (v ? ', lưu bằng phiên bản ' + v[1] + '.' + v[2] + '.' + v[3] + ' (SketchUp ' + (maj >= 17 ? (2000 + maj) : (maj >= 8 ? 'ver ' + maj : maj)) + ')' : '')); else ctx.add('loi', 'skp-hdr', 'Đầu file không có chuỗi "SketchUp Model"');
-    if (v) ctx.add('info', 'skp-ver', 'Phải mở bằng SketchUp ' + (maj >= 17 ? 2000 + maj : maj) + ' trở lên', 'SketchUp bản cũ hơn sẽ báo "không mở được" dù file không hỏng.');
+    if (/SketchUp Model/.test(head)) ctx.add('ok', 'skp-hdr', 'Đầu file SketchUp hợp lệ' + (v ? ', lưu bằng phiên bản ' + v[1] + '.' + v[2] + '.' + v[3] + ' (SketchUp ' + (maj >= 13 ? 2000 + maj : maj) + ')' : '')); else ctx.add('loi', 'skp-hdr', 'Đầu file không có chuỗi "SketchUp Model"');
+    if (v) ctx.add('info', 'skp-ver', maj >= 21 ? 'Định dạng SketchUp 2021 trở lên (không theo đời): cần SketchUp 2021+' : 'Phải mở bằng SketchUp ' + (maj >= 13 ? 2000 + maj : maj) + ' trở lên', 'SketchUp bản cũ hơn sẽ báo "không mở được" dù file không hỏng.');
     if (b.length < 3000) ctx.add('loi', 'skp-ngan', 'File chỉ ' + b.length + ' byte: quá nhỏ cho một mô hình');
     var tz = U.zeroRun(b, true); if (tz > 256) ctx.add('loi', 'skp-0', 'Đuôi file ' + U.fmtSize(tz) + ' toàn số 0', 'SketchUp ghi dở (mất điện/ổ lỗi). Tìm .skb cạnh file hoặc AutoSave.');
     var imgs = carveImages(b, 40), tp = null; ctx.skpImgs = imgs;
@@ -2957,14 +2958,16 @@ function infoText(d) {
 function parseInfo(t) {
   function get(k) { var m = new RegExp('(?:^|[\\r\\n])[^\\r\\n]{0,8}?' + k + ':[ \\t]*([^\\r\\n]*)').exec(t); return m ? m[1].replace(/[\x00-\x1F\uFFFD].*$/, '').trim() : ''; }
   var m, o = { worksharing: get('Worksharing'), duong: get('Last Save Path'), central: get('Central Model Path'), build: get('Revit Build') || get('Build'), nguoi: get('Username'), guid: get('Unique Document GUID') };
-  o.nam = ((m = /^(\d{4})/.exec(get('Format'))) || (m = /Autodesk Revit (\d{4})/.exec(t)) || [])[1] || '';
+  o.nam = ((m = /^(\d{4})/.exec(get('Format'))) || (m = /Autodesk Revit[ A-Za-z]{0,30}?(20\d\d)/.exec(t)) || [])[1] || '';
   o.laWorkshared = !!o.worksharing && !/not/i.test(o.worksharing);
   return o;
 }
 /* Khi mất cấu trúc: tìm chữ "Worksharing:" UTF-16LE ở bất kỳ đâu trong file */
 function rawInfo(b) {
   var pat = []; 'Worksharing:'.split('').forEach(function (c) { pat.push(c.charCodeAt(0), 0); });
-  var p = U.indexOf(b, pat, 0); if (p < 0) return '';
+  var p = U.indexOf(b, pat, 0);
+  if (p < 0) { pat = []; 'Revit Build:'.split('').forEach(function (c) { pat.push(c.charCodeAt(0), 0); }); p = U.indexOf(b, pat, 0); } // đời cũ không có dòng Worksharing
+  if (p < 0) return '';
   var end = p; while (end + 1 < b.length && end < p + 4096 && (b[end] || b[end + 1])) end += 2;
   return U.utf16le(b, p, end - p);
 }
@@ -3097,6 +3100,518 @@ KP.formats.d5 = {
     out.actions = (out.actions || []).concat([found.length ? 'Cắt được ' + found.length + ' ảnh nhúng.' : 'Không tìm thấy ảnh nhúng nào cắt ra được.', D5DIR, D5BAK]);
   }
 };
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* Office đời 97–2003 (.doc/.xls/.ppt): trích CHỮ, bảng tính (CSV) và ảnh nhúng. KHÔNG ghi lại .doc/.xls/.ppt.
+   Đặc tả: [MS-CFB], [MS-DOC] (FIB, CLX/PlcPcd), [MS-XLS] (BIFF8), [MS-PPT] (TextCharsAtom…), [MS-ODRAW] (blip).
+   Bảng VNI/TCVN3: đối chiếu với https://github.com/BambooEngine/bamboo-core/blob/master/charset_def.go
+   (phần chữ thường TCVN3 đối chiếu thêm với iconv TCVN5712-1).
+   shortcut: không giữ định dạng, công thức, biểu đồ; chữ hoa TCVN3 kiểu font ".VnTimeH" không phân biệt được (ra chữ thường). */
+
+/* ===== Bảng mã ===== */
+var C1 = '\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178';
+function cp1252(b) { var s = U.latin1(b); return s.replace(/[\x80-\x9F]/g, function (c) { return C1[c.charCodeAt(0) - 128]; }); }
+
+var VNI = {}, TCVN = {};
+(function () {
+  function add(uni, codes) { codes = codes.split(' '); for (var i = 0; i < codes.length; i++) { var u = uni[i], c = codes[i]; VNI[c] = u; VNI[c.toUpperCase()] = u.toUpperCase(); if (c.length === 2) VNI[c[0].toUpperCase() + c[1]] = u.toUpperCase(); } }
+  var TONE = 'ù ø û õ ï'.split(' '), HAT = 'á à å ã ä'.split(' '), BR = 'é è ú ü ë'.split(' ');
+  function fam(base, mark) { return mark.map(function (m) { return base + m; }).join(' '); }
+  add('áàảãạ', fam('a', TONE)); add('éèẻẽẹ', fam('e', TONE)); add('óòỏõọ', fam('o', TONE)); add('úùủũụ', fam('u', TONE));
+  add('ýỳỷỹ', fam('y', TONE.slice(0, 4)));
+  add('âấầẩẫậ', 'aâ ' + fam('a', HAT)); add('ăắằẳẵặ', 'aê ' + fam('a', BR));
+  add('êếềểễệ', 'eâ ' + fam('e', HAT)); add('ôốồổỗộ', 'oâ ' + fam('o', HAT));
+  add('ơớờởỡợ', 'ô ' + fam('ô', TONE)); add('ưứừửữự', 'ö ' + fam('ö', TONE));
+  add('íìỉĩịỵđ', 'í ì æ ó ò î ñ');
+  var T = 'àảãáạằẳẵắặầẩẫấậèẻẽéẹềểễếệìỉĩíịòỏõóọồổỗốộờởỡớợùủũúụừửữứựỳỷỹýỵĂÂÊÔƠƯĐăâêôơưđ';
+  var codes = [0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBB, 0xBC, 0xBD, 0xBE, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCE, 0xCF, 0xD0, 0xD1, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xDC, 0xDD, 0xDE, 0xDF, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD, 0xAE];
+  codes.forEach(function (c, i) { TCVN[String.fromCharCode(c)] = T[i]; });
+})();
+
+/* Chữ Việt chỉ có trong Unicode (ă đ ĩ ũ ơ ư và khối 1EA0–1EF9): có thì KHÔNG được chuyển mã */
+var UNI = /[\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01A0\u01A1\u01AF\u01B0\u1EA0-\u1EF9]/;
+/* Cặp đặc trưng của VNI: nguyên âm + dấu rời, gần như không có trong chữ Latin thường */
+var VNIMANH = /[aA][ùøûïâêáàåãäéèúüë]|[eE][ùøûïâáàåãä]|[oO][ùøûïâáàåã]|[uUyY][øûï]|[ôÔöÖ][ùøûõï]|[aAeEoOuU][ÙØÛÏÂÊÁÀÅÃÄÉÈÚÜË](?![a-z])/g;
+/* TCVN3: ký hiệu đứng sau phụ âm trong một từ (Latin thường không viết vậy) */
+var TCMANH = /[bcdfghklmnpqrstvxBCDFGHKLMNPQRSTVX®§][\xA8-\xAC\xAD\xAE\xB5-\xB9\xBB-\xBE]/g;
+function diem(t) {
+  if (UNI.test(t)) return { uni: true, vni: 0, tc: 0, na: 0 };
+  return { vni: (t.match(VNIMANH) || []).length, tc: (t.match(TCMANH) || []).length, na: (t.match(/[\x80-\uFFFF]/g) || []).length };
+}
+/* Chỉ kết luận khi chắc: đủ số dấu hiệu VÀ dấu hiệu chiếm phần đáng kể trong số ký tự ngoài ASCII */
+function doanMa(texts) {
+  var v = 0, t = 0, na = 0, uni = 0;
+  texts.forEach(function (s) { var d = diem(s); if (d.uni) { uni += s.length; return; } v += d.vni; t += d.tc; na += d.na; });
+  if (v >= 3 && v > t * 2 && v >= na * 0.3) return 'vni';
+  if (t >= 3 && t > v * 2 && t >= na * 0.3) return 'tcvn3';
+  return null;
+}
+function chuyen(s, ma) {
+  if (ma === 'tcvn3') return s.replace(/[\xA1-\xFE]/g, function (c) { return TCVN[c] || c; });
+  if (ma !== 'vni') return s;
+  var o = '';
+  for (var i = 0; i < s.length; i++) { var p = s.substr(i, 2); if (p.length === 2 && VNI[p]) { o += VNI[p]; i++; } else o += VNI[s[i]] || s[i]; }
+  return o;
+}
+/* Chuyển từng dòng: dòng đã là Unicode giữ nguyên; dòng có dấu hiệu riêng thì theo dấu hiệu đó (tài liệu lẫn 2 bảng mã) */
+function chuyenVanBan(text, chung) {
+  return text.split('\n').map(function (d) {
+    var k = diem(d); if (k.uni) return d;
+    var ma = k.vni >= 2 && !k.tc ? 'vni' : k.tc >= 2 && !k.vni ? 'tcvn3' : chung;
+    return chuyen(d, ma);
+  }).join('\n');
+}
+
+/* ===== Đọc luồng OLE chịu hỏng ===== */
+function moOle(b) {
+  var cf = null; try { cf = KP.cfbOpen(b); } catch (e) { /* header hỏng nặng: dò thô */ }
+  var ss = cf ? cf.ss : 512, ents = cf ? cf.entries.filter(function (e) { return e.type === 2; }) : [];
+  var sot = false;
+  if (!cf || !cf.root || !ents.length) { // mất thư mục: dò mục 128 byte còn sót
+    for (var o = 512; o + 128 <= b.length && ents.length < 300; o += 128) {
+      var nl = U.u16(b, o + 64); if (b[o + 66] !== 2 || nl < 4 || nl > 64 || (nl & 1) || U.u16(b, o + nl - 2)) continue;
+      var n = U.utf16le(b, o, nl - 2); if (!/^[\x01-\x7E]+$/.test(n)) continue;
+      ents.push({ name: n, type: 2, start: U.u32(b, o + 116), size: U.u32(b, o + 120) }); sot = true;
+    }
+  }
+  return {
+    cf: cf, sot: sot, names: ents.map(function (e) { return e.name; }),
+    get: function (name) {
+      var e = ents.filter(function (x) { return x.name === name; })[0]; if (!e || !e.size) return null;
+      var d = null; if (cf && !sot) { try { d = cf.read(e); } catch (x) { d = null; } }
+      var cut = !d || !!d.cut || d.length < e.size;
+      if (cut && e.size >= 4096 && e.start < 0x1000000) { // chuỗi FAT đứt: giả định luồng nằm liền nhau
+        var at = 512 + e.start * ss, lt = at < b.length ? b.subarray(at, Math.min(b.length, at + e.size)) : null;
+        if (lt && (!d || lt.length > d.length)) return { b: lt, size: e.size, cut: lt.length < e.size, doan: true };
+      }
+      return d && d.length ? { b: d, size: e.size, cut: cut } : null;
+    }
+  };
+}
+/* Tìm đầu luồng ở ranh sector khi không còn thư mục */
+function doDau(b, test) { for (var o = 512; o + 512 <= b.length; o += 512) if (test(o)) return o; return -1; }
+function toanSo0(d, min) { var n = 0; for (var i = 0; i < d.length; i++) { if (d[i]) n = 0; else if (++n >= min) return true; } return false; }
+
+/* ===== Quét chữ thô ===== */
+function chuUni(c) { return c === 9 || c === 10 || c === 13 || (c >= 32 && c < 127) || (c >= 0xA0 && c <= 0x1B0) || (c >= 0x1EA0 && c <= 0x1EF9) || (c >= 0x2010 && c <= 0x2026) || c === 0x20AC; }
+function raDoan(s, out, min) {
+  s = s.replace(/[\x07]/g, '\t').replace(/\r|\x0B|\x0C/g, '\n');
+  if (s.trim().length < min) return;
+  var chu = (s.match(/[A-Za-z\u00C0-\u024F\u1EA0-\u1EF9 0-9.,:;()\n\t-]/g) || []).length;
+  if (chu < s.length * 0.7 || (s.length >= 16 && !/[ \n\t]/.test(s)) || /(.)\1{7,}/.test(s.replace(/[ \t\n.\-_=]/g, ''))) return;
+  out.push(s.replace(/\n{3,}/g, '\n\n').trim());
+}
+function quetTho(d) {
+  var out = [], i = 0, dau = new Uint8Array(d.length);
+  [0, 1].forEach(function (off) { // UTF-16LE
+    var s = '', tu = 0;
+    function xong(k) { if (s.length >= 4 && /[A-Za-z\u00C0-\u1EF9]{2}/.test(s)) { var truoc = out.length; raDoan(s, out, 4); if (out.length > truoc) for (var j = tu; j < k; j++) dau[j] = 1; } s = ''; }
+    for (i = off; i + 1 < d.length; i += 2) { var c = d[i] | (d[i + 1] << 8); if (!dau[i] && chuUni(c)) { if (!s) tu = i; s += String.fromCharCode(c); } else xong(i); }
+    xong(d.length);
+  });
+  var st = -1; // 8 bit (cp1252/VNI/TCVN3)
+  for (i = 0; i <= d.length; i++) {
+    var c = d[i], ok = i < d.length && !dau[i] && (c === 9 || c === 13 || c === 7 || c === 11 || (c >= 32 && c !== 127));
+    if (ok) { if (st < 0) st = i; } else if (st >= 0) {
+      if (i - st >= 6) { var t = cp1252(d.subarray(st, i)); if ((t.match(/[\x80-\uFFFF]/g) || []).length <= t.length * 0.45 && /[A-Za-z]{2}/.test(t) && (t.length >= 12 || / /.test(t))) raDoan(t, out, 6); }
+      st = -1;
+    }
+  }
+  return out;
+}
+
+/* ===== Word ===== */
+function sachDoc(s) {
+  var o = '', sau = [];
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    if (c === 0x13) sau.push(1); else if (c === 0x14) { if (sau.length) sau[sau.length - 1] = 0; } else if (c === 0x15) sau.pop();
+    else if (sau.indexOf(1) >= 0) continue; // mã lệnh trường (HYPERLINK, PAGE…)
+    else if (c === 13 || c === 11 || c === 12 || c === 14) o += '\n'; else if (c === 7) o += '\t'; else if (c === 0x1E) o += '-'; else if (c === 0x1F) o += '\xAD';
+    else if (c >= 32 || c === 9 || c === 10) o += s[i];
+  }
+  return o;
+}
+function docTu(b, w, ole) {
+  var d = w.b, flags = U.u16(d, 10), ident = U.u16(d, 0);
+  if (flags & 0x100) return { matKhau: true };
+  var ccp = U.u32(d, 0x4C), res;
+  if (ident === 0xA5EC && d.length > 0x1AA) {
+    var tb = ole.get((flags & 0x200) ? '1Table' : '0Table');
+    var fc = U.u32(d, 0x1A2), lcb = U.u32(d, 0x1A6);
+    if (tb && lcb && fc + lcb <= tb.b.length) {
+      var t = tb.b.subarray(fc, fc + lcb), p = 0;
+      while (p + 3 <= t.length && t[p] === 1) p += 3 + U.u16(t, p + 1);
+      if (t[p] === 2) {
+        var len = U.u32(t, p + 1), n = Math.floor((len - 4) / 12), base = p + 5, txt = '', can = 0, mat = 0;
+        if (n > 0 && base + len <= t.length) {
+          for (var i = 0; i < n; i++) {
+            var cn = U.u32(t, base + 4 * (i + 1)) - U.u32(t, base + 4 * i), f = U.u32(t, base + 4 * (n + 1) + 8 * i + 2);
+            if (cn <= 0 || cn > 5e7) continue;
+            var nen = !!(f & 0x40000000), at = nen ? (f & 0x3FFFFFFF) >>> 1 : f & 0x3FFFFFFF, by = nen ? cn : cn * 2;
+            var seg = d.subarray(Math.min(at, d.length), Math.min(at + by, d.length));
+            can += by; mat += by - seg.length;
+            if (toanSo0(seg, 64)) mat += Math.min(seg.length, (U.latin1(seg).match(/\0{64,}/g) || []).join('').length);
+            txt += nen ? cp1252(seg) : U.utf16le(seg, 0, seg.length);
+          }
+          res = { chinh: txt.slice(0, ccp || txt.length), phu: ccp ? txt.slice(ccp) : '', du: can ? 1 - mat / can : 0, cach: 'bảng mảnh (piece table)' };
+        }
+      }
+    }
+  }
+  if (!res && (ident === 0xA5EC || ident === 0xA5DC || ident === 0xA5DB) && ccp > 0 && ccp < 5e7) { // không có bảng mảnh: đọc liền từ fcMin
+    var min = U.u32(d, 0x18); if (min >= 68 && min < d.length) {
+      var z = 0, k; for (k = min + 1; k < Math.min(d.length, min + 400); k += 2) if (d[k] === 0 || d[k] === 1 || d[k] === 0x1E || d[k] === 0x20) z++;
+      var u16 = ident === 0xA5EC && z > Math.min(d.length - min, 400) * 0.35, need = u16 ? ccp * 2 : ccp, sg = d.subarray(min, Math.min(d.length, min + need));
+      res = { chinh: u16 ? U.utf16le(sg, 0, sg.length) : cp1252(sg), phu: '', du: sg.length / need * (toanSo0(sg, 64) ? 0.6 : 1), cach: 'đầu FIB, không còn bảng mảnh (thứ tự đoạn đã sửa nhiều lần có thể lệch)', yeu: true };
+    }
+  }
+  return res;
+}
+function xuLyDoc(b, ole) {
+  var w = ole.get('WordDocument');
+  if (!w) { var at = doDau(b, function (o) { var id = U.u16(b, o); return (id === 0xA5EC || id === 0xA5DC) && U.u16(b, o + 2) >= 0x60 && U.u16(b, o + 2) < 0x140; }); if (at >= 0) w = { b: b.subarray(at), cut: true }; }
+  var r = w && w.b.length > 0x50 ? docTu(b, w, ole) : null;
+  if (r && r.matKhau) return { matKhau: true };
+  if (r) {
+    var c = sachDoc(r.chinh), ph = sachDoc(r.phu).trim();
+    if (c.trim()) return { text: c + (ph ? '\n\n--- Chú thích, đầu trang, chân trang ---\n' + ph : ''), du: r.du, cach: r.cach, tin: Math.round((r.yeu ? 65 : 88) * r.du) };
+  }
+  var tho = quetTho(w ? w.b : b.subarray(Math.min(512, b.length)));
+  return tho.length ? { text: tho.join('\n'), cach: 'quét thô (FIB hỏng): lẫn rác, thiếu hoặc lệch thứ tự', tin: 35, tho: true } : null;
+}
+
+/* ===== Excel (BIFF5/BIFF8) ===== */
+function records(d) {
+  var o = 0, out = [], dong = 0, hong = 0;
+  function oDung(p) { if (p + 4 > d.length) return false; var id = U.u16(d, p), l = U.u16(d, p + 2); return ((id === 0xFD && l === 10) || (id === 0x203 && l === 14) || (id === 0x27E && l === 10) || (id === 0x201 && l === 6)) && U.u16(d, p + 6) < 256; }
+  while (o + 4 <= d.length) {
+    var id = U.u16(d, o), l = U.u16(d, o + 2);
+    if (id === 0 || l > 8224 || id > 0x1100 && id < 0x2000) { // mất đồng bộ: tìm 2 bản ghi ô liên tiếp hoặc BOF
+      var p = o + 1; while (p + 4 <= d.length && !(oDung(p) && oDung(p + 4 + U.u16(d, p + 2))) && !(U.u16(d, p) === 0x809 && U.u16(d, p + 2) === 16)) p++;
+      if (p + 4 > d.length) break; o = p; hong++; continue;
+    }
+    if (o + 4 + l > d.length) { dong = 1; }
+    out.push({ id: id, o: o, d: d.subarray(o + 4, Math.min(d.length, o + 4 + l)) }); o += 4 + l;
+  }
+  return { list: out, cut: !!dong, hong: hong };
+}
+/* chuỗi BIFF8 có thể vắt qua CONTINUE: mỗi đoạn mới bắt đầu bằng 1 byte cờ rộng/hẹp */
+function chuoiSeg(segs, st, cch) {
+  var flags = u8(); var rich = flags & 8 ? u16() : 0, ext = flags & 4 ? u16() + u16() * 65536 : 0, wide = flags & 1, s = '';
+  function het() { return st.i >= segs.length; }
+  function sang() { while (!het() && st.p >= segs[st.i].length) { st.i++; st.p = 0; } }
+  function u8() { while (st.i < segs.length && st.p >= segs[st.i].length) { st.i++; st.p = 0; } return st.i < segs.length ? segs[st.i][st.p++] : 0; }
+  function u16() { var a = u8(); return a | (u8() << 8); }
+  for (var k = 0; k < cch; k++) {
+    if (st.p >= segs[st.i < segs.length ? st.i : 0].length) { sang(); if (het()) return null; wide = segs[st.i][st.p++] & 1; }
+    if (het()) return null;
+    s += String.fromCharCode(wide ? u16() : u8());
+  }
+  var skip = rich * 4 + ext; while (skip > 0 && !het()) { var an = Math.min(skip, segs[st.i].length - st.p); st.p += an; skip -= an; if (skip) sang(); }
+  return s;
+}
+function chuoiNgan(d, p, cch, biff8) { return biff8 ? chuoiSeg([d.subarray(p)], { i: 0, p: 0 }, cch) || '' : cp1252(d.subarray(p, p + cch)); }
+function f64(d, p) { return new DataView(d.buffer, d.byteOffset + p, 8).getFloat64(0, true); }
+function rk(v) { var n; if (v & 2) n = v >> 2; else { var a = new DataView(new ArrayBuffer(8)); a.setUint32(4, (v & 0xFFFFFFFC) >>> 0, true); n = a.getFloat64(0, true); } return v & 1 ? n / 100 : n; }
+function soThanhChu(n) { return String(parseFloat(n.toPrecision(15))); }
+function ngay(n, m1904) {
+  var ms = Math.round(((m1904 ? n + 1462 : n) - 25569) * 86400000), s = new Date(ms).toISOString();
+  return n < 1 ? s.slice(11, 19) : n % 1 ? s.slice(0, 19).replace('T', ' ') : s.slice(0, 10);
+}
+var LOI = { 0: '#NULL!', 7: '#DIV/0!', 15: '#VALUE!', 23: '#REF!', 29: '#NAME?', 36: '#NUM!', 42: '#N/A' };
+function docXls(d) {
+  var rc = records(d), L = rc.list, sst = [], sstN = 0, ten = [], xf = [], fmt = {}, m1904 = false, biff8 = true, sheets = [], cur = null, cho = null, mat = 0, i, sau = 0;
+  if (!L.some(function (z) { return z.id === 0xFC; })) { // bản ghi trước đó hỏng làm lạc nhịp: dò riêng bảng chữ SST
+    for (var q = 0; q + 12 <= d.length; q++) {
+      if (d[q] !== 0xFC || d[q + 1] || U.u16(d, q + 2) <= 8 || U.u16(d, q + 2) > 8224) continue;
+      var tg = U.u32(d, q + 4), rieng = U.u32(d, q + 8); if (!rieng || rieng > tg || tg > 1e6 || d[q + 14] > 1) continue;
+      var khoi = [], them = records(d.subarray(q)).list;
+      for (var t = 0; t < them.length && (t === 0 || them[t].id === 0x3C || them[t].id === 0xFF); t++) { them[t].o += q; khoi.push(them[t]); }
+      L = khoi.concat(L); break;
+    }
+  }
+  for (i = 0; i < L.length; i++) {
+    var r = L[i], x = r.d, id = r.id;
+    if (id === 0x2F) return { matKhau: true };
+    if (id === 0x809 && x.length >= 4) {
+      var loai = U.u16(x, 2); if (U.u16(x, 0) === 0x500) biff8 = false;
+      if (loai === 0x10) { var bs = ten.filter(function (t) { return t.o === r.o; })[0]; cur = { ten: bs ? bs.ten : (ten[sheets.length] ? ten[sheets.length].ten : 'Sheet' + (sheets.length + 1)), o: {}, n: 0 }; sheets.push(cur); }
+      else if (cur && loai !== 5) sau++; // biểu đồ nhúng nằm trong sheet
+      continue;
+    }
+    if (id === 0x0A) { if (sau) sau--; else cur = null; continue; }
+    if (id === 0x22 && x.length >= 2) m1904 = U.u16(x, 0) === 1;
+    else if (id === 0x85 && x.length > 7) ten.push({ o: U.u32(x, 0), ten: chuoiNgan(x, 7, x[6], biff8) });
+    else if (id === 0x41E && x.length > 3) fmt[U.u16(x, 0)] = biff8 ? chuoiNgan(x, 4, U.u16(x, 2), true) : chuoiNgan(x, 3, x[2], false);
+    else if (id === 0xE0 && x.length >= 4) xf.push(U.u16(x, 2));
+    else if (id === 0xFC && x.length >= 8) {
+      var segs = [x.subarray(8)], goc = [r.o + 12]; while (i + 1 < L.length && L[i + 1].id === 0x3C) { segs.push(L[++i].d); goc.push(L[i].o + 4); }
+      // EXTSST ghi vị trí của mỗi chuỗi thứ (k × dsst): dùng để bắt lại nhịp mà KHÔNG lệch chỉ số
+      var ex = L.filter(function (z) { return z.id === 0xFF && z.d.length >= 10; })[0], dsst = ex ? U.u16(ex.d, 0) : 0;
+      var moc = function (k) { if (!dsst || 2 + (k / dsst) * 8 + 4 > ex.d.length) return null; var ib = U.u32(ex.d, 2 + (k / dsst) * 8); for (var q = 0; q < segs.length; q++) if (ib >= goc[q] && ib < goc[q] + segs[q].length) return { i: q, p: ib - goc[q] }; return null; };
+      sstN = U.u32(x, 4); var st = { i: 0, p: 0 };
+      for (var k = 0; k < sstN && k < 2e6; k++) {
+        if (dsst && k && k % dsst === 0) st = moc(k) || st;
+        while (st.i < segs.length && st.p >= segs[st.i].length) { st.i++; st.p = 0; }
+        var str = null;
+        if (st.i < segs.length) {
+          var a = segs[st.i][st.p++]; if (st.p >= segs[st.i].length) { st.i++; st.p = 0; }
+          if (st.i < segs.length) { var bb = segs[st.i][st.p++], cch = a | (bb << 8), co = st.p < segs[st.i].length ? segs[st.i][st.p] : 0; if (!(co & 0xF2) && cch <= 32767) str = chuoiSeg(segs, st, cch); }
+        }
+        if (str === null || /[\x00-\x08]{2}/.test(str)) { // chuỗi hỏng: bỏ đến mốc kế tiếp, không đoán
+          if (!dsst) break;
+          var toi = k - k % dsst + dsst, m = toi < sstN ? moc(toi) : null; if (!m) break;
+          while (k < toi) sst[k++] = '#MAT-CHU'; k--; st = m; mat++; continue;
+        }
+        sst[k] = str;
+      }
+    } else {
+      var v = null, so = null, row, col;
+      if (x.length >= 6) { row = U.u16(x, 0); col = U.u16(x, 2); }
+      if (id === 0xFD && x.length >= 10) { var ix = U.u32(x, 6); v = sst[ix]; if (v === undefined) { v = '#MAT-CHU'; mat++; } }
+      else if (id === 0x203 && x.length >= 14) so = f64(x, 6);
+      else if (id === 0x27E && x.length >= 10) so = rk(U.u32(x, 6));
+      else if (id === 0xBD && x.length >= 12) { for (var c2 = 0; 4 + 6 * c2 + 6 <= x.length - 2; c2++) dat(row, col + c2, so2(rk(U.u32(x, 6 + 6 * c2)), U.u16(x, 4 + 6 * c2))); continue; }
+      else if ((id === 0x204 || id === 0xD6) && x.length >= 8) v = chuoiNgan(x, 8, U.u16(x, 6), biff8);
+      else if (id === 0x205 && x.length >= 8) v = x[7] ? (LOI[x[6]] || '#LOI') : (x[6] ? 'TRUE' : 'FALSE');
+      else if (id === 0x006 && x.length >= 14) {
+        if (x[12] === 0xFF && x[13] === 0xFF) { if (x[6] === 0) cho = [row, col]; else if (x[6] === 1) v = x[8] ? 'TRUE' : 'FALSE'; else if (x[6] === 2) v = LOI[x[8]] || '#LOI'; } else so = f64(x, 6);
+      } else if (id === 0x207 && cho && x.length >= 3) { row = cho[0]; col = cho[1]; cho = null; v = biff8 ? chuoiNgan(x, 2, U.u16(x, 0), true) : chuoiNgan(x, 2, U.u16(x, 0), false); }
+      else continue;
+      if (so !== null) v = so2(so, U.u16(x, 4));
+      if (v !== null && v !== undefined && col < 256) dat(row, col, v);
+    }
+  }
+  function so2(n, ixf) {
+    if (!isFinite(n)) return '#LOI';
+    var f = xf[ixf], code = fmt[f], laNgay = (f >= 14 && f <= 22) || (f >= 45 && f <= 47) || (code && /[dmyhs]/i.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')) && !/[#0?]/.test(code.replace(/"[^"]*"|\[[^\]]*\]|\\./g, '')));
+    return laNgay && n >= 0 && n < 2958466 ? ngay(n, m1904) : soThanhChu(n);
+  }
+  function dat(row, col, v) {
+    if (!cur) { cur = { ten: 'Sheet' + (sheets.length + 1), o: {}, n: 0 }; sheets.push(cur); }
+    (cur.o[row] = cur.o[row] || [])[col] = v; cur.n++;
+  }
+  return { sheets: sheets, sst: sst, sstN: sstN, cut: rc.cut, hong: rc.hong, mat: mat, biff8: biff8, ketThuc: L.length && L[L.length - 1].id === 0x0A, soSheet: ten.length };
+}
+function csv(sh, conv) {
+  var rows = Object.keys(sh.o).map(Number).sort(function (a, b) { return a - b; }), out = [], prev = -1, maxC = 0;
+  rows.forEach(function (r) { maxC = Math.max(maxC, sh.o[r].length); });
+  rows.forEach(function (r) {
+    while (++prev < r && out.length < 70000) out.push(new Array(maxC).join(','));
+    var line = []; for (var c = 0; c < maxC; c++) { var v = sh.o[r][c]; v = v === undefined ? '' : conv(String(v)); line.push(/[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); }
+    out.push(line.join(',')); prev = r;
+  });
+  return '\uFEFF' + out.join('\r\n') + '\r\n';
+}
+function xuLyXls(b, ole) {
+  var w = ole.get('Workbook') || ole.get('Book');
+  if (!w) { var at = doDau(b, function (o) { return U.u16(b, o) === 0x809 && (U.u16(b, o + 2) === 16 || U.u16(b, o + 2) === 8) && U.u16(b, o + 6) === 5; }); if (at >= 0) w = { b: b.subarray(at), cut: true }; }
+  var r = w ? docXls(w.b) : null;
+  if (r && r.matKhau) return r;
+  if (r && (r.sheets.some(function (s) { return s.n; }) || r.sst.length)) {
+    var tin = 88;
+    if (w.cut || r.cut || !r.ketThuc) tin = 55;
+    if (r.hong) tin = Math.min(tin, 45);
+    if (r.mat) tin = Math.min(tin, 40);
+    r.tin = tin; r.thieu = w.cut || r.cut || r.hong || r.mat || !r.ketThuc; return r;
+  }
+  var tho = quetTho(w ? w.b : b.subarray(Math.min(512, b.length)));
+  return tho.length ? { sheets: [], sst: tho, tin: 30, thieu: true, tho: true } : null;
+}
+
+/* ===== PowerPoint ===== */
+function pptText(rec, d) {
+  var x = d.subarray(rec.o + 8, rec.o + 8 + rec.l);
+  var s = rec.t === 0xFA0 ? U.utf16le(x, 0, x.length) : U.latin1(x); // TextBytesAtom = byte thấp của UTF-16
+  return s.replace(/[\r\x0B]/g, '\n').replace(/[\x00-\x08\x0E-\x1F]/g, '').trim();
+}
+function pptRec(d, o) { return o + 8 <= d.length ? { o: o, ver: d[o] & 15, inst: U.u16(d, o) >> 4, t: U.u16(d, o + 2), l: U.u32(d, o + 4) } : null; }
+function pptDi(d, from, to, fn, sau) {
+  var o = from;
+  while (o + 8 <= to) {
+    var r = pptRec(d, o); if (!r) return;
+    var end = Math.min(to, o + 8 + r.l);
+    if (fn(r) !== false && r.ver === 15 && (sau || 0) < 24) pptDi(d, o + 8, end, fn, (sau || 0) + 1);
+    o += 8 + r.l;
+  }
+}
+function xuLyPpt(b, ole) {
+  var w = ole.get('PowerPoint Document');
+  if (!w) { var at = doDau(b, function (o) { return U.u16(b, o) === 0x000F && U.u16(b, o + 2) === 0x3E8; }); if (at >= 0) w = { b: b.subarray(at), cut: true }; }
+  var d = w ? w.b : b.subarray(Math.min(512, b.length));
+  var offs = {}, slwt = [], conts = [], notes = [], masters = [];
+  pptDi(d, 0, d.length, function (r) {
+    var than = r.o + 8, end = Math.min(d.length, than + r.l);
+    if (r.t === 0x1772) { for (var p = than; p + 4 <= end;) { var v = U.u32(d, p), id = v & 0xFFFFF, n = v >>> 20; p += 4; for (var k = 0; k < n && p + 4 <= end; k++, p += 4) offs[id + k] = U.u32(d, p); } return false; }
+    if (r.t === 0x3F8) return false; // slide mẫu: chữ "Click to edit…" không phải nội dung
+    if (r.t === 0xFF0) {
+      if (r.inst === 0) { var cur = null; pptDi(d, than, end, function (c) { if (c.t === 0x3F3) { cur = { ref: U.u32(d, c.o + 8), t: [] }; slwt.push(cur); } else if ((c.t === 0xFA0 || c.t === 0xFA8) && cur) cur.t.push(pptText(c, d)); }); }
+      return false;
+    }
+    if (r.t === 0x3EE || r.t === 0x3F0) {
+      var t = []; pptDi(d, than, end, function (c) { if (c.t === 0xFA0 || c.t === 0xFA8) t.push(pptText(c, d)); });
+      (r.t === 0x3EE ? conts : notes).push({ o: r.o, t: t.filter(Boolean), cut: than + r.l > d.length }); return false;
+    }
+  });
+  var slides = [], dung = {};
+  slwt.forEach(function (s) { var c = conts.filter(function (x) { return x.o === offs[s.ref]; })[0]; if (c) dung[c.o] = 1; slides.push(s.t.filter(Boolean).concat(c ? c.t : [])); });
+  var theoThuTu = !slwt.length || conts.some(function (c) { return !dung[c.o]; }) && !Object.keys(dung).length;
+  if (theoThuTu) { // mất thư mục persist: theo thứ tự nằm trong file
+    slides = conts.map(function (c, i) { return ((slwt[i] && slwt[i].t) || []).filter(Boolean).concat(c.t); });
+    for (var i = conts.length; i < slwt.length; i++) slides.push(slwt[i].t.filter(Boolean));
+  }
+  var co = slides.some(function (s) { return s.length; });
+  if (!co) { // cấu trúc hỏng: dò đầu bản ghi chữ ở bất kỳ đâu
+    var tho = [];
+    for (var o = 0; o + 8 <= d.length; o++) {
+      var r = pptRec(d, o);
+      if (r.ver === 0 && !r.inst && (r.t === 0xFA0 || r.t === 0xFA8) && r.l > 0 && r.l < 65536 && o + 8 + r.l <= d.length && !(r.t === 0xFA0 && r.l & 1)) { var s = pptText(r, d); if (s && !/^Click to edit|^\*$/.test(s)) tho.push(s); o += 7 + r.l; }
+    }
+    if (!tho.length) tho = quetTho(d);
+    return tho.length ? { text: tho.join('\n'), tin: 40, cach: 'dò thô bản ghi chữ (không chia được theo slide)', tho: true } : null;
+  }
+  var txt = slides.map(function (s, i) { return '=== Slide ' + (i + 1) + ' ===\n' + s.join('\n'); }).join('\n\n');
+  var gc = notes.filter(function (n) { return n.t.length && !(n.t.length === 1 && /^\*?$/.test(n.t[0])); }).map(function (n) { return n.t.join('\n'); });
+  if (gc.length) txt += '\n\n--- Ghi chú người trình bày ---\n' + gc.join('\n\n');
+  var thieu = !w || w.cut || (ole.sot) || toanSo0(d, 2048);
+  return { text: txt, soSlide: slides.length, tin: thieu || theoThuTu ? 55 : 85, cach: theoThuTu ? 'theo thứ tự trong file' : 'theo danh sách slide' };
+}
+
+/* ===== Ảnh nhúng ===== */
+var PNGS = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+function anhTrong(d, them) {
+  var p, i;
+  // blip OfficeArt EMF/WMF (nén zlib)
+  for (i = 0; i + 8 + 50 <= d.length; i++) {
+    var t = U.u16(d, i + 2); if (t !== 0xF01A && t !== 0xF01B) continue;
+    var inst = U.u16(d, i) >> 4, base = t === 0xF01A ? 0x3D4 : 0x216; if (inst !== base && inst !== base + 1) continue;
+    var h = i + 8 + (inst === base ? 16 : 32), cb = U.u32(d, h), save = U.u32(d, h + 28), nen = d[h + 32], at = h + 34;
+    if (!save || at + save > d.length || cb > 64e6) continue;
+    var data = null; if (nen === 0xFE) data = d.subarray(at, at + save); else if (nen === 0) { var r = KP.inflateRaw(d, at + 2, cb); if (r.complete) data = r.out; }
+    if (data) them(t === 0xF01A ? 'emf' : 'wmf', data);
+    i = at + save - 1;
+  }
+  p = U.indexOf(d, PNGS, 0);
+  while (p >= 0) {
+    var q = p + 8, len = 0;
+    while (q + 12 <= d.length) { var l = U.be32(d, q); if (q + 12 + l > d.length || U.crc32(d, q + 4, q + 8 + l) !== U.be32(d, q + 8 + l)) break; var ty = U.str(d, q + 4, 4); q += 12 + l; if (ty === 'IEND') { len = q - p; break; } }
+    if (len) them('png', d.subarray(p, p + len));
+    p = U.indexOf(d, PNGS, p + (len || 8));
+  }
+  p = U.indexOf(d, [0xFF, 0xD8, 0xFF], 0);
+  while (p >= 0) { var j = KP.jpegScan(d, p, d.length), next = p + 3; if (j.eoi && j.scans) { them('jpg', d.subarray(p, j.end)); next = j.end; } p = U.indexOf(d, [0xFF, 0xD8, 0xFF], next); }
+  p = U.indexOf(d, [0xD7, 0xCD, 0xC6, 0x9A], 0); // WMF có phần đầu "placeable"
+  while (p >= 0) { if (p + 40 <= d.length && U.u16(d, p + 24) === 9) { var sz = 22 + U.u32(d, p + 28) * 2; if (sz > 40 && p + sz <= d.length) them('wmf', d.subarray(p, p + sz)); } p = U.indexOf(d, [0xD7, 0xCD, 0xC6, 0x9A], p + 4); }
+}
+function layAnh(b, ole, loai) {
+  var seen = {}, out = [];
+  function them(ext, x) { var k = x.length + ':' + U.crc32(x); if (x.length > 60 && !seen[k] && out.length < 500) { seen[k] = 1; out.push({ ext: ext, b: U.copy(x) }); } }
+  var co = false;
+  ole.names.forEach(function (n) {
+    if (/SummaryInformation|CompObj|Table$/.test(n)) return;
+    var s = ole.get(n); if (!s) return; co = true;
+    if (loai === 'xls' && /^(Workbook|Book)$/.test(n)) { // ảnh bị chia qua MSODRAWINGGROUP + CONTINUE
+      var parts = [], on = false; records(s.b).list.forEach(function (r) { if (r.id === 0xEB) on = true; else if (r.id !== 0x3C) on = false; if (on) parts.push(r.d); });
+      if (parts.length) anhTrong(U.concat(parts), them);
+    } else anhTrong(s.b, them);
+  });
+  if (!co) anhTrong(b, them);
+  return out;
+}
+
+/* ===== Gộp kết quả ===== */
+var LOAI = { doc: 'doc', dot: 'doc', wps: 'doc', xls: 'xls', xlt: 'xls', ppt: 'ppt', pps: 'ppt', pot: 'ppt' };
+function loaiOffice(b, ctx, ole) {
+  if (ctx.det.id === 'rvt' || ctx.det.mahoaOffice) return null;
+  if (ole.names.indexOf('WordDocument') >= 0) return 'doc';
+  if (ole.names.indexOf('Workbook') >= 0 || ole.names.indexOf('Book') >= 0) return 'xls';
+  if (ole.names.indexOf('PowerPoint Document') >= 0) return 'ppt';
+  return LOAI[ctx.ext] || null;
+}
+function trich(b, ctx) {
+  if (ctx.officeCu !== undefined) return ctx.officeCu;
+  var ole = moOle(b), loai = loaiOffice(b, ctx, ole), kq = null;
+  if (loai) {
+    var r = loai === 'doc' ? xuLyDoc(b, ole) : loai === 'xls' ? xuLyXls(b, ole) : xuLyPpt(b, ole);
+    var texts = [];
+    if (r && !r.matKhau) {
+      if (r.text !== undefined) texts = r.text.split('\n');
+      else { texts = r.sst.slice(); r.sheets.forEach(function (s) { Object.keys(s.o).forEach(function (k) { s.o[k].forEach(function (v) { if (v !== undefined) texts.push(String(v)); }); }); }); }
+    }
+    kq = { loai: loai, r: r, ma: doanMa(texts), anh: r && r.matKhau ? [] : layAnh(b, ole, loai) };
+  }
+  ctx.officeCu = kq; return kq;
+}
+var TENMA = { vni: 'VNI-Windows', tcvn3: 'TCVN3 (ABC)' };
+function xuat(b, ctx, out) {
+  var kq = trich(b, ctx); if (!kq) return;
+  var stem = U.stem(ctx.name), r = kq.r, ma = kq.ma, acts = [], truoc = out.length;
+  var cauTrucLoi = (ctx.findings || []).some(function (f) { return f.nivel === 'loi' && /^ole-/.test(f.ma); });
+  function file(suf, bytes, mota, tin) { out.push({ name: stem + suf, bytes: bytes, mota: mota, tin: cauTrucLoi ? Math.min(tin, 75) : tin }); }
+  function nghi(s) { var n = (s.match(/[^\t\n\r\x20-\u024F\u0300-\u036F\u1E00-\u1EFF\u2000-\u22FF\uF000-\uF0FF]/g) || []).length; return n > 0 && n < s.length * 0.05; }
+  function conv(s) { return ma ? chuyenVanBan(s, ma) : s; }
+  if (r && r.matKhau) acts.push('File có mật khẩu: không đọc được chữ (công cụ không bẻ khóa).');
+  else if (r) {
+    var ghi = ma ? ', đã chuyển từ ' + TENMA[ma] + ' sang Unicode' : '';
+    if (nghi(r.text !== undefined ? r.text : r.sst.join('\n'))) { r.tin = Math.min(r.tin, 70); acts.push('Có ký tự lạ lẫn trong chữ: nhiều khả năng vài byte đã bị đổi, hãy đọc soát lại.'); }
+    if (r.text !== undefined) {
+      file('.chu.txt', U.utf8('\uFEFF' + conv(r.text)), 'Chữ trích từ file ' + kq.loai.toUpperCase() + ' (' + r.cach + ')' + ghi + '; không giữ định dạng', r.tin);
+      if (ma) file('.chu-goc.txt', U.utf8('\uFEFF' + r.text), 'Bản thô chưa chuyển mã (để đối chiếu)', r.tin);
+      acts.push('Trích chữ (' + r.cach + ')' + ghi + '.');
+    } else {
+      var names = {};
+      r.sheets.forEach(function (s, i) {
+        if (!s.n) return;
+        var n = conv(s.ten).replace(/[\\\/:*?"<>|\x00-\x1F]+/g, '_') || 'Sheet' + (i + 1); while (names[n]) n += '_'; names[n] = 1;
+        file('.' + n + '.csv', U.utf8(csv(s, conv)), 'Bảng tính "' + conv(s.ten) + '": ' + s.n + ' ô (giá trị, không có công thức/định dạng)' + ghi + (r.thieu ? '; CÓ THỂ THIẾU Ô' : ''), r.tin);
+        if (ma) file('.' + n + '.goc.csv', U.utf8(csv(s, function (x) { return x; })), 'Bản thô chưa chuyển mã', r.tin);
+      });
+      if (out.length === truoc && r.sst.length) {
+        file('.chu.txt', U.utf8('\uFEFF' + r.sst.map(conv).join('\n')), 'Chỉ còn chữ (mất vị trí ô)' + ghi, Math.min(r.tin, 40));
+        if (ma) file('.chu-goc.txt', U.utf8('\uFEFF' + r.sst.join('\n')), 'Bản thô chưa chuyển mã', Math.min(r.tin, 40));
+      }
+      acts.push('Xuất ' + (out.length - truoc) + ' file CSV/chữ từ bảng tính' + ghi + (r.hong ? '; ' + r.hong + ' đoạn hỏng phải bỏ qua' : '') + '.');
+    }
+  } else acts.push('Không tìm được chữ nào đọc được.');
+  kq.anh.forEach(function (a, i) { file('.hinh-' + (i + 1) + '.' + a.ext, a.b, 'Ảnh nhúng trong tài liệu', 60); });
+  if (kq.anh.length) acts.push('Rút ' + kq.anh.length + ' ảnh nhúng.');
+  if (out.length > truoc) { out.partial = true; acts.push('Không tạo lại file .' + kq.loai + ': chỉ cứu nội dung. Byte bị đổi lặt vặt bên trong chữ thì không phát hiện được, hãy đọc lại.'); }
+  out.actions = (out.actions || []).concat(acts);
+}
+
+var ole = KP.formats.ole, a0 = ole.analyze, r0 = ole.repair;
+ole.analyze = function (b, ctx) {
+  a0(b, ctx);
+  if (ctx.det.id !== 'ole' || ctx.det.mahoaOffice) return;
+  var kq = trich(b, ctx);
+  var r = kq && kq.r;
+  if (r && !r.matKhau && (r.du < 0.95 || r.tho || r.thieu || (kq.loai === 'ppt' && r.tin < 80))) ctx.add('loi', 'office-noi-dung', 'Nội dung ' + kq.loai.toUpperCase() + ' bị thiếu hoặc hỏng cấu trúc', 'Chỉ cứu được phần còn đọc được (chữ, bảng, ảnh).');
+  if (kq && kq.ma) ctx.add('canh-bao', 'bang-ma-cu', 'Chữ dùng bảng mã cũ ' + TENMA[kq.ma] + ': máy thiếu font cũ sẽ thấy sai dấu', 'Bản .txt/.csv xuất ra đã chuyển sang Unicode, kèm bản thô để đối chiếu. Nhận diện theo thống kê chữ (suy luận).');
+};
+ole.repair = function (b, ctx, out) {
+  if (ctx.det.id === 'rvt') return r0(b, ctx, out);
+  xuat(b, ctx, out);
+  r0(b, ctx, out);
+};
+/* Header OLE mất hẳn (fixHead không vá được) nhưng thân còn dấu vết OLE/Office: vẫn coi là Office cũ để quét.
+   Đòi entropy thấp để không che dấu hiệu mã hóa tống tiền. (KP.repair bị 90-core định nghĩa sau nên móc ở bước nhận diện.) */
+var detect0 = KP.detect;
+var GOC = [0x52, 0, 0x6F, 0, 0x6F, 0, 0x74, 0, 0x20, 0, 0x45, 0, 0x6E, 0, 0x74, 0, 0x72, 0, 0x79, 0];
+function conDauVet(b) {
+  return U.indexOf(b, GOC, 512) >= 0 || doDau(b, function (o) { var x = U.u16(b, o), y = U.u16(b, o + 2); return (x === 0xA5EC && y >= 0x60 && y < 0x140) || (x === 0x809 && y === 16 && U.u16(b, o + 4) === 0x600) || (x === 0x000F && y === 0x3E8); }) >= 0;
+}
+KP.detect = function (b, name) {
+  var d = detect0(b, name);
+  if (d.id !== 'unknown' || !LOAI[U.extOf(name)] || b.length < 1024 || U.u16(b, 28) === 0xFFFE) return d;
+  if (U.indexOf(b, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], 0, 1 << 17) >= 0 || U.entropy(b) > 7.5 || !conDauVet(b)) return d;
+  return { id: 'ole', nhan: KP.types.ole.nhan, nhom: 'ole', chiTiet: 'phần đầu OLE hỏng, đoán theo đuôi và nội dung', chacChan: false };
+};
+/* dùng cho kiểm thử/dòng lệnh: trích cả khi file đang lành */
+KP.officeCu = { trich: function (b, name) { var out = [], ctx = { name: name, ext: U.extOf(name), det: KP.detect(b, name), meta: {} }; xuat(U.u8(b), ctx, out); return out; }, docXls: docXls, csv: csv, doanMa: doanMa, chuyen: chuyen, chuyenVanBan: chuyenVanBan, VNI: VNI, TCVN: TCVN, moOle: moOle };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
@@ -3310,10 +3825,12 @@ function psdParse(b) {
   if (r.ver !== r.hdrVer) r.verFix = true;
   if (r.cut === 'lm' && r.lay && !r.errs.some(function (e) { return /Layer and Mask/.test(e); })) { }
   r.thumb = psdThumb(b, r);
+  r.noReal = (r.res || []).some(function (x) { return x.id === 1057 && x.full && x.len >= 5 && b[x.off + 4] === 0; });
   return r;
 }
 function psdThumb(b, r) {
-  var L = r.res || []; for (var i = 0; i < L.length; i++) { var x = L[i]; if ((x.id === 1036 || x.id === 1033) && x.full && x.len > 28) { var jp = b.subarray(x.off + 28, x.off + x.len); if (jp[0] === 0xFF && jp[1] === 0xD8) return jp; } }
+  var L = r.res || []; // 1036 (Photoshop 5+) ưu tiên; 1033 là của Photoshop 4.0, màu lưu theo thứ tự BGR
+  for (var k = 0; k < 2; k++) for (var i = 0; i < L.length; i++) { var x = L[i]; if (x.id === [1036, 1033][k] && x.full && x.len > 28) { var jp = b.subarray(x.off + 28, x.off + x.len); if (jp[0] === 0xFF && jp[1] === 0xD8) { r.thumbBGR = k === 1; return jp; } } }
   return null;
 }
 
@@ -3355,6 +3872,7 @@ function psdMergedRleRows(b, r) {
 function psdComposite(b, r) {
   var ch = r.mode === 3 ? 3 : r.mode === 1 ? 1 : r.mode === 4 ? 4 : 0; if (!ch || r.ch < ch || (r.depth !== 8 && r.depth !== 16) || r.w * r.h > 120e6) return null;
   if (r.merged && !r.merged.ok) return null;
+  if (r.noReal) return null;
   var mm = r.merged || { comp: r.comp, dataStart: r.dataStart }; if (!mm.dataStart || (mm.comp !== 0 && mm.comp !== 1 && mm.comp !== 2 && mm.comp !== 3)) return null;
   var planes = psdMergedPlanes(b, r, mm); if (!planes) return null;
   var np = r.w * r.h, px = new Uint8Array(np * (ch === 4 ? 3 : ch)), s = r.depth === 16 ? 2 : 1, k3, i;
@@ -3551,7 +4069,8 @@ KP.formats.psd = {
     if (!r.errs.length && !r.lenBad && !r.verFix && !(lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete))) ctx.add('ok', 'psd-cau-truc', 'Các mục (màu, resources, layer, ảnh gộp) khớp độ dài file');
     if (r.merged && r.merged.ok) ctx.add('ok', 'psd-gop', 'Ảnh gộp (Image Data): nguyên vẹn, ' + ({ 0: 'RAW', 1: 'RLE', 2: 'ZIP', 3: 'ZIP+dự đoán' }[r.merged.comp]));
     var tz = U.zeroRun(b, true); if (tz > 1024) ctx.add('loi', 'psd-0', 'Đuôi ' + U.fmtSize(tz) + ' toàn số 0: lưu bị gián đoạn', 'Photoshop thường chỉ báo "ảnh gộp không hợp lệ"; thử mở bằng Photoshop mới hơn hoặc Affinity/GIMP/Paint.NET để lấy layer.');
-    if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)');
+    if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)' + (r.thumbBGR ? ' kiểu Photoshop 4.0: đỏ và lam bị đảo' : ''));
+    if (r.noReal) ctx.add('info', 'psd-khong-gop', 'File được lưu KHÔNG kèm ảnh gộp thật (tắt "Maximize Compatibility")', 'Phần mềm chỉ đọc ảnh gộp sẽ thấy trắng; nội dung nằm ở các layer. Mở bằng Photoshop rồi Save As với Maximize Compatibility.');
     if (r.mode !== 3 && r.mode !== 1 && r.mode !== 4) ctx.add('info', 'psd-mode', 'Chế độ màu ' + (MODES[r.mode] || r.mode) + ': công cụ chưa trích được ảnh gộp, dùng thumbnail');
     if (r.depth === 32) ctx.add('info', 'psd-32', 'Ảnh 32 bit/kênh: chưa trích ảnh gộp, dùng thumbnail');
     ctx.meta.chiDoc = !!r.cut;
@@ -3560,7 +4079,7 @@ KP.formats.psd = {
     var r = ctx.psd; if (!r || !r.w || [1, 2].indexOf(r.ver) < 0 || [1, 8, 16, 32].indexOf(r.depth) < 0 || r.w > 300000 || r.h > 300000) return; var acts = [], big = r.ver === 2, lay = r.lay, stem = U.stem(ctx.name), notes = [];
     var tailZero = U.zeroRun(b, true) > 1024, layerBad = lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete), structBad = !!(r.cut || r.lenBad || r.verFix || layerBad || r.errs.length);
     if (!structBad && !tailZero) return;
-    var mergedOk = r.merged && r.merged.ok && !r.cut, ext = big ? '.psb' : '.psd';
+    var gopDoc = r.merged && r.merged.ok && !r.cut, mergedOk = gopDoc && !r.noReal, ext = big ? '.psb' : '.psd';
     // (1) ảnh gộp có sẵn nguyên vẹn
     if (mergedOk) { var c = psdComposite(b, r); if (c) { out.push({ name: stem + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) đọc nguyên từ file, không có layer', tin: 90 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + ({ 0: 'thô', 1: 'RLE', 2: 'ZIP', 3: 'ZIP' }[r.merged.comp]) + ') ra PNG để xem; PNG này không có layer.'); } }
     // (2) layer đọc được → dựng lại PSD hợp lệ
@@ -3591,7 +4110,7 @@ KP.formats.psd = {
       acts.push('Danh sách layer:\n' + lay.layers.map(function (l) { return layerDesc(l, r); }).join('\n'));
     }
     // (2b) chỉ sai số phiên bản, không layer
-    if (!psdDone && r.verFix && !r.cut && mergedOk) { var fx = U.copy(b); fx[4] = 0; fx[5] = big ? 2 : 1; out.push({ name: stem + '.khoi-phuc' + ext, bytes: fx, mota: 'Bản sao đã vá số phiên bản ' + (big ? 'PSB' : 'PSD'), tin: 80 }); acts.push('Sửa 2 byte phiên bản ở đầu file cho khớp cấu trúc thật.'); }
+    if (!psdDone && r.verFix && gopDoc) { var fx = U.copy(b); fx[4] = 0; fx[5] = big ? 2 : 1; out.push({ name: stem + '.khoi-phuc' + ext, bytes: fx, mota: 'Bản sao đã vá số phiên bản ' + (big ? 'PSB' : 'PSD'), tin: 80 }); acts.push('Sửa 2 byte phiên bản ở đầu file cho khớp cấu trúc thật.'); }
     // (3) ảnh phẳng cụt như bản cũ
     if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6 && !(lay && lay.count)) {
       var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
@@ -3601,7 +4120,7 @@ KP.formats.psd = {
     if (!(lay && lay.count) && r.comp === 1 && (r.cut === 'img' || (r.merged && r.merged.bad))) { var pr = psdMergedRleRows(b, r); if (pr && (pr.rows < r.h || pr.onlyRed)) { if (pr.onlyRed) { out.push({ name: stem + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, pr.rows, 1, pr.px), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + pr.rows + '/' + r.h + ' hàng, hiện thành ảnh xám (các kênh xanh lá/lam đã mất)', tin: Math.round(10 + 25 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE: chỉ cứu được kênh đỏ (ảnh xám), kênh xanh lá/lam mất.'); } else { out.push({ name: stem + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, pr.rows, pr.nc, pr.px), mota: 'Ảnh gộp PSD (RLE) còn ' + pr.rows + '/' + r.h + ' hàng đầu đọc được, không có layer', tin: Math.round(30 + 60 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE hỏng/cụt: giải được ' + pr.rows + '/' + r.h + ' hàng đầu đủ cả kênh màu ra PNG.'); } } }
     // (4) thumbnail nhúng (chất lượng thấp)
     if (r.thumb && !psdDone || (r.thumb && !mergedOk)) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e3) { ta = null; }
-      if (ta && ta.suckhoe === 'tot') { out.push({ name: stem + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD (độ phân giải thấp, chỉ để nhận diện)', tin: 40 }); acts.push('Trích thumbnail nhúng (thấp, thường ≤ 256 px).'); }
+      if (ta && ta.suckhoe === 'tot') { out.push({ name: stem + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD (độ phân giải thấp, chỉ để nhận diện)' + (r.thumbBGR ? '; kiểu Photoshop 4.0 nên đỏ/lam bị đảo' : ''), tin: 40 }); acts.push('Trích thumbnail nhúng (thấp, thường ≤ 256 px).'); }
       else if (tr) { out.push({ name: stem + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(30, tr.tin || 30) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
     if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: stem + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
     if (out.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }
@@ -3651,6 +4170,154 @@ KP.formats.tif = {
   }
 };
 KP.formats.raw = KP.formats.tif;
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* "File này do phần mềm nào, đời nào ghi ra, mở bằng gì" – CHỈ ĐỌC, chỉ thêm một dòng thông tin vào kết quả phân tích.
+   Nguồn (tra 22.12.2026):
+   - Mã DWG/DXF: https://en.wikipedia.org/wiki/AutoCAD_version_history ;
+     https://help.autodesk.com/cloudhelp/2021/CHS/AutoCAD-DXF/files/GUID-A85E8E67-27CD-4C59-BE61-4DC9FADBE74A.htm
+   - DWG TrueView (miễn phí, đổi đời DWG): https://www.autodesk.com/products/dwg-trueview/overview
+   - ODA File Converter: https://www.opendesign.com/guestfiles/oda_file_converter
+   - SKP: đầu file FF FE FF + chuỗi {chính.phụ.build}; từ 2021 là gói ZIP: https://github.com/hew3d/openskp ,
+     https://dev.to/erechnung-ki/a-skp-file-wont-open-check-the-version-header-before-you-downgrade-or-export-4lb ;
+     năm của bản 6/7/8: https://en.wikipedia.org/wiki/SketchUp ; định dạng không theo đời:
+     https://help.sketchup.com/en/sketchup/saving-model ; Viewer desktop đã ngừng:
+     https://help.sketchup.com/en/accounts-and-administration/end-support-viewer-desktop
+   - PSD resource 1033/1036/1057: https://www.adobe.com/devnet-apps/photoshop/fileformatashtml/index.html ;
+     năm phát hành: https://gist.github.com/msikma/04bfae8670300a12c55937c3b61d670a
+   - Revit không lưu lùi: https://autodesk.com/support/technical/article/Backwards-compatibility-of-Revit-with-earlier-releases-of-the-software ;
+     nâng cấp: https://forums.autodesk.com/t5/community-blog-aec-english/how-to-safely-update-revit-files-from-previous-versions/ba-p/13419132 ;
+     Autodesk Viewer chỉ nhận RVT 2015+: https://www.autodesk.com/viewers
+   - Số đời 3DM (1..5, 50): https://developer.rhino3d.com/api/rhinocommon/rhino.fileio.binaryarchivereader/archive3dmversion ;
+     mở/lưu đời cũ: https://docs.mcneel.com/rhino/8/help/en-us/fileio/rhino_3dm_import_export.htm ;
+     bản thử 90 ngày: https://www.rhino3d.com/download/
+   SUY LUẬN (không tìm được nguồn chính thức): năm phát hành Rhino; SKP 13..20 = 2013..2020; phần mềm đời mới mở file đời cũ
+   của SketchUp/Photoshop/AutoCAD; DXF thiếu $ACADVER là R12 trở xuống. */
+
+var COPY = 'Luôn làm trên BẢN SAO; giữ nguyên file gốc.';
+var L = {
+  trueview: { ten: 'DWG TrueView (Autodesk, miễn phí)', url: 'https://www.autodesk.com/products/dwg-trueview/overview' },
+  oda: { ten: 'ODA File Converter (miễn phí)', url: 'https://www.opendesign.com/guestfiles/oda_file_converter' },
+  skpSave: { ten: 'SketchUp Help: lưu mô hình', url: 'https://help.sketchup.com/en/sketchup/saving-model' },
+  skpViewer: { ten: 'SketchUp Viewer desktop đã ngừng', url: 'https://help.sketchup.com/en/accounts-and-administration/end-support-viewer-desktop' },
+  rvtLui: { ten: 'Autodesk: Revit không lưu lùi đời', url: 'https://autodesk.com/support/technical/article/Backwards-compatibility-of-Revit-with-earlier-releases-of-the-software' },
+  adViewers: { ten: 'Autodesk Viewers', url: 'https://www.autodesk.com/viewers' },
+  rhinoTai: { ten: 'Rhino (thử 90 ngày)', url: 'https://www.rhino3d.com/download/' },
+  rhinoMo: { ten: 'McNeel: mở/lưu 3DM đời cũ', url: 'https://docs.mcneel.com/rhino/8/help/en-us/fileio/rhino_3dm_import_export.htm' }
+};
+
+var CAD = {
+  AC1002: ['AutoCAD R2.5'], AC1003: ['AutoCAD R2.6'], AC1004: ['AutoCAD R9'], AC1006: ['AutoCAD R10'], AC1009: ['AutoCAD R11/R12'],
+  AC1012: ['AutoCAD R13'], AC1014: ['AutoCAD R14', '1997'], AC1015: ['AutoCAD 2000/2000i/2002', '1999–2001'],
+  AC1018: ['AutoCAD 2004/2005/2006', '2003–2005'], AC1021: ['AutoCAD 2007/2008/2009', '2006–2008'],
+  AC1024: ['AutoCAD 2010/2011/2012', '2009–2011'], AC1027: ['AutoCAD 2013–2017', '2012–2016'], AC1032: ['AutoCAD 2018 trở lên', '2017 trở đi']
+};
+function cad(ma, loai) {
+  var v = CAD[ma]; if (!v) return null;
+  return { phanMem: v[0], phienBan: ma, nam: v[1] || '', motChieu: false,
+    ghiChu: 'Đây là đời của ĐỊNH DẠNG ' + loai + '; phần mềm CAD khác cũng có thể đã ghi ra đời này.',
+    cachMo: 'AutoCAD đời hiện tại mở được file đời cũ (suy luận). Không có AutoCAD: dùng DWG TrueView để xem/đổi đời, hoặc ODA File Converter để đổi DWG/DXF hàng loạt. ' + COPY,
+    lienKet: [L.trueview, L.oda] };
+}
+
+function skp(b, ctx) {
+  var v = /\{(\d+)\.(\d+)\.(\d+)\}/.exec(U.utf16le(b, 0, 160)); if (!v) return null;
+  var m = +v[1], nam = { 6: 2007, 7: 2008, 8: 2010 }[m] || (m >= 13 ? 2000 + m : '');
+  return { phanMem: 'SketchUp ' + (m >= 13 ? 2000 + m : m), phienBan: v[1] + '.' + v[2] + '.' + v[3], nam: String(nam), motChieu: m < 21,
+    ghiChu: ctx.ext === 'skb' ? 'Đuôi .skb là bản sao lưu SketchUp tự tạo: chép ra và đổi đuôi bản sao thành .skp.' : '',
+    cachMo: (m >= 21 ? 'Định dạng từ 2021 không theo đời: các bản SketchUp còn được hỗ trợ mở lẫn nhau. Bản 2020 trở về trước không mở được.'
+      : 'SketchUp đời hiện tại mở được mô hình đời cũ (suy luận). Lưu đè bằng bản mới sẽ chuyển sang định dạng mới, máy còn bản cũ có thể không mở lại được: Save As ra tên khác.') +
+      ' Phần mềm SketchUp Viewer cho máy tính đã ngừng phát hành từ 22/04/2025. ' + COPY,
+    lienKet: [L.skpSave, L.skpViewer] };
+}
+
+/* Photoshop: resource 1057 (tên phần mềm đọc/ghi) và 1060 (XMP: CreatorTool, ngày) */
+var PSNAM = [[/CS6/, 2012], [/CS5\.1/, 2011], [/CS5/, 2010], [/CS4/, 2008], [/CS3/, 2007], [/CS2/, 2005], [/CS(?![0-9])/, 2003], [/Photoshop 7\.0/, 2002], [/(20[0-3]\d)/, 0], [/CC(?![0-9])/, 2013]];
+function psNam(s) { for (var i = 0; i < PSNAM.length; i++) { var m = PSNAM[i][0].exec(s); if (m) return PSNAM[i][1] || +m[1]; } return ''; }
+function uni(b, o, end) { // chuỗi Unicode kiểu PSD: 4 byte số ký tự + UTF-16BE
+  if (o + 4 > end) return null; var n = U.be32(b, o), s = ''; o += 4; if (n > 4096 || o + 2 * n > end) return null;
+  for (var i = 0; i < n; i++) { var c = (b[o + 2 * i] << 8) | b[o + 2 * i + 1]; if (c) s += String.fromCharCode(c); }
+  return { s: s, o: o + 2 * n };
+}
+function psd(b, ctx) {
+  var r = ctx.psd; if (!r) return null;
+  var ghi = '', doc = '', tool = '', tao = '', sua = '';
+  (r.res || []).forEach(function (x) {
+    if (!x.full) return;
+    if (x.id === 1057 && x.len > 9) { var w = uni(b, x.off + 5, x.off + x.len); if (w) { ghi = w.s; var d = uni(b, w.o, x.off + x.len); if (d) doc = d.s; } }
+    if (x.id === 1060) {
+      var t = U.latin1(b.subarray(x.off, x.off + Math.min(x.len, 200000)));
+      function lay(k) { var m = new RegExp(k + '(?:="|>)([^"<]{1,80})').exec(t); return m ? m[1] : ''; }
+      tool = lay('CreatorTool'); tao = lay('CreateDate').slice(0, 10); sua = lay('ModifyDate').slice(0, 10);
+    }
+  });
+  var luu = doc || ghi, ten = luu || tool;
+  var khung = (r.ver === 2 ? 'PSB' : 'PSD') + ' ' + r.depth + ' bit';
+  var chung = { phienBan: khung, motChieu: false, lienKet: [],
+    cachMo: 'Photoshop đời hiện tại mở được PSD/PSB đời cũ (suy luận). Font và plugin đời cũ có thể thiếu; khi Photoshop hỏi cập nhật lớp chữ, hãy Save As ra tên khác. ' + COPY };
+  if (!ten) {
+    chung.phanMem = 'Photoshop hoặc phần mềm ghi PSD khác (file không ghi tên)'; chung.nam = '';
+    chung.ghiChu = 'Không có thông tin phiên bản (resource 1057/XMP): có thể là Photoshop rất cũ hoặc phần mềm khác (suy luận).';
+    return chung;
+  }
+  chung.phanMem = ten; chung.nam = String(psNam(ten) || '');
+  chung.ghiChu = [tool && tool !== ten ? 'Tạo ban đầu bằng ' + tool + '.' : '', tao ? 'Ngày tạo ' + tao + '.' : '', sua ? 'Sửa lần cuối ' + sua + '.' : ''].filter(Boolean).join(' ');
+  return chung;
+}
+
+function rvt(b, ctx) {
+  var o = ctx.meta.revit; if (!o || !o.nam) return null;
+  var cu = +o.nam < 2015;
+  return { phanMem: 'Revit ' + o.nam, phienBan: o.build || '', nam: String(o.nam), motChieu: true, ghiChu: '',
+    cachMo: 'Mở bằng Revit ' + o.nam + ' hoặc mới hơn. CẢNH BÁO: Revit bản mới sẽ NÂNG CẤP file và KHÔNG lưu lùi được: chỉ mở BẢN SAO, tích "Audit". Nên nâng qua từng đời trung gian nếu có. ' +
+      (cu ? 'Autodesk Viewer trên web chỉ nhận RVT từ 2015 nên không xem được file này.' : 'Có thể xem (không sửa) bằng Autodesk Viewer trên web; chỉ tải lên khi được phép chia sẻ file.'),
+    lienKet: [L.rvtLui, L.adViewers] };
+}
+
+function r3dm(b) {
+  if (U.str(b, 0, 24) !== '3D Geometry File Format ') return null;
+  var v = parseInt(U.str(b, 24, 8), 10); if (!(v > 0)) return null;
+  var doi = v >= 50 ? v / 10 : v, nam = { 1: 1998, 2: 2001, 3: 2002, 4: 2007, 5: 2012, 6: 2018, 7: 2020, 8: 2023 }[doi] || '';
+  return { phanMem: 'Rhino ' + doi, phienBan: 'định dạng ' + v, nam: String(nam), motChieu: false, ghiChu: nam ? 'Năm phát hành là suy luận.' : '',
+    cachMo: 'Rhino đời hiện tại mở được mọi 3DM đời trước và lưu lùi được (trừ đời 1.x), nhưng lưu lùi có thể mất dữ liệu đời mới. ' + COPY,
+    lienKet: [L.rhinoMo, L.rhinoTai] };
+}
+
+/* Trả { phanMem, phienBan, nam, cachMo, motChieu, ghiChu, lienKet } hoặc null nếu không biết */
+KP.phienBan = function (b, loai, ctx) {
+  if (loai === 'dwg') return cad(U.str(b, 0, 6), 'DWG');
+  if (loai === 'dxf') {
+    var m = /\$ACADVER[\s\S]{0,12}?(AC10\d\d)/.exec(U.latin1(b.subarray(0, 8192)));
+    return m ? cad(m[1], 'DXF') : null;
+  }
+  if (loai === 'skp') return skp(b, ctx);
+  if (loai === 'psd') return psd(b, ctx);
+  if (loai === 'rvt') return rvt(b, ctx);
+  if (loai === 'r3dm') return r3dm(b);
+  return null;
+};
+
+function boc(cu) {
+  return function (b, name, opts) {
+    var res = cu(b, name, opts);
+    try {
+      var p = KP.phienBan(res.ctx.work, res.loai, res.ctx);
+      if (p) {
+        res.phienBan = res.meta.phienBan = p;
+        res.findings.push({ nivel: 'info', ma: 'phien-ban', tieuDe: 'Tạo/lưu bằng: ' + p.phanMem + (p.nam ? ' (' + p.nam + ')' : '') + (p.phienBan ? ' – ' + p.phienBan : ''),
+          chiTiet: (p.ghiChu ? p.ghiChu + ' ' : '') + 'Cách mở: ' + p.cachMo + (p.lienKet.length ? ' Link chính thức: ' + p.lienKet.map(function (l) { return l.ten + ' ' + l.url; }).join(' ; ') : '') });
+        res.dem.info = (res.dem.info || 0) + 1;
+      }
+    } catch (e) { } // thông tin phụ: lỗi ở đây không được làm hỏng phân tích
+    return res;
+  };
+}
+/* KP.analyze được khai ở 90-core.js (nạp SAU file này) nên bọc ngay lúc nó được gán */
+var hienTai = KP.analyze && boc(KP.analyze);
+Object.defineProperty(KP, 'analyze', { configurable: true, enumerable: true, get: function () { return hienTai; }, set: function (f) { hienTai = boc(f); } });
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
@@ -4410,6 +5077,10 @@ var CSS = '.kp{--kbg:var(--bg,#eef0ee);--kcard:var(--card,#fff);--kink:var(--ink
 + '.kp .prog{height:6px;border-radius:99px;background:var(--kbg);overflow:hidden;margin-top:8px}.kp .prog i{display:block;height:100%;background:var(--kacc);width:0;transition:width .15s}.kp .note{font-size:12.5px;color:var(--kmut)}.kp .empty{padding:40px 10px;text-align:center;color:var(--kmut)}'
 + '.kp .lockbox{background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:18px;margin-bottom:12px}.kp .lockbox input{border:1px solid var(--kline);border-radius:8px;padding:8px;font:inherit}.kp .secbar{margin-bottom:12px}.kp .app{display:none;margin-bottom:12px}.kp .app.on{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--kcard);border:1px solid var(--kline);border-radius:10px;padding:8px 12px}'
 + '.kp{-webkit-text-size-adjust:100%;text-size-adjust:100%}'
++ '.kp .cuu{margin-bottom:14px;padding:10px;border:2px solid var(--kacc);border-radius:12px}.kp .cuu h4{margin:0 0 8px}.kp .cuu .it{cursor:pointer}.kp .th .dong{font:9px/1.3 ui-monospace,Consolas,monospace;padding:6px;white-space:pre-wrap;word-break:break-all;overflow:hidden;align-self:stretch;width:100%}'
++ '.kp .xem>img,.kp .xem>video{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:6px}.kp .xem>embed{width:100%;height:60vh}.kp .xem>audio{width:100%}.kp .xem .van{white-space:pre-wrap;word-break:break-word}'
++ '.kp .tbl{overflow:auto;max-height:360px}.kp .tbl table{border-collapse:collapse;font-size:12.5px}.kp .tbl td{border:1px solid var(--kline);padding:2px 8px;white-space:nowrap}'
++ '.kp .modal{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}.kp .modal .khung{background:var(--kcard);border-radius:12px;padding:14px;width:min(900px,100%);max-height:90vh;overflow:auto}.kp .modal .dau{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kp .modal .dau b{flex:1;min-width:0;word-break:break-all}'
 + '@media(max-width:760px){.kp .bar,.kp .foot,.kp .app.on,.kp .drop{display:block}.kp .bar>*,.kp .foot>*,.kp .app.on>*,.kp .drop>*{display:inline-block;vertical-align:middle;margin:0 8px 8px 0;max-width:100%;box-sizing:border-box}.kp .bar>.seg{display:inline-flex}.kp .bar input[type=search]{display:block;width:100%;margin-right:0}.kp .secbar .note,.kp .foot .note,.kp .drop p{display:block;width:100%;margin-right:0}.kp .foot .sp{display:none}.kp .foot{position:static}.kp .drop{text-align:center}.kp .drop p{margin:6px 0 0}.kp .grid.list .it{flex-wrap:wrap}.kp .grid.list .nm{flex:1 1 calc(100% - 110px);min-width:0;white-space:normal;word-break:break-all}.kp .grid.list .meta{flex:1 1 100%}.kp .grid.list .th{width:48px}}';
 function h(tag, at, ch) { var e = document.createElement(tag); if (at) for (var k in at) { if (k === 'text') e.textContent = at[k]; else if (k === 'html') e.innerHTML = at[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), at[k]); else if (at[k] !== false && at[k] !== null && at[k] !== undefined) e.setAttribute(k, at[k] === true ? '' : at[k]); } (ch || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
 var LABEL = { tot: 'Tốt', nhe: 'Lưu ý', hong: 'Hỏng', 'khong-cuu': 'Khó cứu', cho: 'Đang chờ' };
@@ -4436,10 +5107,11 @@ KP.mountUI = function (el, opts) {
     h('button', { 'class': 'btn', text: 'Ổ đã format / file đã xóa: nạp ảnh ổ (.img .dd .bin)…', onclick: function () { inImg.click(); } }),
     h('p', { text: 'hoặc kéo thả file/thư mục vào đây. Ổ cứng/USB hỏng: tạo ảnh ổ bằng ddrescue hoặc DiskGenius trước, rồi nạp ảnh vào đây (trình duyệt không đọc trực tiếp ổ vật lý).' }), inFile, inDir, inImg]);
   var side = h('div', { 'class': 'side' }), bar = h('div', { 'class': 'bar' }), grid = h('div', { 'class': 'grid' }), progWrap = h('div', { 'class': 'prog', style: 'display:none' }, [h('i')]), status = h('div', { 'class': 'note' });
+  var cuuEl = h('div', { 'class': 'cuu', style: 'display:none' }), cuaSo = h('div');
   var detail = h('div', { 'class': 'detail' }), foot = h('div', { 'class': 'foot' });
-  var warnEl = h('div', { 'class': 'verdict kc', style: 'display:none' }), diskEl = h('div', { 'class': 'verdict nhe', style: 'display:none' }), main = h('div', { 'class': 'main' }, [side, h('div', null, [bar, progWrap, status, warnEl, diskEl, grid, detail])]);
+  var warnEl = h('div', { 'class': 'verdict kc', style: 'display:none' }), diskEl = h('div', { 'class': 'verdict nhe', style: 'display:none' }), main = h('div', { 'class': 'main' }, [side, h('div', null, [bar, progWrap, status, warnEl, diskEl, cuuEl, grid, detail])]);
   var SEC = KP.secure, bodyEl = h('div'), lockEl = h('div', { 'class': 'lockbox', style: 'display:none' }), secBar = h('div', { 'class': 'bar secbar' }), histEl = h('div', { 'class': 'detail' }), idleT = null;
-  [appBar, safe, drop, main, foot].forEach(function (x) { bodyEl.appendChild(x); }); root.appendChild(secBar); root.appendChild(lockEl); root.appendChild(histEl); root.appendChild(bodyEl);
+  [appBar, safe, drop, main, foot].forEach(function (x) { bodyEl.appendChild(x); }); root.appendChild(secBar); root.appendChild(lockEl); root.appendChild(histEl); root.appendChild(bodyEl); bodyEl.appendChild(cuaSo);
 
   // ---- khóa bảo mật + lịch sử (cục bộ, mã hóa) ----
   function fmtT(t) { return new Date(t).toLocaleString('vi-VN'); }
@@ -4586,7 +5258,7 @@ KP.mountUI = function (el, opts) {
           if (st.thumb || true) { var pv = big ? null : KP.preview(b, a); if (pv) { it.pv = { mime: pv.mime, bytes: pv.bytes.length < 40e6 ? U.copy(pv.bytes) : null, note: pv.ghiChu }; if (pv.mime.indexOf('image/') === 0 && it.pv.bytes) it.url = URL.createObjectURL(new Blob([it.pv.bytes], { type: pv.mime })); } }
           it.status = 'xong';
         } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); }
-        st.xong++; if (st.xong % 5 === 0) render(); setTimeout(next, 0);
+        st.xong++; if (st.xong % 5 === 0 || st.xong <= 30) render(); else if (it.rep && it.rep.length) renderCuu(); setTimeout(next, 0);
       }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + '). Thường do file OneDrive/Google Drive/Dropbox chỉ-trên-mạng (chưa tải về máy): chuột phải file > "Always keep on this device" (hoặc tải về) rồi nạp lại; nếu không phải thì ổ có thể đang lỗi đọc: ngừng dùng ổ và tạo ảnh ổ.'; st.xong++; setTimeout(next, 0); });
     })();
   }
@@ -4601,6 +5273,100 @@ KP.mountUI = function (el, opts) {
     realUpdateStatus();
   }
   function realUpdateStatus() { var n = st.items.length, c = { tot: 0, nhe: 0, hong: 0, 'khong-cuu': 0 }; st.items.forEach(function (i) { if (i.a) c[i.a.suckhoe]++; }); status.textContent = n ? 'Xong ' + n + ' file: ' + c.tot + ' tốt, ' + c.nhe + ' lưu ý, ' + c.hong + ' hỏng, ' + c['khong-cuu'] + ' khó cứu. Bấm một file để xem chẩn đoán.' : 'Chưa có file nào. Chọn file hoặc kéo thả vào khung trên.'; }
+
+  // ---- xem nội dung mọi thứ cứu được ----
+  var urls = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' };
+  var LA_CHU = /^(txt|csv|md|json|xml|html|htm|obj|mtl|gcode|dxf|rtf|ifc|log|ini|asc|ply|stl)$/;
+  function urlCua(bytes, mime) { var u = urls && urls.get(bytes); if (!u) { u = URL.createObjectURL(new Blob([bytes], { type: mime })); if (urls) urls.set(bytes, u); } return u; }
+  function chu(bytes, n) {
+    var b = bytes.subarray(0, n || 20000);
+    if (b.length > 1 && ((b[0] === 0xFF && b[1] === 0xFE) || (b[0] === 0xFE && b[1] === 0xFF))) { var le = b[0] === 0xFF, o = ''; for (var i = 2; i + 1 < b.length; i += 2) o += String.fromCharCode(le ? b[i] | b[i + 1] << 8 : b[i] << 8 | b[i + 1]); return o; }
+    return U.fromUtf8(b).replace(/^\uFEFF/, '');
+  }
+  function laChuTho(b) { var n = Math.min(b.length, 512), x = 0; if (!n) return false; for (var i = 0; i < n; i++) { var c = b[i]; if (c < 32 && c !== 9 && c !== 10 && c !== 13) x++; } return x / n < 0.02; }
+  function bang(t) {
+    var rows = [], r = [], o = '', q = false;
+    for (var i = 0; i < t.length && rows.length < 200; i++) {
+      var c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { o += '"'; i++; } else q = false; } else o += c; }
+      else if (c === '"') q = true; else if (c === ',') { r.push(o); o = ''; } else if (c === '\n') { r.push(o.replace(/\r$/, '')); rows.push(r); r = []; o = ''; } else o += c;
+    }
+    if ((o || r.length) && rows.length < 200) { r.push(o); rows.push(r); }
+    var tb = h('table'); rows.forEach(function (x) { tb.appendChild(h('tr', null, x.slice(0, 40).map(function (v) { return h('td', { text: v }); }))); });
+    return h('div', { 'class': 'tbl' }, [tb]);
+  }
+  function chuXml(x) { return x.replace(/<\/(w:p|a:p|row|si|text:p)>/g, '\n').replace(/<(w:tab|w:br)[^>]*>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim(); }
+  function xemZip(bytes, box) {
+    var es = KP.zip.load(bytes, true).entries, doc = [], anh = [];
+    es.forEach(function (e) {
+      if (!e.data || !e.data.length) return;
+      if (/^(word\/document|ppt\/slides\/slide\d+|xl\/sharedStrings|content)\.xml$/i.test(e.name)) { var t = chuXml(chu(e.data, 200000)); if (t) doc.push(t); }
+      else if (anh.length < 24 && /\.(jpe?g|png|gif|bmp|webp)$/i.test(e.name)) anh.push(e);
+    });
+    if (doc.length) { box.appendChild(h('h4', { text: 'Chữ bên trong' })); box.appendChild(h('pre', { 'class': 'van', text: doc.join('\n\n').slice(0, 20000) })); }
+    if (anh.length) { box.appendChild(h('h4', { text: 'Ảnh bên trong' })); box.appendChild(h('div', { 'class': 'pv' }, anh.map(function (e) { return h('figure', null, [h('img', { src: urlCua(e.data, MIME[U.extOf(e.name)]), alt: e.name, loading: 'lazy' }), h('figcaption', { text: e.name })]); }))); }
+    box.appendChild(h('h4', { text: es.length + ' file bên trong' }));
+    box.appendChild(h('pre', { 'class': 'van', text: es.slice(0, 500).map(function (e) { return (e.data ? '✓ ' : '✕ ') + e.name + (e.data ? '  (' + U.fmtSize(e.data.length) + ')' : '  – ' + (e.note || 'không đọc được')); }).join('\n') }));
+  }
+  /* Trả về khối hiển thị nội dung của một file (bản khôi phục hoặc bản gốc) theo loại */
+  function xemNoiDung(name, bytes) {
+    var box = h('div', { 'class': 'xem' }), ext = U.extOf(name), m = MIME[ext];
+    try {
+      if (!bytes || !bytes.length) { box.appendChild(h('p', { 'class': 'note', text: 'File rỗng (0 byte), không có gì để xem.' })); return box; }
+      if (m && m.indexOf('image/') === 0) box.appendChild(h('img', { src: urlCua(bytes, m), alt: name, onerror: function () { this.replaceWith(h('p', { 'class': 'note', text: 'Trình duyệt không vẽ được ảnh này (còn hỏng nặng hoặc kiểu ảnh ít gặp). Hãy Tải về và thử phần mềm xem ảnh khác.' })); } }));
+      else if (m && m.indexOf('video/') === 0) box.appendChild(h('video', { src: urlCua(bytes, m), controls: true }));
+      else if (m && m.indexOf('audio/') === 0) box.appendChild(h('audio', { src: urlCua(bytes, m), controls: true }));
+      else if (ext === 'pdf') {
+        box.appendChild(h('embed', { src: urlCua(bytes, m), type: m }));
+        box.appendChild(h('p', { 'class': 'note' }, [h('a', { href: urlCua(bytes, m), target: '_blank', text: 'Mở PDF trong thẻ mới' }), h('span', { text: ' (nếu khung trên trống, hãy bấm Tải về rồi mở).' })]));
+        var j = KP.carveJpegs(bytes, 12, 3); if (j.length) box.appendChild(h('div', { 'class': 'pv' }, j.map(function (x, i) { return h('figure', null, [h('img', { src: urlCua(x.bytes, 'image/jpeg'), alt: 'ảnh ' + (i + 1) }), h('figcaption', { text: 'Ảnh trong PDF ' + (i + 1) })]); })));
+      }
+      else if (ext === 'csv') box.appendChild(bang(chu(bytes, 200000)));
+      else if (LA_CHU.test(ext) && laChuTho(bytes)) box.appendChild(h('pre', { 'class': 'van', text: chu(bytes) }));
+      else {
+        var a = KP.analyze(bytes, name, { boQuaHash: true }), pv = KP.preview(bytes, a), co = false;
+        if (pv && pv.bytes && pv.mime.indexOf('image/') === 0) { box.appendChild(h('img', { src: urlCua(U.copy(pv.bytes), pv.mime), alt: name })); if (pv.ghiChu) box.appendChild(h('p', { 'class': 'note', text: pv.ghiChu })); co = true; }
+        if (bytes[0] === 0x50 && bytes[1] === 0x4B) { xemZip(bytes, box); co = true; }
+        else if (a.loai === 'ole' && KP.officeCu) KP.officeCu.trich(bytes, name).forEach(function (o) { box.appendChild(h('h4', { text: o.name })); box.appendChild(xemNoiDung(o.name, o.bytes)); co = true; });
+        if (!co && laChuTho(bytes)) { box.appendChild(h('pre', { 'class': 'van', text: chu(bytes) })); co = true; }
+        if (!co) { box.appendChild(h('p', { 'class': 'note', text: 'Trình duyệt không vẽ được loại file này. Dưới đây là chữ đọc được bên trong; bấm Tải về để mở bằng phần mềm gốc.' })); box.appendChild(h('pre', { 'class': 'van', text: (U.latin1(bytes.subarray(0, 2e6)).match(/[\x20-\x7E]{6,}/g) || ['(không thấy chữ đọc được)']).slice(0, 80).join('\n') })); }
+      }
+    } catch (e) { box.appendChild(h('p', { 'class': 'note', text: 'Không hiển thị được (' + (e && e.message || e) + '). File vẫn tải về được.' })); }
+    return box;
+  }
+  cuaSo.className = 'modal'; cuaSo.style.display = 'none'; cuaSo.addEventListener('click', function (e) { if (e.target === cuaSo) dong(); });
+  function dong() { cuaSo.style.display = 'none'; cuaSo.innerHTML = ''; }
+  function moXem(name, bytes, mota) {
+    cuaSo.innerHTML = ''; cuaSo.style.display = 'flex';
+    cuaSo.appendChild(h('div', { 'class': 'khung' }, [h('div', { 'class': 'dau' }, [h('b', { text: name }), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(name, bytes); } }), h('button', { 'class': 'btn', text: 'Đóng', onclick: dong })]), mota ? h('p', { 'class': 'note', text: mota + ' · ' + U.fmtSize(bytes.length) }) : null, xemNoiDung(name, bytes)]));
+  }
+  var cuuMax = 24;
+  function dauVan(o) {
+    if (o.dauVan === undefined) {
+      o.dauVan = '';
+      try { KP.zip.load(o.bytes, true).entries.some(function (e) { if (e.data && /^(word\/document|ppt\/slides\/slide1|xl\/sharedStrings|content)\.xml$/i.test(e.name)) o.dauVan = chuXml(chu(e.data, 20000)).slice(0, 300); return !!o.dauVan; }); } catch (x) { }
+    }
+    return o.dauVan;
+  }
+  function renderCuu() {
+    var l = []; st.items.forEach(function (it) { (it.rep || []).forEach(function (o) { l.push({ it: it, o: o }); }); });
+    cuuEl.innerHTML = ''; cuuEl.style.display = l.length ? 'block' : 'none'; if (!l.length) return;
+    cuuEl.appendChild(h('h4', { text: 'Đã cứu được ' + l.length + ' mục – bấm để xem' }));
+    var g = h('div', { 'class': 'grid' });
+    l.slice(0, cuuMax).forEach(function (x) {
+      var o = x.o, ext = U.extOf(o.name), m = MIME[ext], th = h('div', { 'class': 'th' });
+      if (st.thumb && m && m.indexOf('image/') === 0) th.appendChild(h('img', { src: urlCua(o.bytes, m), alt: '', loading: 'lazy', onerror: function () { th.innerHTML = ''; th.appendChild(h('span', { 'class': 'ty', text: ext.toUpperCase() + ' – không vẽ được' })); } }));
+      else if (st.thumb && LA_CHU.test(ext) && laChuTho(o.bytes)) th.appendChild(h('div', { 'class': 'dong', text: chu(o.bytes, 300) }));
+      else {
+        var t = st.thumb && /^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext) && o.bytes.length < 20e6 ? dauVan(o) : '';
+        th.appendChild(t ? h('div', { 'class': 'dong', text: t }) : h('span', { 'class': 'ty', text: (ext || '?').toUpperCase().slice(0, 5) }));
+      }
+      g.appendChild(h('div', { 'class': 'it', onclick: function () { moXem(o.name, o.bytes, o.mota); } }, [th, h('div', { 'class': 'nm', title: o.name, text: o.name }), h('div', { 'class': 'meta', text: 'từ ' + U.baseOf(x.it.name) + ' · tin cậy ' + o.tin + '%' })]));
+    });
+    cuuEl.appendChild(g);
+    if (l.length > cuuMax) cuuEl.appendChild(h('button', { 'class': 'btn', style: 'margin-top:8px', text: 'Hiện thêm (' + (l.length - cuuMax) + ')', onclick: function () { cuuMax += 48; renderCuu(); } }));
+  }
 
   // ---- lọc và vẽ ----
   function visible() {
@@ -4664,7 +5430,7 @@ KP.mountUI = function (el, opts) {
       if (it.actions && it.actions.length) { body.appendChild(h('h4', { text: 'Công cụ đã làm gì (trên bản sao)' })); body.appendChild(h('ul', { 'class': 'fd' }, it.actions.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '›' }), h('div', { text: x })]); }))); }
       if (it.khongVa) body.appendChild(h('div', { 'class': 'note', text: it.khongVa }));
       if (a.huongKhac && a.huongKhac.length) { body.appendChild(h('h4', { text: 'Nơi khác có thể còn bản tốt' })); body.appendChild(h('ul', { 'class': 'fd' }, a.huongKhac.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '•' }), h('div', { text: x })]); }))); }
-      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); }
+      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
     } else if (st.tab === 'xem-truoc') {
       if (!st.thumb) { body.appendChild(h('p', { 'class': 'note', text: 'Xem trước đang TẮT. Bật lại ở thanh công cụ phía trên.' })); body.appendChild(h('button', { 'class': 'btn', text: 'Bật xem trước', onclick: function () { st.thumb = true; save(); render(); } })); }
       else {
@@ -4672,9 +5438,9 @@ KP.mountUI = function (el, opts) {
         function fig(mime, bytes, cap) { var u = URL.createObjectURL(new Blob([bytes], { type: mime })); var f = h('figure', null, [mime === 'application/pdf' ? h('embed', { src: u, type: mime }) : mime.indexOf('image/') === 0 ? h('img', { src: u, alt: cap }) : h('div', { text: '(không xem được)' }), h('figcaption', { text: cap })]); return f; }
         if (it.pv && it.pv.bytes) pv.appendChild(fig(it.pv.mime, it.pv.bytes, 'File gốc' + (it.pv.note ? ' – ' + it.pv.note : '')));
         else pv.appendChild(h('figure', null, [h('div', { text: 'Không có ảnh xem trước cho loại file này (hoặc file quá hỏng).' })]));
-        (it.rep || []).forEach(function (o) { var m = /\.(jpe?g)$/i.test(o.name) ? 'image/jpeg' : /\.png$/i.test(o.name) ? 'image/png' : /\.gif$/i.test(o.name) ? 'image/gif' : /\.bmp$/i.test(o.name) ? 'image/bmp' : /\.webp$/i.test(o.name) ? 'image/webp' : /\.pdf$/i.test(o.name) ? 'application/pdf' : null; if (m) pv.appendChild(fig(m, o.bytes, 'Bản khôi phục: ' + o.name + ' (tin cậy ' + o.tin + '%)')); });
-        if (!(it.pv && it.pv.bytes) && !(it.rep || []).length && /^(dxf|txt|xml|ifc|rtf)$/.test(a.loai)) withBytes(it, function (b) { body.appendChild(h('pre', { text: KP.textPreview(b, 3000) })); });
         body.appendChild(pv);
+        (it.rep || []).forEach(function (o) { body.appendChild(h('h4', { text: 'Bản khôi phục: ' + o.name + ' (tin cậy ' + o.tin + '%)' })); body.appendChild(xemNoiDung(o.name, o.bytes)); });
+        if (!(it.rep || []).length && it.size <= 100 * 1048576) { var cho = h('div'); body.appendChild(h('h4', { text: 'Nội dung file' })); body.appendChild(cho); withBytes(it, function (bb) { cho.appendChild(xemNoiDung(U.baseOf(it.name), bb)); }); }
       }
     } else if (st.tab === 'hex') {
       var pre = h('pre', { text: 'Đang đọc…' }), off = h('input', { type: 'number', min: 0, value: 0, style: 'width:120px', 'class': '' }), go = function () { var o = Math.max(0, +off.value || 0); it.file ? it.file.slice(o, o + 1024).arrayBuffer().then(function (x) { pre.textContent = KP.hexdump(new Uint8Array(x), 0, 1024).replace(/^(\w{8})/gm, function (m) { return ('00000000' + (parseInt(m, 16) + o).toString(16).toUpperCase()).slice(-8); }); }) : withBytes(it, function (b) { pre.textContent = KP.hexdump(b, o, 1024); }); };
@@ -4739,7 +5505,7 @@ KP.mountUI = function (el, opts) {
     }, function () { });
   }
   function download(name, bytes) { var u = URL.createObjectURL(new Blob([bytes])), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 2000); }
-  function render() { renderSide(); renderBar(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
+  function render() { renderSide(); renderBar(); renderCuu(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
 
   // ---- chế độ app (có máy chủ cục bộ do launcher mở) ----
   function appMode() {

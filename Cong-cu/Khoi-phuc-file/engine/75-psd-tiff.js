@@ -209,10 +209,12 @@ function psdParse(b) {
   if (r.ver !== r.hdrVer) r.verFix = true;
   if (r.cut === 'lm' && r.lay && !r.errs.some(function (e) { return /Layer and Mask/.test(e); })) { }
   r.thumb = psdThumb(b, r);
+  r.noReal = (r.res || []).some(function (x) { return x.id === 1057 && x.full && x.len >= 5 && b[x.off + 4] === 0; });
   return r;
 }
 function psdThumb(b, r) {
-  var L = r.res || []; for (var i = 0; i < L.length; i++) { var x = L[i]; if ((x.id === 1036 || x.id === 1033) && x.full && x.len > 28) { var jp = b.subarray(x.off + 28, x.off + x.len); if (jp[0] === 0xFF && jp[1] === 0xD8) return jp; } }
+  var L = r.res || []; // 1036 (Photoshop 5+) ưu tiên; 1033 là của Photoshop 4.0, màu lưu theo thứ tự BGR
+  for (var k = 0; k < 2; k++) for (var i = 0; i < L.length; i++) { var x = L[i]; if (x.id === [1036, 1033][k] && x.full && x.len > 28) { var jp = b.subarray(x.off + 28, x.off + x.len); if (jp[0] === 0xFF && jp[1] === 0xD8) { r.thumbBGR = k === 1; return jp; } } }
   return null;
 }
 
@@ -254,6 +256,7 @@ function psdMergedRleRows(b, r) {
 function psdComposite(b, r) {
   var ch = r.mode === 3 ? 3 : r.mode === 1 ? 1 : r.mode === 4 ? 4 : 0; if (!ch || r.ch < ch || (r.depth !== 8 && r.depth !== 16) || r.w * r.h > 120e6) return null;
   if (r.merged && !r.merged.ok) return null;
+  if (r.noReal) return null;
   var mm = r.merged || { comp: r.comp, dataStart: r.dataStart }; if (!mm.dataStart || (mm.comp !== 0 && mm.comp !== 1 && mm.comp !== 2 && mm.comp !== 3)) return null;
   var planes = psdMergedPlanes(b, r, mm); if (!planes) return null;
   var np = r.w * r.h, px = new Uint8Array(np * (ch === 4 ? 3 : ch)), s = r.depth === 16 ? 2 : 1, k3, i;
@@ -450,7 +453,8 @@ KP.formats.psd = {
     if (!r.errs.length && !r.lenBad && !r.verFix && !(lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete))) ctx.add('ok', 'psd-cau-truc', 'Các mục (màu, resources, layer, ảnh gộp) khớp độ dài file');
     if (r.merged && r.merged.ok) ctx.add('ok', 'psd-gop', 'Ảnh gộp (Image Data): nguyên vẹn, ' + ({ 0: 'RAW', 1: 'RLE', 2: 'ZIP', 3: 'ZIP+dự đoán' }[r.merged.comp]));
     var tz = U.zeroRun(b, true); if (tz > 1024) ctx.add('loi', 'psd-0', 'Đuôi ' + U.fmtSize(tz) + ' toàn số 0: lưu bị gián đoạn', 'Photoshop thường chỉ báo "ảnh gộp không hợp lệ"; thử mở bằng Photoshop mới hơn hoặc Affinity/GIMP/Paint.NET để lấy layer.');
-    if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)');
+    if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)' + (r.thumbBGR ? ' kiểu Photoshop 4.0: đỏ và lam bị đảo' : ''));
+    if (r.noReal) ctx.add('info', 'psd-khong-gop', 'File được lưu KHÔNG kèm ảnh gộp thật (tắt "Maximize Compatibility")', 'Phần mềm chỉ đọc ảnh gộp sẽ thấy trắng; nội dung nằm ở các layer. Mở bằng Photoshop rồi Save As với Maximize Compatibility.');
     if (r.mode !== 3 && r.mode !== 1 && r.mode !== 4) ctx.add('info', 'psd-mode', 'Chế độ màu ' + (MODES[r.mode] || r.mode) + ': công cụ chưa trích được ảnh gộp, dùng thumbnail');
     if (r.depth === 32) ctx.add('info', 'psd-32', 'Ảnh 32 bit/kênh: chưa trích ảnh gộp, dùng thumbnail');
     ctx.meta.chiDoc = !!r.cut;
@@ -459,7 +463,7 @@ KP.formats.psd = {
     var r = ctx.psd; if (!r || !r.w || [1, 2].indexOf(r.ver) < 0 || [1, 8, 16, 32].indexOf(r.depth) < 0 || r.w > 300000 || r.h > 300000) return; var acts = [], big = r.ver === 2, lay = r.lay, stem = U.stem(ctx.name), notes = [];
     var tailZero = U.zeroRun(b, true) > 1024, layerBad = lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete), structBad = !!(r.cut || r.lenBad || r.verFix || layerBad || r.errs.length);
     if (!structBad && !tailZero) return;
-    var mergedOk = r.merged && r.merged.ok && !r.cut, ext = big ? '.psb' : '.psd';
+    var gopDoc = r.merged && r.merged.ok && !r.cut, mergedOk = gopDoc && !r.noReal, ext = big ? '.psb' : '.psd';
     // (1) ảnh gộp có sẵn nguyên vẹn
     if (mergedOk) { var c = psdComposite(b, r); if (c) { out.push({ name: stem + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) đọc nguyên từ file, không có layer', tin: 90 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + ({ 0: 'thô', 1: 'RLE', 2: 'ZIP', 3: 'ZIP' }[r.merged.comp]) + ') ra PNG để xem; PNG này không có layer.'); } }
     // (2) layer đọc được → dựng lại PSD hợp lệ
@@ -490,7 +494,7 @@ KP.formats.psd = {
       acts.push('Danh sách layer:\n' + lay.layers.map(function (l) { return layerDesc(l, r); }).join('\n'));
     }
     // (2b) chỉ sai số phiên bản, không layer
-    if (!psdDone && r.verFix && !r.cut && mergedOk) { var fx = U.copy(b); fx[4] = 0; fx[5] = big ? 2 : 1; out.push({ name: stem + '.khoi-phuc' + ext, bytes: fx, mota: 'Bản sao đã vá số phiên bản ' + (big ? 'PSB' : 'PSD'), tin: 80 }); acts.push('Sửa 2 byte phiên bản ở đầu file cho khớp cấu trúc thật.'); }
+    if (!psdDone && r.verFix && gopDoc) { var fx = U.copy(b); fx[4] = 0; fx[5] = big ? 2 : 1; out.push({ name: stem + '.khoi-phuc' + ext, bytes: fx, mota: 'Bản sao đã vá số phiên bản ' + (big ? 'PSB' : 'PSD'), tin: 80 }); acts.push('Sửa 2 byte phiên bản ở đầu file cho khớp cấu trúc thật.'); }
     // (3) ảnh phẳng cụt như bản cũ
     if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6 && !(lay && lay.count)) {
       var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
@@ -500,7 +504,7 @@ KP.formats.psd = {
     if (!(lay && lay.count) && r.comp === 1 && (r.cut === 'img' || (r.merged && r.merged.bad))) { var pr = psdMergedRleRows(b, r); if (pr && (pr.rows < r.h || pr.onlyRed)) { if (pr.onlyRed) { out.push({ name: stem + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, pr.rows, 1, pr.px), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + pr.rows + '/' + r.h + ' hàng, hiện thành ảnh xám (các kênh xanh lá/lam đã mất)', tin: Math.round(10 + 25 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE: chỉ cứu được kênh đỏ (ảnh xám), kênh xanh lá/lam mất.'); } else { out.push({ name: stem + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, pr.rows, pr.nc, pr.px), mota: 'Ảnh gộp PSD (RLE) còn ' + pr.rows + '/' + r.h + ' hàng đầu đọc được, không có layer', tin: Math.round(30 + 60 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE hỏng/cụt: giải được ' + pr.rows + '/' + r.h + ' hàng đầu đủ cả kênh màu ra PNG.'); } } }
     // (4) thumbnail nhúng (chất lượng thấp)
     if (r.thumb && !psdDone || (r.thumb && !mergedOk)) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e3) { ta = null; }
-      if (ta && ta.suckhoe === 'tot') { out.push({ name: stem + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD (độ phân giải thấp, chỉ để nhận diện)', tin: 40 }); acts.push('Trích thumbnail nhúng (thấp, thường ≤ 256 px).'); }
+      if (ta && ta.suckhoe === 'tot') { out.push({ name: stem + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD (độ phân giải thấp, chỉ để nhận diện)' + (r.thumbBGR ? '; kiểu Photoshop 4.0 nên đỏ/lam bị đảo' : ''), tin: 40 }); acts.push('Trích thumbnail nhúng (thấp, thường ≤ 256 px).'); }
       else if (tr) { out.push({ name: stem + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(30, tr.tin || 30) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
     if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: stem + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
     if (out.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }

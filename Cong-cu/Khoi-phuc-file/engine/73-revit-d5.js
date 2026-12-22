@@ -55,14 +55,16 @@ function infoText(d) {
 function parseInfo(t) {
   function get(k) { var m = new RegExp('(?:^|[\\r\\n])[^\\r\\n]{0,8}?' + k + ':[ \\t]*([^\\r\\n]*)').exec(t); return m ? m[1].replace(/[\x00-\x1F\uFFFD].*$/, '').trim() : ''; }
   var m, o = { worksharing: get('Worksharing'), duong: get('Last Save Path'), central: get('Central Model Path'), build: get('Revit Build') || get('Build'), nguoi: get('Username'), guid: get('Unique Document GUID') };
-  o.nam = ((m = /^(\d{4})/.exec(get('Format'))) || (m = /Autodesk Revit (\d{4})/.exec(t)) || [])[1] || '';
+  o.nam = ((m = /^(\d{4})/.exec(get('Format'))) || (m = /Autodesk Revit[ A-Za-z]{0,30}?(20\d\d)/.exec(t)) || [])[1] || '';
   o.laWorkshared = !!o.worksharing && !/not/i.test(o.worksharing);
   return o;
 }
 /* Khi mất cấu trúc: tìm chữ "Worksharing:" UTF-16LE ở bất kỳ đâu trong file */
 function rawInfo(b) {
   var pat = []; 'Worksharing:'.split('').forEach(function (c) { pat.push(c.charCodeAt(0), 0); });
-  var p = U.indexOf(b, pat, 0); if (p < 0) return '';
+  var p = U.indexOf(b, pat, 0);
+  if (p < 0) { pat = []; 'Revit Build:'.split('').forEach(function (c) { pat.push(c.charCodeAt(0), 0); }); p = U.indexOf(b, pat, 0); } // đời cũ không có dòng Worksharing
+  if (p < 0) return '';
   var end = p; while (end + 1 < b.length && end < p + 4096 && (b[end] || b[end + 1])) end += 2;
   return U.utf16le(b, p, end - p);
 }
