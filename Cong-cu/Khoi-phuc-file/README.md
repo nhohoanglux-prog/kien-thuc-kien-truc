@@ -1,6 +1,6 @@
 # Khôi phục file (Recover file)
 
-## Công cụ web "Khôi phục file vạn năng" (22.12.2026) [Claude làm, Phúc yêu cầu]
+## Công cụ web "Recover File vạn năng – Nho Phúc" (22.12.2026) [Claude làm, Phúc yêu cầu]
 - **Dùng:** trang Kiến thức kiến trúc → Công cụ → Khôi phục file (hoặc mở `dist/index.html`). Chạy 100% trong trình duyệt, file không gửi đi đâu.
 - **Nguyên tắc:** không bao giờ ghi lên file gốc; sửa trên bản sao, luôn có báo cáo (chẩn đoán, đã làm gì, kết quả, độ tin cậy, SHA-256 bản gốc).
 - **Hỗ trợ:** IFC (BIM; cắt cụt/mất đuôi thì đóng chuẩn, bỏ tham chiếu treo), PDF, ảnh (JPG/PNG/GIF/BMP/WebP/TIFF/RAW), ZIP, Word/Excel/PowerPoint, DWG/DXF, Revit (RVT/RFA), SketchUp (SKP), PSD; ransomware/0 KB/đuôi sai/mất header (chỉ chẩn đoán + hướng dẫn); carving từ ảnh ổ đĩa.

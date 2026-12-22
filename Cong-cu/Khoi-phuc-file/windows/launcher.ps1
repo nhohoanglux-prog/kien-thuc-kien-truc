@@ -1,4 +1,4 @@
-﻿# Khôi phục file vạn năng – trình mở app trên Windows (PowerShell 5.1 trở lên).
+﻿# Recover File vạn năng – Nho Phúc – trình mở app trên Windows (PowerShell 5.1 trở lên).
 # Làm gì: mở một máy chủ nhỏ CHỈ trong máy bạn (127.0.0.1), mở trang công cụ trong cửa sổ Edge/Chrome dạng app.
 # Không ghi/xóa file của bạn. Mỗi lần mở sẽ tự kiểm tra bản mới (không có mạng thì mở bản đang có).
 # Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
@@ -140,7 +140,7 @@ function Open-App {
   try { Start-Process $url } catch { Write-Host "Không tự mở được trình duyệt. Hãy mở Edge/Chrome và vào: $url" }
 }
 Open-App
-Write-Host "Khôi phục file vạn năng đang chạy ở $url (đóng cửa sổ app để thoát)."
+Write-Host "Recover File vạn năng – Nho Phúc đang chạy ở $url (đóng cửa sổ app để thoát)."
 $mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.txt' = 'text/plain; charset=utf-8' }
 while ($listener.IsListening) {
   $async = $listener.BeginGetContext($null, $null)

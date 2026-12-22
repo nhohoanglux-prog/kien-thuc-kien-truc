@@ -7,7 +7,7 @@ CSS_LA = '.bar{height:6px;max-width:340px;margin:6px 0 4px}.kp{font-size:11px;bo
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/opt/pw-browsers/chromium')
     loi = []
-    for rong in (1800, 390):
+    for rong in (1800, 1000, 780, 390):
         g = b.new_page(viewport={'width': rong, 'height': 900})
         g.set_content('<div id="x"></div>')
         g.add_script_tag(content=js)
@@ -15,6 +15,7 @@ with sync_playwright() as p:
         # CSS lạ nằm trong body, đứng SAU CSS của công cụ (giống trang thật)
         g.evaluate('c=>{const s=document.createElement("style");s.textContent=c;document.body.appendChild(s)}', CSS_LA)
         loi += g.evaluate('()=>[...document.querySelectorAll(".kp .bar")].filter(e=>e.offsetParent&&e.scrollHeight>e.clientHeight+4).map(e=>e.className+" bị ép cao "+e.clientHeight+"/"+e.scrollHeight)')
+        loi += g.evaluate('()=>[...document.querySelectorAll(".kp .cat")].filter(e=>e.offsetHeight>44).map(e=>"nhãn rớt dòng: "+e.textContent)')
         if g.evaluate('document.documentElement.scrollWidth') > rong: loi.append('tràn ngang ở %d px' % rong)
         if g.evaluate('getComputedStyle(document.querySelector("div.kp")).whiteSpace') != 'normal': loi.append('lớp .kp của trang chứa lọt vào')
     b.close()

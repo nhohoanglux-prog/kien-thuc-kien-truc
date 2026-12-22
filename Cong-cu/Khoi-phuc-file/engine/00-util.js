@@ -1,9 +1,11 @@
-/* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
+/* Recover File vạn năng – Nho Phúc – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.50';
+KP.VERSION = '0.2.51';
+KP.TEN = 'Recover File vạn năng – Nho Phúc';
+KP.CAPNHAT = '00:20 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };

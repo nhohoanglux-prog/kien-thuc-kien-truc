@@ -1,5 +1,5 @@
 @echo off
-rem Khoi phuc file van nang - mo app voi quyen Quan tri de DOC o dia/the nho that (chi doc, khong ghi).
+rem Recover File van nang - Nho Phuc - mo app voi quyen Quan tri de DOC o dia/the nho that (chi doc, khong ghi).
 rem Windows se hien hop thoai UAC (Yes/No): bam Yes. Khong cai gi, khong doi cai dat may.
 (
   net session >nul 2>&1
