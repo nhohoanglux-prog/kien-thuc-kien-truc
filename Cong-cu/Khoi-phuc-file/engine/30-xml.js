@@ -17,11 +17,11 @@ function scan(s) {
     var closing = s.charAt(lt + 1) === '/', j = lt + (closing ? 2 : 1), q = 0, selfClose = false, end = -1;
     var k = j; while (k < n && !/[\s>\/]/.test(s.charAt(k))) k++;
     var name = s.substring(j, k);
-    if (!name || !/^[A-Za-z_:][\w:.\-]*$/.test(name)) { err = { pos: lt, msg: 'thẻ có tên sai' }; break; }
+    if (!name || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?$/.test(name)) { err = { pos: lt, msg: 'thẻ có tên sai' }; break; }
     for (; k < n; k++) { var c = s.charAt(k); if (q) { if (c === q) q = 0; } else if (c === '"' || c === "'") q = c; else if (c === '>') { end = k; break; } }
     if (end < 0) { err = { pos: lt, msg: 'thẻ bị cắt giữa chừng', cut: true }; break; }
     var inner = s.substring(j, end).replace(/\/$/, '');
-    if (!closing && !/^[A-Za-z_:][\w:.\-]*(\s+[A-Za-z_:][\w:.\-]*\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
+    if (!closing && !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
     selfClose = s.charAt(end - 1) === '/';
     if (closing) {
       if (!stack.length || stack[stack.length - 1] !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> không khớp' + (stack.length ? ' (đang mở <' + stack[stack.length - 1] + '>)' : '') }; break; }
@@ -47,13 +47,13 @@ function repairXml(s, trunc) {
     var closing = s.charAt(lt + 1) === '/', q = 0, end = -1, k = lt + 1;
     for (; k < n; k++) { var c = s.charAt(k); if (q) { if (c === q) q = 0; } else if (c === '"' || c === "'") q = c; else if (c === '>') { end = k; break; } else if (c === '<' && k > lt) break; }
     if (end < 0) { if (k >= n) { cutTail = true; break; } drops++; i = k; continue; } // thẻ dở dang rồi gặp '<' khác: bỏ thẻ
-    var tok = s.substring(lt, end + 1), inner = tok.substring(closing ? 2 : 1, tok.length - 1).replace(/\/$/, ''), nm = /^[A-Za-z_:][\w:.\-]*/.exec(inner);
+    var tok = s.substring(lt, end + 1), inner = tok.substring(closing ? 2 : 1, tok.length - 1).replace(/\/$/, ''), nm = /^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?/.exec(inner);
     if (!nm) { drops++; i = end + 1; continue; }
     if (closing) {
       var idx = stack.lastIndexOf(nm[0]);
       if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); }
     } else {
-      if (!/^[A-Za-z_:][\w:.\-]*(\s+[A-Za-z_:][\w:.\-]*\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { drops++; i = end + 1; continue; }
+      if (!/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { drops++; i = end + 1; continue; }
       out.push(tok); if (tok.charAt(tok.length - 2) !== '/') stack.push(nm[0]);
     }
     i = end + 1;

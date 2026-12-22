@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.24: kiểm XML chặt hơn (đồng bộ từ kho riêng).
 - 22.12.2026: CHANGELOG 0.2.23 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.23: Office độ tin chính xác hơn, dựng lại slide/sheet (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.22: báo cáo có tóm tắt dễ hiểu (đồng bộ từ kho riêng).
