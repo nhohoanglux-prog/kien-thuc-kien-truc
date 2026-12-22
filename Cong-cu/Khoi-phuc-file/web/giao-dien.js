@@ -1,4 +1,4 @@
-/* Giao diện "Khôi phục file vạn năng" (kiểu bảng kết quả quét: nhóm loại, lọc, lưới thumbnail, xem trước, hex).
+/* Giao diện "Recover File vạn năng – Nho Phúc" (kiểu bảng kết quả quét: nhóm loại, lọc, lưới thumbnail, xem trước, hex).
    Mọi thứ chạy trong trình duyệt/app; file không gửi đi đâu. KP.mountUI(el, {app:false}) */
 (function (root) {
 'use strict';
@@ -9,11 +9,11 @@ var CSS = /* chặn CSS của trang chứa (vd. trang Kiến thức kiến trúc
 + '.kp img{width:auto;max-width:100%;aspect-ratio:auto;object-fit:contain;background:none;display:inline-block}.kp table{min-width:0;margin:0}'
 + '.kp h3{text-transform:none;letter-spacing:normal;margin:0 0 4px;font-size:1.1em}.kp section{border:0;margin:0;padding:0}.kp figure{margin:0}'
 + '.kp{--kbg:var(--bg,#eef0ee);--kcard:var(--card,#fff);--kink:var(--ink,#1d2421);--kmut:var(--mut,#5d6762);--kline:var(--line,#d7dcd8);--kacc:var(--acc,#1f5c46);--kacc2:var(--acc2,#e6f0eb);--kwarn:var(--warn,#a9560f);--kwb:var(--warnbg,#fbeedd);--kbad:#b3261e;--kok:var(--ok,#1f7a4c);font:400 14px/1.5 var(--f,system-ui,"Segoe UI",Roboto,Arial,sans-serif);color:var(--kink)}'
-+ '.kp *{box-sizing:border-box}.kp button{font:inherit;cursor:pointer}.kp .btn{border:1px solid var(--kline);background:var(--kcard);color:var(--kink);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13.5px}.kp .btn:hover{border-color:var(--kacc)}.kp .btn.pri{background:var(--kacc);border-color:var(--kacc);color:#fff}.kp .btn.pri:disabled,.kp .btn:disabled{opacity:.45;cursor:default}'
++ '.kp .phienban{font-weight:700;font-size:13px;color:var(--kacc);margin:0 0 8px}.kp *{box-sizing:border-box}.kp button{font:inherit;cursor:pointer}.kp .btn{border:1px solid var(--kline);background:var(--kcard);color:var(--kink);border-radius:8px;padding:7px 12px;font-weight:600;font-size:13.5px}.kp .btn:hover{border-color:var(--kacc)}.kp .btn.pri{background:var(--kacc);border-color:var(--kacc);color:#fff}.kp .btn.pri:disabled,.kp .btn:disabled{opacity:.45;cursor:default}'
 + '.kp .safe{background:var(--kacc2);border:1px solid var(--kline);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13.5px}.kp .safe b{color:var(--kacc)}'
 + '.kp .drop{border:2px dashed var(--kline);border-radius:12px;background:var(--kcard);padding:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center}.kp .drop.on{border-color:var(--kacc);background:var(--kacc2)}.kp .drop p{margin:0;width:100%;color:var(--kmut)}'
-+ '.kp .main{display:grid;grid-template-columns:220px 1fr;gap:12px;margin-top:12px;align-items:start}@media(max-width:760px){.kp .main{grid-template-columns:1fr}}'
-+ '.kp .side{background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:8px}.kp .side h4{margin:8px 8px 4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--kmut)}.kp .cat{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:8px;color:var(--kink)}.kp .cat:hover{background:var(--kacc2)}.kp .cat.on{background:var(--kacc2);font-weight:700;color:var(--kacc)}.kp .cat i{font-style:normal;background:var(--kbg);border-radius:99px;padding:0 8px;font-size:12px;min-width:26px;text-align:center}'
++ '.kp .main{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}@media(max-width:760px){.kp .main{grid-template-columns:1fr}}'
++ '.kp .side{min-width:220px;background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:8px}.kp .side h4{margin:8px 8px 4px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--kmut)}.kp .cat{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;gap:8px;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:8px;color:var(--kink)}.kp .cat:hover{background:var(--kacc2)}.kp .cat.on{background:var(--kacc2);font-weight:700;color:var(--kacc)}.kp .cat i{flex:none;line-height:20px;font-style:normal;background:var(--kbg);border-radius:99px;padding:0 8px;font-size:12px;min-width:26px;text-align:center}'
 + '.kp .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:8px}.kp .bar input[type=search],.kp .bar select{border:1px solid var(--kline);border-radius:8px;padding:6px 8px;font:inherit;background:var(--kcard);color:var(--kink)}.kp .bar input[type=search]{flex:1;min-width:140px}.kp .seg{display:inline-flex;border:1px solid var(--kline);border-radius:8px;overflow:hidden}.kp .seg button{border:0;background:var(--kcard);padding:6px 10px;color:var(--kink)}.kp .seg button.on{background:var(--kacc);color:#fff}'
 + '.kp .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}.kp .grid.list{grid-template-columns:1fr;gap:6px}'
 + '.kp .it{position:relative;background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:8px;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}.kp .it:hover{border-color:var(--kacc)}.kp .it.cur{outline:2px solid var(--kacc)}'
@@ -67,6 +67,8 @@ KP.mountUI = function (el, opts) {
   function save() { try { localStorage.setItem('kp-ui', JSON.stringify({ thumb: st.thumb, view: st.view })); } catch (e) { } }
   if (!document.getElementById('kp-css')) { var s = document.createElement('style'); s.id = 'kp-css'; s.textContent = CSS; document.head.appendChild(s); }
   el.innerHTML = ''; var root = h('div', { 'class': 'kp' }); el.appendChild(root);
+  // trên trang web không có thanh tiêu đề riêng nên ghi tên, bản và giờ cập nhật ngay đầu công cụ (app đã có ở tiêu đề)
+  if (!(opts && opts.app)) root.appendChild(h('div', { 'class': 'phienban', text: KP.TEN + ' · bản ' + KP.VERSION + ' · cập nhật ' + KP.CAPNHAT }));
 
   // ---- khung ----
   var appBar = h('div', { 'class': 'app' });

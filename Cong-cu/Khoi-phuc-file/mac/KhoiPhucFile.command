@@ -1,5 +1,5 @@
 #!/bin/bash
-# Khoi phuc file van nang - ban Mac toi gian (Mac chi la phan phu): mo trang cong cu bang may chu cuc bo 127.0.0.1.
+# Recover File van nang - Nho Phuc - ban Mac toi gian (Mac chi la phan phu): mo trang cong cu bang may chu cuc bo 127.0.0.1.
 # Khong ghi/xoa file cua ban. KHONG co nut Cap nhat va doc o that tren Mac: dung trang web trong Kien thuc kien truc de co ban moi nhat.
 cd "$(dirname "$0")/www" || exit 1
 PORT=17890

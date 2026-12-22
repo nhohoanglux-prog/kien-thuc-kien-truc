@@ -1,5 +1,5 @@
 @echo off
-rem Khoi phuc file van nang - bam doi de mo. Chi doc file goc; khong cai gi vao may.
+rem Recover File van nang - Nho Phuc - bam doi de mo. Chi doc file goc; khong cai gi vao may.
 rem Moi lenh nam trong mot khoi ( ) de file nay tu cap nhat duoc khi dang chay.
 (
   chcp 65001 >nul

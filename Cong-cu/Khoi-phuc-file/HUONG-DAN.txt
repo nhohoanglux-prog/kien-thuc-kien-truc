@@ -1,4 +1,4 @@
-KHÔI PHỤC FILE VẠN NĂNG – HƯỚNG DẪN NGẮN
+Recover File vạn năng – Nho Phúc – HƯỚNG DẪN NGẮN
 =========================================
 Công cụ chạy trên máy bạn, KHÔNG gửi file đi đâu. Không bao giờ ghi/sửa file gốc:
 mọi bản sửa là file sao mới (đuôi .khoi-phuc) kèm báo cáo.
