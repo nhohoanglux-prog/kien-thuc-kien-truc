@@ -60,7 +60,7 @@ function repairJpeg(b, ctx, out) {
   }
   bytes = new Uint8Array(end + 2); bytes.set(b.subarray(0, end)); bytes[end] = 0xFF; bytes[end + 1] = 0xD9;
   acts.push('Cắt bỏ phần đuôi hỏng/toàn số 0 và thêm dấu kết thúc EOI (FFD9) trên bản sao; giữ ' + U.fmtSize(end) + ' dữ liệu ảnh tốt.');
-  var conf = r.scans ? 60 : 15; out.push({ name: U.stem(ctx.name) + '.khoi-phuc.jpg', bytes: bytes, mota: 'JPEG đã đóng đúng cách (phần dưới có thể xám)', tin: conf });
+  var conf = (r.scans && r.w) ? 60 : r.w ? 15 : 5; out.push({ name: U.stem(ctx.name) + '.khoi-phuc.jpg', bytes: bytes, mota: r.w ? 'JPEG đã đóng đúng cách (phần dưới có thể xám)' : 'JPEG đã đóng dấu kết thúc nhưng phần đầu (bảng/khung ảnh) hỏng nên nhiều khả năng KHÔNG mở được', tin: conf });
   out.actions = (out.actions || []).concat(acts); out.partial = true;
 }
 /* Tìm tất cả JPEG hợp lệ nhúng trong dữ liệu (RAW, ổ đĩa, PSD…). Trả mảng lớn → nhỏ. */
