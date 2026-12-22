@@ -34,7 +34,11 @@ var NHOM = [
     return ['SketchUp: file "' + stem + '.skb" cùng thư mục (đổi đuôi thành .skp), là bản sao lưu tự động của SketchUp.',
       'SketchUp: thư mục AutoSave (file AutoSave_*.skp) trong thư mục dữ liệu SketchUp của máy (%LocalAppData%\\SketchUp).'];
   } },
-  { duoi: ['rvt', 'rfa'], goiY: function (ten, stem, duoi) {
+  { duoi: ['drs', 'd5a', 'd5s'], goiY: function () {
+    return ['D5: phải khôi phục NGUYÊN THƯ MỤC dự án chứa file .drs (kèm thư mục con), không chỉ riêng file .drs.',
+      'D5: Welcome → Recent → chuột phải dự án → "View history version"; Auto Save giữ 3 bản gần nhất (cần đã Save tay ít nhất một lần).'];
+  } },
+  { duoi: ['rvt', 'rfa', 'rte', 'rft'], goiY: function (ten, stem, duoi) {
     return ['Revit: thư mục "Backup" cùng thư mục file, chứa "' + stem + '.0001.' + duoi + '" (số tăng dần 0002, 0003… là bản lưu sau hơn).',
       'Revit: nếu là file worksharing thì bản trung tâm (Central) nằm trên máy chủ; thử Audit khi mở.'];
   } },
