@@ -1,11 +1,11 @@
 {
  "ten": "Khôi phục file vạn năng",
- "phienBan": "0.2.49",
+ "phienBan": "0.2.50",
  "ngay": "2026-12-22",
  "files": [
   {
    "duongDan": "dist/khoiphuc.bundle.js",
-   "sha256": "44410edbd6bf60cc95d71965d630cf8b3ddf29f337f8d6e88c31b52ed68922d1",
+   "sha256": "57e26f5444dafb705d3dffe8380a56392ad0135b1fecc8b0a015e9125d75b2fc",
    "bytes": 658685
   },
   {
@@ -15,18 +15,18 @@
   },
   {
    "duongDan": "windows/KhoiPhucFile.bat",
-   "sha256": "95dd6bfd1fd05f3b4427607b82190373728ba11e2f82f7425f22f0cce97b41a2",
-   "bytes": 372
+   "sha256": "ba9cc533776206cf32ba375dd2b8153ac2a4062c7ef943afbca4811d4edce1df",
+   "bytes": 497
   },
   {
    "duongDan": "windows/Chay-voi-quyen-Quan-tri.bat",
-   "sha256": "ed4850076104930cf8698730e61aac7b697505a2db87ec68729295cd7f4f75df",
-   "bytes": 378
+   "sha256": "6d13a85fe68a7ca34bd32cc96f0cf5cc9da553490788ab74811e62a1f697ede6",
+   "bytes": 402
   },
   {
    "duongDan": "windows/launcher.ps1",
-   "sha256": "6f7061f0862c2f3708542b91f5f1a22e36ed3cf85f416dd69de18d06c036f474",
-   "bytes": 11223
+   "sha256": "64a2e289b850026abebd5a671054a24331913c08ed0fce232d58666fe843e05f",
+   "bytes": 14028
   },
   {
    "duongDan": "mac/KhoiPhucFile.command",
@@ -35,8 +35,8 @@
   },
   {
    "duongDan": "HUONG-DAN.txt",
-   "sha256": "402d210b9b365bf687418fd2d1691e5356470cb3276e392517c20969e025243e",
-   "bytes": 3288
+   "sha256": "975e4dbd784335a2b153cbacb25c5889e9c1f4ccadd546b1b268b8f3462335b3",
+   "bytes": 3464
   }
  ]
 }

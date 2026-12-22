@@ -13,7 +13,7 @@ WINDOWS (chính)
 4. Ổ đã format / file đã xóa: nút "Ổ đã format / file đã xóa" (nạp ảnh ổ .img), hoặc trong app Windows
    dùng nút "Quét ổ đĩa thật" (chỉ đọc). Quét ổ thật cần mở app bằng chuột phải > Run as administrator.
    Nếu ổ kêu lạ/không nhận: NGỪNG dùng, tạo ảnh ổ bằng ddrescue/DiskGenius rồi quét ảnh.
-5. Nút "Cập nhật": tải bản mới từ GitHub (chỉ raw.githubusercontent.com, kiểm SHA-256 từng file).
+5. Tự cập nhật: mỗi lần mở, app tự kiểm tra GitHub và tải bản mới (chỉ raw.githubusercontent.com, kiểm SHA-256 từng file); không có mạng thì mở bản đang có. Nút "Cập nhật" vẫn dùng được khi app đang mở. Chỉ cần tải zip một lần.
    Cần kho công khai kien-thuc-kien-truc có thư mục Cong-cu/Khoi-phuc-file/ (xem README trong kho).
 6. Khóa mã PIN + lịch sử 3 lần quét gần nhất: ở thanh trên cùng (lưu mã hóa trên máy, không lên mạng).
 

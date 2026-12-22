@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.50: sửa app Windows không mở, tự cập nhật khi mở (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.49: sửa giao diện bị chồng chữ trên trang Kiến thức kiến trúc (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.48: cứu ảnh RAW thẻ nhớ, DWG thêm nét (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.47: ca cực khó của phần mềm kiến trúc (đồng bộ từ kho riêng).
