@@ -44,7 +44,7 @@ function inspect(b, e, keep) {
   var lh = e.lh, res = { name: e.name, method: e.method, flags: e.flags, time: e.time, date: e.date, hdrCrc: e.crc, status: 'ok', note: '' };
   if (lh + 30 > b.length || U.u32(b, lh) !== 0x04034B50) { res.status = 'mat'; res.note = 'mất tiêu đề dữ liệu'; return res; }
   var nlen = U.u16(b, lh + 26), elen = U.u16(b, lh + 28), d0 = lh + 30 + nlen + elen;
-  res.dataOff = d0;
+  res.dataOff = d0; res.declU = e.usize || 0;
   if (d0 > b.length) { res.status = 'mat'; res.note = 'file cụt trước phần dữ liệu'; return res; }
   var dir = /\/$/.test(e.name);
   if (dir) { res.csize = 0; res.usize = 0; res.crc = 0; res.raw = new Uint8Array(0); res.data = res.raw; res.method = 0; return res; }
@@ -232,7 +232,13 @@ function repairZip(b, ctx, out) {
     if (e.status === 'cut') { partial.push(e.name); p.dirty = true; }
     if (e.status === 'badcrc') { rep.push(e.name); p.dirty = true; }
     if (isXml && (e.status === 'ok' || e.status === 'badcrc' || e.status === 'cut')) {
-      var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
+      var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
+        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
+        if (bad >= 0) { var rp = txt.lastIndexOf('<row', bad); if (rp > 0) { txt = txt.slice(0, rp); partial.push(e.name + ' (cắt từ hàng có giá trị số hỏng)'); } }
+      }
+      var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
+      if (e.status !== 'ok') { var fpx = KP.xml.fixPrefix(cl.changed ? cl.text : txt); if (fpx.drops) { cl = { changed: true, text: fpx.text, drops: (cl.drops || 0) + fpx.drops }; } }
+      var bodyX = (cl.changed ? cl.text : txt).replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->/g, '').trim(); if (!/^<[A-Za-z_]/.test(bodyX)) { lost.push(e.name + ' (XML hỏng hết, không còn phần tử nào)'); return; }
       if (cl.changed) { p.data = U.utf8(cl.text); p.dirty = true; fixedXml.push(e.name + (cl.drops ? ' (bỏ ' + cl.drops + ' đoạn hỏng)' : '')); }
     }
     if (!(e.name in parts)) order.push(e.name); parts[e.name] = p;
@@ -269,7 +275,7 @@ function repairZip(b, ctx, out) {
   if (enc) acts.push('Có ' + enc + ' mục đặt mật khẩu: giữ nguyên, không giải mã.');
   if (lost.length) acts.push('Không cứu được ' + lost.length + ' mục: ' + lost.slice(0, 6).join(', ') + (lost.length > 6 ? '…' : '') + '.');
   var conf = 92; conf -= Math.min(55, lost.length * 6 + partial.length * 8 + rep.length * 4);
-  var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !q.e.usize) return; totB += q.e.usize; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, q.e.usize - (q.data ? q.data.length : 0)); });
+  var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
