@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.locator('input[type=file]').first.set_input_files(files)
     pg.wait_for_function("document.querySelector('.kp').innerText.match(/Xong \\d+ file/)", timeout=300000)
     n = pg.locator('.cuu .it').count(); print('file nạp', len(files), '| tiêu đề:', pg.locator('.cuu h4').inner_text())
-    while pg.locator('.cuu > button').count(): pg.locator('.cuu > button').click()
+    while pg.locator('.cuu > button', has_text='Hiện thêm').count(): pg.locator('.cuu > button', has_text='Hiện thêm').click()
     n = pg.locator('.cuu .it').count(); trong = []; loai = {}
     for i in range(n):
         it = pg.locator('.cuu .it').nth(i); ten = it.locator('.nm').inner_text(); it.click()
@@ -20,6 +20,11 @@ with sync_playwright() as p:
         loai[kieu] = loai.get(kieu, 0) + 1
         if i == 0: pg.screenshot(path='/tmp/kp-xem.png')
         pg.locator('.modal .dau button', has_text='Đóng').click()
+    pg.locator('.cuu > button', has_text='Thẻ trình chiếu').click()
+    the = pg.locator('.modal .the').inner_text(); pg.screenshot(path='/tmp/kp-the.png')
+    assert 'MÔ PHỎNG' in the and 'Ẩn tên file' in the and 'NaN' not in the and 'undefined' not in the, the[:300]
+    pg.locator('.modal select').select_option('opus'); assert 'NaN' not in pg.locator('.modal .the').inner_text()
+    pg.locator('.modal .dau button', has_text='Đóng').click()
     hong = pg.evaluate("[...document.querySelectorAll('.cuu .th img')].filter(i => i.complete && !i.naturalWidth).length")
     pg.locator('.cuu').screenshot(path='/tmp/kp-cuu.png') if n < 30 else pg.screenshot(path='/tmp/kp-cuu.png')
     print('mục', n, '| kiểu xem', loai, '| không có nội dung', len(trong), trong[:5], '| ảnh nhỏ không vẽ được', hong, '| lỗi trang', loi[:3])
