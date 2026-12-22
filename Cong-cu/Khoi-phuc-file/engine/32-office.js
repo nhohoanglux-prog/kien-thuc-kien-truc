@@ -43,7 +43,8 @@ KP.officeFix = function (parts, kind, log) {
       if (!parts['xl/sharedStrings.xml']) log.push('⚠ Mất bảng chuỗi chung (sharedStrings.xml): các ô chữ có thể trống, ô số/công thức vẫn còn.');
     }
   }
-  if (kind === 'pptx' && (!parts['ppt/presentation.xml'] || (getTxt(parts, 'ppt/presentation.xml') || '').indexOf('<p:sldId ') < 0 && /^ppt\/slides\/slide\d+\.xml$/.test(names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })[0] || ''))) {
+  var slPartN = names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).length, slRelN = kind === 'pptx' ? ((getTxt(parts, 'ppt/_rels/presentation.xml.rels') || '').match(/relationships\/slide"/g) || []).length : 0, slIdN = kind === 'pptx' ? ((getTxt(parts, 'ppt/presentation.xml') || '').match(/<p:sldId /g) || []).length : 0;
+  if (kind === 'pptx' && (!parts['ppt/presentation.xml'] || (slPartN > 0 && (slRelN < slPartN || slIdN < slPartN)) || (getTxt(parts, 'ppt/presentation.xml') || '').indexOf('<p:sldId ') < 0 && /^ppt\/slides\/slide\d+\.xml$/.test(names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })[0] || ''))) {
     var sl = names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
     var ms = names().filter(function (n) { return /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(n); });
     if (sl.length && ms.length) {

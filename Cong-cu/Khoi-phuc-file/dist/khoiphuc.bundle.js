@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.25 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.26 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.25';
+KP.VERSION = '0.2.26';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -830,7 +830,8 @@ KP.officeFix = function (parts, kind, log) {
       if (!parts['xl/sharedStrings.xml']) log.push('⚠ Mất bảng chuỗi chung (sharedStrings.xml): các ô chữ có thể trống, ô số/công thức vẫn còn.');
     }
   }
-  if (kind === 'pptx' && (!parts['ppt/presentation.xml'] || (getTxt(parts, 'ppt/presentation.xml') || '').indexOf('<p:sldId ') < 0 && /^ppt\/slides\/slide\d+\.xml$/.test(names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })[0] || ''))) {
+  var slPartN = names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).length, slRelN = kind === 'pptx' ? ((getTxt(parts, 'ppt/_rels/presentation.xml.rels') || '').match(/relationships\/slide"/g) || []).length : 0, slIdN = kind === 'pptx' ? ((getTxt(parts, 'ppt/presentation.xml') || '').match(/<p:sldId /g) || []).length : 0;
+  if (kind === 'pptx' && (!parts['ppt/presentation.xml'] || (slPartN > 0 && (slRelN < slPartN || slIdN < slPartN)) || (getTxt(parts, 'ppt/presentation.xml') || '').indexOf('<p:sldId ') < 0 && /^ppt\/slides\/slide\d+\.xml$/.test(names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })[0] || ''))) {
     var sl = names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
     var ms = names().filter(function (n) { return /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(n); });
     if (sl.length && ms.length) {
@@ -1423,7 +1424,7 @@ function repairPng(b, ctx, out) {
   parts.push(pngChunk('IHDR', ihdr)); other.forEach(function (o) { parts.push(o); }); parts.push(pngChunk('IDAT', z)); parts.push(pngChunk('IEND', new Uint8Array(0)));
   var idatBad = L.filter(function (x) { return x.type === 'IDAT' && x.crcOk === false; }).length; if (idatBad) acts.push('Dữ liệu IDAT sai CRC: đã giải nén thử bất chấp CRC, ảnh có thể sọc từ chỗ đổi bit.');
   if (!c.iend) acts.push('Thêm chunk IEND kết thúc.');
-  out.push({ name: U.stem(ctx.name) + '.khoi-phuc.png', bytes: U.concat(parts), mota: truncated ? 'PNG cắt còn ' + newH + '/' + h + ' hàng' : 'PNG đã dựng lại chunk', tin: truncated ? Math.round(30 + 50 * newH / h) : 85 });
+  out.push({ name: U.stem(ctx.name) + '.khoi-phuc.png', bytes: U.concat(parts), mota: truncated ? 'PNG cắt còn ' + newH + '/' + h + ' hàng' : 'PNG đã dựng lại chunk', tin: Math.min(truncated ? Math.round(30 + 50 * newH / h) : 85, idatBad ? 50 : 100) });
   out.actions = (out.actions || []).concat(acts); out.partial = truncated;
 }
 KP.formats.png = { analyze: analyzePng, repair: repairPng };
@@ -2351,7 +2352,8 @@ KP.tomTatDeHieu = function (a, rep) {
   if (a.suckhoe === 'tot') { o.push('- File này **bình thường**, công cụ không thấy lỗi. Không cần làm gì thêm.'); return o; }
   if (a.suckhoe === 'nhe') { o.push('- File **mở được nhưng có vài điểm đáng lưu ý** (xem mục 1). Nên mở thử và xem lại nội dung quan trọng trước khi gửi hoặc nộp.'); return o; }
   if (best) {
-    var q = best.tin >= 80 ? 'nhiều khả năng dùng được bình thường' : best.tin >= 50 ? 'dùng được một phần, có thể thiếu nội dung' : 'chỉ cứu được một phần nhỏ (ví dụ ảnh xem trước hoặc vài trang đầu)';
+    var pvOnly = /\.(xem-truoc|thu-nho|anh-nhung)/.test(best.name);
+    var q = pvOnly ? 'chỉ còn ẢNH XEM TRƯỚC nhúng trong file (nhỏ hơn và kém chất lượng hơn ảnh gốc, nhưng dùng được để biết ảnh chụp gì)' : best.tin >= 80 ? 'nhiều khả năng dùng được bình thường' : best.tin >= 50 ? 'dùng được một phần, có thể thiếu nội dung' : 'chỉ cứu được một phần nhỏ (ví dụ ảnh xem trước hoặc vài trang đầu)';
     o.push('- File gốc **bị hỏng**. Công cụ đã tạo bản sao đã sửa `' + best.name + '`: ' + q + ' (ước lượng ' + best.tin + '%).');
     o.push('- Việc nên làm: mở bản sao bằng phần mềm quen dùng và kiểm tra bằng mắt; **giữ nguyên file gốc** đến khi chắc chắn bản sao đủ dùng.');
   } else {

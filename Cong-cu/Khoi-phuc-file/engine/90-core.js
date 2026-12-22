@@ -128,7 +128,8 @@ KP.tomTatDeHieu = function (a, rep) {
   if (a.suckhoe === 'tot') { o.push('- File này **bình thường**, công cụ không thấy lỗi. Không cần làm gì thêm.'); return o; }
   if (a.suckhoe === 'nhe') { o.push('- File **mở được nhưng có vài điểm đáng lưu ý** (xem mục 1). Nên mở thử và xem lại nội dung quan trọng trước khi gửi hoặc nộp.'); return o; }
   if (best) {
-    var q = best.tin >= 80 ? 'nhiều khả năng dùng được bình thường' : best.tin >= 50 ? 'dùng được một phần, có thể thiếu nội dung' : 'chỉ cứu được một phần nhỏ (ví dụ ảnh xem trước hoặc vài trang đầu)';
+    var pvOnly = /\.(xem-truoc|thu-nho|anh-nhung)/.test(best.name);
+    var q = pvOnly ? 'chỉ còn ẢNH XEM TRƯỚC nhúng trong file (nhỏ hơn và kém chất lượng hơn ảnh gốc, nhưng dùng được để biết ảnh chụp gì)' : best.tin >= 80 ? 'nhiều khả năng dùng được bình thường' : best.tin >= 50 ? 'dùng được một phần, có thể thiếu nội dung' : 'chỉ cứu được một phần nhỏ (ví dụ ảnh xem trước hoặc vài trang đầu)';
     o.push('- File gốc **bị hỏng**. Công cụ đã tạo bản sao đã sửa `' + best.name + '`: ' + q + ' (ước lượng ' + best.tin + '%).');
     o.push('- Việc nên làm: mở bản sao bằng phần mềm quen dùng và kiểm tra bằng mắt; **giữ nguyên file gốc** đến khi chắc chắn bản sao đủ dùng.');
   } else {
