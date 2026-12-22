@@ -1,0 +1,26 @@
+KHÔI PHỤC FILE VẠN NĂNG – HƯỚNG DẪN NGẮN
+=========================================
+Công cụ chạy trên máy bạn, KHÔNG gửi file đi đâu. Không bao giờ ghi/sửa file gốc:
+mọi bản sửa là file sao mới (đuôi .khoi-phuc) kèm báo cáo.
+
+WINDOWS (chính)
+1. Giải nén cả thư mục KhoiPhucFile-Windows ra một chỗ (ví dụ Desktop). Đừng chạy trong file zip.
+2. Bấm đôi KhoiPhucFile.bat. Cửa sổ app mở ra (dùng Edge/Chrome có sẵn, không cài gì vào máy).
+   - Windows có thể hỏi "SmartScreen": chọn More info > Run anyway (file .bat do chính bạn tải).
+   - File .bat dùng "-ExecutionPolicy Bypass" CHỈ cho lần chạy này (không đổi cài đặt máy).
+3. Thả file hoặc cả thư mục vào khung. Xem chẩn đoán, bấm vào file để xem trước/hex/báo cáo,
+   chọn file rồi "Lưu vào thư mục" (nên chọn thư mục KHÁC ổ đang hỏng).
+4. Ổ đã format / file đã xóa: nút "Ổ đã format / file đã xóa" (nạp ảnh ổ .img), hoặc trong app Windows
+   dùng nút "Quét ổ đĩa thật" (chỉ đọc). Quét ổ thật cần mở app bằng chuột phải > Run as administrator.
+   Nếu ổ kêu lạ/không nhận: NGỪNG dùng, tạo ảnh ổ bằng ddrescue/DiskGenius rồi quét ảnh.
+5. Nút "Cập nhật": tải bản mới từ GitHub (chỉ raw.githubusercontent.com, kiểm SHA-256 từng file).
+   Cần kho công khai kien-thuc-kien-truc có thư mục Cong-cu/Khoi-phuc-file/ (xem README trong kho).
+6. Khóa mã PIN + lịch sử 3 lần quét gần nhất: ở thanh trên cùng (lưu mã hóa trên máy, không lên mạng).
+
+MAC (phụ)
+- Giải nén, mở Terminal: chmod +x KhoiPhucFile.command rồi bấm đôi. Cần python3 (có sẵn khi cài Xcode CLT).
+- Bản Mac chỉ mở trang công cụ; không có Cập nhật và không đọc ổ thật. Muốn bản mới nhất: dùng trang web.
+
+GIỚI HẠN (nói thẳng)
+- Chưa kiểm trên máy Windows/Mac thật (đã kiểm giao diện bằng Chrome, máy chủ cục bộ bằng PowerShell 7 trên Linux).
+- Không giải mã ransomware; không cứu được dữ liệu đã bị ghi đè hoặc format kiểu ghi 0 toàn bộ.

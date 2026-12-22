@@ -1,0 +1,72 @@
+{
+ "gio": "22.12.2026 10:03",
+ "tomTat": "Bản 0.2.0: có gói app Windows (bấm đôi .bat, nút Cập nhật, quét ổ thật chỉ đọc) và Mac tối giản; chế độ ổ đã format / file đã xóa (NTFS, FAT, exFAT); khóa PIN + lịch sử 3 lần; 160 ca file hỏng. Chưa kiểm app trên Windows thật.",
+ "nhatKy": [
+  {
+   "gio": "09:05",
+   "viec": "Đọc kho, dựng lõi: nhận diện loại thật (magic bytes), phát hiện sai đuôi, ransomware, file 0 KB/toàn số 0."
+  },
+  {
+   "gio": "09:12",
+   "viec": "ZIP/Word/Excel/PowerPoint: dựng lại thư mục trung tâm, cứu phần cắt cụt, bỏ liên kết trỏ phần đã mất, đóng thẻ XML."
+  },
+  {
+   "gio": "09:18",
+   "viec": "PDF: dựng lại xref/trailer/cây trang, có cả PDF nén kiểu ObjStm + xref stream."
+  },
+  {
+   "gio": "09:25",
+   "viec": "Ảnh JPEG/PNG/GIF/BMP/WebP, Photoshop (ảnh gộp + thumbnail), TIFF/RAW, Revit (BasicFileInfo + ảnh xem trước), DWG, DXF, SketchUp, carving theo chữ ký."
+  },
+  {
+   "gio": "09:30",
+   "viec": "Cài và quét Replica skill (an toàn), học tính năng của Disk Drill, Stellar, PhotoRec rồi đưa vào giao diện."
+  },
+  {
+   "gio": "09:40",
+   "viec": "Giao diện: nhóm loại, lọc tình trạng, lưới/danh sách, nút Xem trước Bật/Tắt, tab Chẩn đoán/Xem trước/Hex/Báo cáo, lưu vào thư mục hoặc zip."
+  },
+  {
+   "gio": "09:36",
+   "viec": "Gắn công cụ thành tab riêng \"Khôi phục file\" trong trang Kiến thức kiến trúc (PR #199)."
+  },
+  {
+   "gio": "09:42",
+   "viec": "Khóa mã PIN (PBKDF2 + AES-256-GCM) và lịch sử tối đa 3 lần quét, có nút xóa; kiểm Chrome thật 13/13 (PR #200)."
+  },
+  {
+   "gio": "09:50",
+   "viec": "Thêm 48 ca hỏng (0 KB, toàn số 0, chèn lệch, đuôi sai, DWG/DXF/Revit/SKP/PSD/RAW/TIFF, ransomware); vá đầu file SKP/TIFF/Revit, phát hiện vùng số 0 trong JPEG, cắt XML tại chỗ deflate hỏng (PR #201)."
+  },
+  {
+   "gio": "09:58",
+   "viec": "Ổ đã format / file đã xóa: NTFS $MFT, FAT thư mục cũ, dò lại phân vùng mất; kiểm trên ảnh ổ thật, NTFS 4/4 và FAT32 3-4/4 khớp SHA-256 (PR #202). Cảnh báo ransomware cả thư mục."
+  },
+  {
+   "gio": "10:03",
+   "viec": "Gói app Windows/Mac (bat + PowerShell, Cập nhật, quét ổ thật chỉ đọc), exFAT; kiểm launcher bằng PowerShell 7 trên Linux (PR #203, #204)."
+  }
+ ],
+ "ketQua": [
+  [
+   "Ca file hỏng giả đã chạy",
+   "160 (Office, PDF, ảnh, ZIP, PSD, DXF, DWG, SKP, Revit, RAW, TIFF, ransomware giả, 0 KB…)"
+  ],
+  [
+   "File khôi phục mở được bằng thư viện thật",
+   "78/78 (python-docx, openpyxl, python-pptx, pdfium, pypdf, Pillow)"
+  ],
+  [
+   "Ổ đã format / đã xóa (ảnh ổ thật mkfs)",
+   "NTFS 4/4, FAT32 đã xóa 4/4, FAT32 format nhanh 3/4, mất bảng phân vùng vẫn dò lại được"
+  ],
+  [
+   "Khóa + lịch sử",
+   "13/13 phép thử bằng Chrome thật"
+  ],
+  [
+   "Chưa kiểm",
+   "App Windows/Mac trên máy thật (mới kiểm bằng PowerShell 7 trên Linux); SKP bị cắt cụt (định dạng không công khai); ext4/APFS lấy lại tên"
+  ]
+ ]
+}
