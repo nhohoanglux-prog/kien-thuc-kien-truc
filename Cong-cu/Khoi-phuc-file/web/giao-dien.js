@@ -67,8 +67,8 @@ KP.docTungDoan = function (f) {
 KP.mountUI = function (el, opts) {
   opts = opts || {};
   var st = { items: [], cat: 'all', health: 'all', q: '', sort: 'cuu', view: 'grid', thumb: true, cur: null, tab: 'chan-doan', busy: false, stop: false, nid: 1, sel: {}, tong: 0, xong: 0, repaired: 0 };
-  try { var sv = JSON.parse(localStorage.getItem('kp-ui') || '{}'); if (sv.thumb === false) st.thumb = false; if (sv.view) st.view = sv.view; } catch (e) { }
-  function save() { try { localStorage.setItem('kp-ui', JSON.stringify({ thumb: st.thumb, view: st.view })); } catch (e) { } }
+  try { var sv = JSON.parse(localStorage.getItem('kp-ui') || '{}'); if (sv.thumb === false) st.thumb = false; if (sv.view) st.view = sv.view; if (sv.chu === true) st.chu = true; } catch (e) { }
+  function save() { try { localStorage.setItem('kp-ui', JSON.stringify({ thumb: st.thumb, view: st.view, chu: !!st.chu })); } catch (e) { } }
   if (!document.getElementById('kp-css')) { var s = document.createElement('style'); s.id = 'kp-css'; s.textContent = CSS; document.head.appendChild(s); }
   el.innerHTML = ''; var root = h('div', { 'class': 'kp' }); el.appendChild(root);
   // trên trang web không có thanh tiêu đề riêng nên ghi tên, bản và giờ cập nhật ngay đầu công cụ (app đã có ở tiêu đề)
@@ -76,7 +76,7 @@ KP.mountUI = function (el, opts) {
 
   // ---- khung ----
   var appBar = h('div', { 'class': 'app' });
-  var safe = h('div', { 'class': 'safe', html: '<b>An toàn:</b> file chạy ngay trên máy bạn, không tải lên mạng. Công cụ <b>chỉ đọc</b> file gốc; mọi bản sửa là <b>file sao mới</b> (đuôi <code>.khoi-phuc</code>), kèm báo cáo và mã SHA-256 chứng minh file gốc không đổi.' });
+  var safe = h('div', { 'class': 'safe', html: '<b>An toàn:</b> file chạy ngay trên máy bạn, không tải lên mạng. Công cụ <b>chỉ đọc</b> file gốc; lưu ra là <b>file mới</b> đúng tên, đúng đuôi trong thư mục khôi phục riêng, không đè lên file gốc.' });
   var inFile = h('input', { type: 'file', multiple: true, style: 'display:none' }), inDir = h('input', { type: 'file', webkitdirectory: true, multiple: true, style: 'display:none' }), inImg = h('input', { type: 'file', style: 'display:none' });
   // "Bạn bị gì?": ba tình huống, mỗi ô chỉ có đúng nút của tình huống đó
   var quet = h('div', { 'class': 'kpq' }, [h('p', { 'class': 'note', html: 'Trang web <b>không đọc được ổ đĩa thật</b>. Hãy mở <b>app Windows</b> (KhoiPhucFile-Windows.zip), ô này sẽ có nút quét ổ. Máy không chạy được app: tạo file ảnh ổ rồi dùng ô 3.' })]);
@@ -400,7 +400,7 @@ KP.mountUI = function (el, opts) {
   }
   function moXem(name, bytes, mota) {
     cuaSo.innerHTML = ''; cuaSo.style.display = 'flex';
-    cuaSo.appendChild(h('div', { 'class': 'khung' }, [h('div', { 'class': 'dau' }, [h('b', { text: name }), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(name, bytes); } }), h('button', { 'class': 'btn', text: 'Đóng', onclick: dong })]), mota ? h('p', { 'class': 'note', text: mota + ' · ' + U.fmtSize(bytes.length) }) : null, xemNoiDung(name, bytes)]));
+    cuaSo.appendChild(h('div', { 'class': 'khung' }, [h('div', { 'class': 'dau' }, [h('b', { text: tenRa(name) }), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(tenRa(name), bytes); } }), h('button', { 'class': 'btn', text: 'Đóng', onclick: dong })]), mota ? h('p', { 'class': 'note', text: mota + ' · ' + U.fmtSize(bytes.length) }) : null, xemNoiDung(name, bytes)]));
   }
   var cuuMax = 24;
   function dauVan(o) {
@@ -441,7 +441,7 @@ KP.mountUI = function (el, opts) {
         var t = st.thumb && /^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext) && o.bytes.length < 20e6 ? dauVan(o) : '';
         th.appendChild(t ? h('div', { 'class': 'dong', text: t }) : h('span', { 'class': 'ty', text: (ext || '?').toUpperCase().slice(0, 5) }));
       }
-      g.appendChild(h('div', { 'class': 'it', onclick: function () { moXem(o.name, o.bytes, o.mota); } }, [th, h('div', { 'class': 'nm', title: o.name, text: o.name }), h('div', { 'class': 'meta', text: 'từ ' + U.baseOf(x.it.name) + ' · tin cậy ' + o.tin + '%' })]));
+      g.appendChild(h('div', { 'class': 'it', onclick: function () { moXem(o.name, o.bytes, o.mota); } }, [th, h('div', { 'class': 'nm', title: tenRa(o.name), text: tenRa(o.name) }), h('div', { 'class': 'meta', text: 'từ ' + U.baseOf(x.it.name) + ' · tin cậy ' + o.tin + '%' })]));
     });
     cuuEl.appendChild(g);
     if (l.length > cuuMax) cuuEl.appendChild(h('button', { 'class': 'btn', style: 'margin-top:8px', text: 'Hiện thêm (' + (l.length - cuuMax) + ')', onclick: function () { cuuMax += 48; renderCuu(); } }));
@@ -546,7 +546,7 @@ KP.mountUI = function (el, opts) {
       if (it.actions && it.actions.length) { body.appendChild(h('h4', { text: 'Công cụ đã làm gì (trên bản sao)' })); body.appendChild(h('ul', { 'class': 'fd' }, it.actions.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '›' }), h('div', { text: x })]); }))); }
       if (it.khongVa) body.appendChild(h('div', { 'class': 'note', text: it.khongVa }));
       if (a.huongKhac && a.huongKhac.length) { body.appendChild(h('h4', { text: 'Nơi khác có thể còn bản tốt' })); body.appendChild(h('ul', { 'class': 'fd' }, a.huongKhac.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '•' }), h('div', { text: x })]); }))); }
-      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('button', { 'class': 'btn', text: 'Thẻ trình chiếu ca này', onclick: function () { moThe(it); } })); body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
+      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: tenRa(o.name) }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(tenRa(o.name), o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('button', { 'class': 'btn', text: 'Thẻ trình chiếu ca này', onclick: function () { moThe(it); } })); body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
     } else if (st.tab === 'xem-truoc') {
       if (!st.thumb) { body.appendChild(h('p', { 'class': 'note', text: 'Xem trước đang TẮT. Bật lại ở thanh công cụ phía trên.' })); body.appendChild(h('button', { 'class': 'btn', text: 'Bật xem trước', onclick: function () { st.thumb = true; save(); render(); } })); }
       else {
@@ -574,41 +574,35 @@ KP.mountUI = function (el, opts) {
     foot.appendChild(h('button', { 'class': 'btn', text: 'Chọn mọi file cần sửa', onclick: function () { st.items.forEach(function (i) { if (i.a && (i.a.suckhoe === 'hong' || i.a.suckhoe === 'nhe' || i.a.suckhoe === 'khong-cuu') && i.rep && i.rep.length) st.sel[i.id] = 1; }); render(); } }));
     foot.appendChild(h('span', { 'class': 'sp note', text: n + ' file trong danh sách khôi phục' }));
     if (st.busy || running) foot.appendChild(h('button', { 'class': 'btn', text: 'Dừng', onclick: function () { st.stop = true; } }));
-    foot.appendChild(h('label', { 'class': 'note', title: 'Bật: file khôi phục nằm đúng thư mục và tên của file gốc (bản gốc, bản phụ, báo cáo nằm trong các thư mục bắt đầu bằng dấu gạch dưới). Tắt: gom theo trạng thái (khoi-phuc/, file-tot/…).' }, [h('input', { type: 'checkbox', checked: st.giuCauTruc !== false, onchange: function (e) { st.giuCauTruc = !!e.target.checked; } }), document.createTextNode(' Giữ đúng cấu trúc thư mục gốc')]));
+    foot.appendChild(h('label', { 'class': 'note', title: 'Bật: file khôi phục nằm đúng thư mục con như file gốc. Tắt: gom hết vào một thư mục.' }, [h('input', { type: 'checkbox', checked: st.giuCauTruc !== false, onchange: function (e) { st.giuCauTruc = !!e.target.checked; } }), document.createTextNode(' Giữ đúng cấu trúc thư mục gốc')]));
+    var oChu = h('input', { type: 'checkbox', onchange: function (e) { st.chu = !!e.target.checked; save(); render(); } }); oChu.checked = !!st.chu;
+    foot.appendChild(h('label', { 'class': 'note', title: 'Tắt: file lưu ra giữ nguyên tên gốc. Bật: thêm chữ .khoi-phuc trước đuôi.' }, [oChu, document.createTextNode(' Thêm chữ “khoi-phuc” vào tên')]));
     foot.appendChild(h('button', { 'class': 'btn pri', disabled: !n, text: 'Lưu vào thư mục…', onclick: saveSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !n, text: 'Tải 1 gói .zip', onclick: zipSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !st.items.length, text: 'Báo cáo tổng (.md)', onclick: function () { download('bao-cao-tong.md', U.utf8(summaryMd())); } }));
   }
   function summaryMd() { var sv = surveyWarn(), L = ['# Báo cáo tổng – Khôi phục file', '', 'Công cụ ' + KP.VERSION + ' · ' + new Date().toLocaleString('vi-VN') + ' · ' + st.items.length + ' file', '', sv.alarm ? '> **CẢNH BÁO RANSOMWARE:** ' + sv.rn + '/' + sv.n + ' file có dấu hiệu bị mã hóa. Ngắt mạng, ngừng ghi lên ổ, làm theo hướng dẫn trong từng file.' : '', sv.zero ? '> Có ' + sv.zero + ' file toàn số 0 / 0 KB (không còn dữ liệu trong file đó).' : '', '', '| File | Loại thật | Cỡ | Tình trạng | Cứu ước tính | Bản khôi phục |', '|---|---|---|---|---|---|']; st.items.forEach(function (i) { var a = i.a; L.push('| ' + i.name + ' | ' + (a ? a.nhan : '?') + ' | ' + U.fmtSize(i.size) + ' | ' + (a ? nhanBac(i) : '?') + ' | ' + (i.score !== undefined ? i.score + '%' : '') + ' | ' + (i.rep || []).map(function (o) { return o.name; }).join(', ') + ' |'); }); L.push('', 'File gốc không bị ghi/sửa. Độ tin cậy là ước lượng của công cụ.'); return L.join('\n'); }
   function chosen() { return st.items.filter(function (i) { return st.sel[i.id]; }); }
-  /* Bố cục GIỮ ĐÚNG CẤU TRÚC GỐC: file khôi phục nằm đúng thư mục + tên của file gốc; bản gốc, file phụ và báo cáo đi vào thư mục gạch dưới ở gốc gói để không lẫn vào cây */
-  function packTree(it, cb) {
-    it.read().then(function (b) {
-      var nm = it.name.replace(/^\[đã xóa\] /, ''), tim = /^tim-duoc-/.test(U.baseOf(nm)), dir = tim ? '_khong-ro-vi-tri/' : (nm.indexOf('/') >= 0 ? nm.replace(/\/[^\/]*$/, '/') : ''), base = U.baseOf(nm), files = [], rep = it.rep || [];
-      /* chỉ THAY file gốc khi bản cứu cùng loại (cùng đuôi) hoặc đúng là đổi đuôi cho file sai đuôi; ảnh xem trước/chữ trích ra khác loại không được chiếm chỗ file gốc */
-      var oe = (/\.([^.]+)$/.exec(base) || [0, ''])[1].toLowerCase(), duoi = function (n) { var e = (/\.([^.]+)$/.exec(n) || [0, ''])[1].toLowerCase(); return e === 'jpeg' ? 'jpg' : e; }, saiDuoi = it.a && it.a.ctx && it.a.ctx.meta && it.a.ctx.meta.saiDuoi && it.a.suckhoe === 'hong';
-      var cung = rep.filter(function (o) { return duoi(o.name) === (oe === 'jpeg' ? 'jpg' : oe) && !/\.(xem-truoc|thu-nho|anh-nhung|anh-gop)/.test(o.name); }), ung = cung.length ? cung : (saiDuoi ? rep.filter(function (o) { return !/\.(xem-truoc|thu-nho|anh-nhung|anh-gop|van-ban)/.test(o.name); }) : []);
-      if (ung.length) {
-        var best = ung.slice().sort(function (x, y) { return y.tin - x.tin; })[0], be = (/\.([^.]+)$/.exec(best.name) || [0, ''])[1], keep = !be || duoi(best.name) === (oe === 'jpeg' ? 'jpg' : oe) ? base : U.stem(base) + '.' + be;
-        files.push({ path: dir + keep, bytes: best.bytes, note: 'bản khôi phục tốt nhất, đặt đúng vị trí gốc' });
-        files.push({ path: '_goc-nguyen-trang/' + dir + base, bytes: b });
-        rep.forEach(function (o) { if (o !== best) files.push({ path: '_ban-phu/' + dir + o.name, bytes: o.bytes }); });
-      } else { files.push({ path: dir + base, bytes: b }); rep.forEach(function (o) { files.push({ path: '_ban-phu/' + dir + o.name, bytes: o.bytes }); }); }
-      if (it.a) files.push({ path: '_bao-cao/' + dir + base + '.bao-cao.md', bytes: U.utf8(KP.report(it.a, Object.assign(rep.slice(), { actions: it.actions || [], partial: it.partial }))) });
-      cb(files);
-    });
-  }
+  /* LƯU RA CHỈ FILE MỚI ĐÃ KHÔI PHỤC: tên gốc + đuôi đúng, dùng được ngay. Không chép lại file hỏng, không kèm báo cáo/bản phụ (báo cáo có nút riêng).
+     Ghi vào thư mục mới nên không đè lên file gốc. */
+  var PHU = /\.(xem-truoc|thu-nho|anh-nhung|anh-gop|van-ban)/;
   function packFor(it, cb) { // [{path, bytes}]
-    if (st.giuCauTruc !== false) return packTree(it, cb);
-    var files = []; it.read().then(function (b) {
-      var base = U.baseOf(it.name), dir = (it.name.indexOf('/') >= 0 ? it.name.replace(/\/[^\/]*$/, '/') : '');
-      if (it.rep && it.rep.length) { files.push({ path: 'goc-nguyen-trang/' + dir + base, bytes: b, note: 'bản sao nguyên trạng của file gốc' }); it.rep.forEach(function (o) { files.push({ path: 'khoi-phuc/' + dir + o.name, bytes: o.bytes }); }); } else files.push({ path: (it.a && it.a.suckhoe === 'tot' ? 'file-tot/' : 'khong-sua-duoc/') + dir + base, bytes: b });
-      if (it.a) files.push({ path: 'bao-cao/' + dir + base + '.bao-cao.md', bytes: U.utf8(KP.report(it.a, Object.assign((it.rep || []).slice(), { actions: it.actions || [], partial: it.partial }))) });
-      cb(files);
-    });
+    var nm = it.name.replace(/^\[đã xóa\] /, ''), tim = /^tim-duoc-/.test(U.baseOf(nm)), base = U.baseOf(nm), rep = it.rep || [];
+    var dir = tim ? '_khong-ro-vi-tri/' : (st.giuCauTruc !== false && nm.indexOf('/') >= 0 ? nm.replace(/\/[^\/]*$/, '/') : '');
+    var duoi = function (n) { var m = /\.([^.]+)$/.exec(n); return m ? m[1] : ''; };
+    var ten = function (o) { var e = duoi(o.name), goc = duoi(base); var than = goc ? base.slice(0, -goc.length - 1) : base; if (st.chu) return than + '.khoi-phuc' + (e ? '.' + e : ''); return goc.toLowerCase() === e.toLowerCase() ? base : than + (e ? '.' + e : ''); };
+    var chinh = rep.filter(function (o) { return !PHU.test(o.name); });
+    if (chinh.length) { var best = chinh.slice().sort(function (x, y) { return y.tin - x.tin; })[0]; return cb([{ path: dir + ten(best), bytes: best.bytes }]); }
+    if (rep.length) return cb(rep.map(function (o) { return { path: dir + tenRa(o.name), bytes: o.bytes }; })); // chỉ còn ảnh/chữ trích ra: giữ tên để không tưởng là file đầy đủ
+    if (it.a && it.a.suckhoe === 'tot') return it.read().then(function (b) { cb([{ path: dir + base, bytes: b }]); });
+    cb([]); // hỏng mà chưa cứu được gì: không chép file lỗi
   }
-  function eachChosen(fn, done) { var l = chosen(), i = 0; (function nx() { if (i >= l.length) { markRec(l); return done(); } showProg(i / l.length, 'Đang chuẩn bị ' + (i + 1) + '/' + l.length + '…'); packFor(l[i++], function (fs) { fn(fs); setTimeout(nx, 0); }); })(); }
-  function zipSelected() { var all = []; eachChosen(function (fs) { all = all.concat(fs); }, function () { all.push({ path: 'bao-cao-tong.md', bytes: U.utf8(summaryMd()) }); var items = all.map(function (f) { return { name: f.path, method: 0, raw: f.bytes, usize: f.bytes.length, crc: U.crc32(f.bytes) }; }); showProg(null); download('khoi-phuc-' + new Date().toISOString().slice(0, 10) + '.zip', KP.zip.writeZip(items)); status.textContent = 'Đã tạo gói zip gồm bản sao nguyên trạng, bản khôi phục và báo cáo.'; }); }
+  // done(số file bỏ qua). Hai file ra cùng đường dẫn thì thêm (2), (3)…
+  function eachChosen(fn, done) { var l = chosen(), i = 0, boQua = 0, co = {};
+    function khacTen(f) { var k = f.path.toLowerCase(), n = 1, p = f.path; while (co[p.toLowerCase()]) { n++; p = /\.[^.\/]+$/.test(f.path) ? f.path.replace(/(\.[^.\/]+)$/, ' (' + n + ')$1') : f.path + ' (' + n + ')'; } co[p.toLowerCase()] = 1; return { path: p, bytes: f.bytes }; }
+    (function nx() { if (i >= l.length) { markRec(l); return done(boQua); } showProg(i / l.length, 'Đang chuẩn bị ' + (i + 1) + '/' + l.length + '…'); packFor(l[i++], function (fs) { if (!fs.length) boQua++; fn(fs.map(khacTen)); setTimeout(nx, 0); }); })(); }
+  function boQuaChu(n) { return n ? ' ' + n + ' file chưa cứu được gì nên không chép.' : ''; }
+  function zipSelected() { var all = []; eachChosen(function (fs) { all = all.concat(fs); }, function (bo) { showProg(null); if (!all.length) { status.textContent = 'Không có file nào để lưu.' + boQuaChu(bo); return; } var items = all.map(function (f) { return { name: f.path, method: 0, raw: f.bytes, usize: f.bytes.length, crc: U.crc32(f.bytes) }; }); download('khoi-phuc-' + new Date().toISOString().slice(0, 10) + '.zip', KP.zip.writeZip(items)); status.textContent = 'Đã tạo gói zip có ' + all.length + ' file đã khôi phục.' + boQuaChu(bo); }); }
   function saveSelected() {
     if (!window.showDirectoryPicker) { status.textContent = 'Trình duyệt này không cho chọn thư mục để ghi: dùng "Tải 1 gói .zip" hoặc mở bằng Chrome/Edge.'; return; }
     window.showDirectoryPicker({ mode: 'readwrite' }).then(function (dir) {
@@ -616,10 +610,12 @@ KP.mountUI = function (el, opts) {
       dir.getDirectoryHandle(stamp, { create: true }).then(function (root2) {
         function put(path, bytes) { var parts = path.split('/').filter(Boolean).map(function (s) { return s.replace(/[<>:"|?*\\]/g, '_'); }), fn = parts.pop(); var p = Promise.resolve(root2); parts.forEach(function (d) { p = p.then(function (h2) { return h2.getDirectoryHandle(d, { create: true }); }); }); return p.then(function (d2) { return d2.getFileHandle(fn, { create: true }).then(function (fh) { return fh.createWritable().then(function (w) { return w.write(bytes).then(function () { return w.close(); }); }); }); }); }
         var queue = Promise.resolve();
-        eachChosen(function (fs) { fs.forEach(function (f) { queue = queue.then(function () { saved++; return put(f.path, f.bytes); }); }); }, function () { queue = queue.then(function () { return put('bao-cao-tong.md', U.utf8(summaryMd())); }).then(function () { showProg(null); status.textContent = 'Đã lưu ' + saved + ' file vào thư mục "' + stamp + '" (file gốc không bị đụng). Nên chọn thư mục ở ổ KHÁC ổ đang hỏng.'; }); });
+        eachChosen(function (fs) { fs.forEach(function (f) { queue = queue.then(function () { saved++; return put(f.path, f.bytes); }); }); }, function (bo) { queue = queue.then(function () { showProg(null); status.textContent = 'Đã lưu ' + saved + ' file đã khôi phục vào thư mục "' + stamp + '" (file gốc không bị đụng).' + boQuaChu(bo); }, function (e) { showProg(null); status.textContent = 'Lưu bị lỗi sau ' + saved + ' file: ' + e.message; }); });
       });
     }, function () { });
   }
+  // tên đưa ra ngoài: mặc định giữ tên gốc, không chèn ".khoi-phuc" (file đã nằm trong thư mục khôi phục riêng)
+  function tenRa(n) { return st.chu ? n : n.replace(/\.khoi-phuc(?=[.\-]|$)/, ''); }
   function download(name, bytes) { var u = URL.createObjectURL(new Blob([bytes])), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 2000); }
   // màn hình chính của app: chưa có file, chưa quét thì chỉ hiện các ô lớn "Bạn bị gì?"
   function nha() { root.classList.toggle('nha', root.classList.contains('laapp') && !st.items.length && !st.busy && diskEl.style.display === 'none'); }
