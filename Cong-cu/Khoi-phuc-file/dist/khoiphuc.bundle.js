@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.5 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.6 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.5';
+KP.VERSION = '0.2.6';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -664,7 +664,16 @@ function officeText(parts, kind) { // chữ thuần của Word/Excel/PowerPoint 
   function grab(x, tag) { var re = new RegExp('<' + tag + '(?:\\s[^>]*)?>([^<]*)</' + tag + '>', 'g'), m, r = []; while ((m = re.exec(x))) r.push(dec(m[1])); return r; }
   var out = [];
   if (kind === 'docx') xml('word/document.xml').split(/<\/w:p>/).forEach(function (pp) { var t = grab(pp, 'w:t').join(''); if (t.trim()) out.push(t); });
-  else if (kind === 'xlsx') out = grab(xml('xl/sharedStrings.xml'), 't').filter(function (t) { return t.trim(); });
+  else if (kind === 'xlsx') {
+    var ss = grab(xml('xl/sharedStrings.xml'), 't');
+    Object.keys(parts).filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort().forEach(function (n) {
+      var rows = [], x = xml(n), re = /<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g, m, cur = [], last = '';
+      var rr = /<row\b[^>]*>([\s\S]*?)(?:<\/row>|$)/g, rm;
+      while ((rm = rr.exec(x))) { cur = []; re.lastIndex = 0; var body = rm[1]; while ((m = re.exec(body))) { var a = m[1], inner = m[2] || '', v = /<v>([^<]*)<\/v>/.exec(inner), it = grab(inner, 't').join(''); var val = it || (v ? (/t="s"/.test(a) ? (ss.length ? (ss[+v[1]] || '') : '[chuỗi #' + v[1] + ']') : dec(v[1])) : ''); cur.push(val); } if (cur.join('').trim()) rows.push(cur.join('\t')); }
+      if (rows.length) out.push('--- ' + n.replace(/^xl\/worksheets\//, '') + ' ---\n' + rows.join('\n'));
+    });
+    if (!out.length) out = ss.filter(function (t) { return t.trim(); });
+  }
   else if (kind === 'pptx') Object.keys(parts).filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).sort(function (a, c) { return parseInt(a.replace(/\D/g, '')) - parseInt(c.replace(/\D/g, '')); }).forEach(function (n) { var t = grab(xml(n), 'a:t').filter(function (x) { return x.trim(); }); if (t.length) out.push('--- Slide ' + n.replace(/\D/g, '') + ' ---\n' + t.join('\n')); });
   return out.join('\n');
 }
