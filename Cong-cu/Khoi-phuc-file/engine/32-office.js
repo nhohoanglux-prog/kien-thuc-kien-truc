@@ -93,6 +93,7 @@ KP.officeFix = function (parts, kind, log) {
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
     var base = dirOf(src), changed = false, dropped = [];
+    if (/<Relationships\b/.test(txt) && txt.indexOf('xmlns="http://schemas.openxmlformats.org/package/2006/relationships"') < 0) { txt = txt.replace(/<Relationships\b[^>]*?(\/?)>/, '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"$1>'); changed = true; }
     rels(txt).forEach(function (r) {
       if (!r.target || !r.id || !r.type) { var bi = txt.indexOf(r.tag), bj = txt.indexOf('</Relationship>', bi), bk = txt.indexOf('<Relationship', bi + 1), cutTo = bi + r.tag.length; if (!/\/>$/.test(r.tag) && bj >= 0 && (bk < 0 || bj < bk)) cutTo = bj + 15; if (bi >= 0) { txt = txt.substring(0, bi) + txt.substring(cutTo); changed = true; fixes.relsBo++; if (r.id) dropped.push(r.id); } return; }
       if (r.mode === 'External') return;
@@ -103,7 +104,11 @@ KP.officeFix = function (parts, kind, log) {
       if (isImg && (ext === 'png' || ext === 'jpg' || ext === 'jpeg' || ext === 'gif')) { setPart(parts, t, ext === 'png' ? PNG1 : ext === 'gif' ? GIF1 : JPG1); fixes.anhThay++; return; }
       txt = txt.replace(r.tag, ''); changed = true; fixes.relsBo++; dropped.push(r.id);
     });
-    if (changed) { setPart(parts, rn, U.utf8(txt)); }
+    if (changed) { // bỏ thẻ đóng </Relationship> mồ côi (không có thẻ mở) sau khi cắt đoạn hỏng
+      var dep = 0, last = 0, o2 = ''; txt.replace(/<Relationship\b[^>]*?(\/?)>|<\/Relationship>/g, function (m, sl, off) { if (m.charAt(1) === '/') { if (dep > 0) dep--; else { o2 += txt.substring(last, off); last = off + m.length; } } else if (!sl) dep++; return m; });
+      txt = o2 + txt.substring(last);
+      setPart(parts, rn, U.utf8(txt));
+    }
     if (dropped.length && src && parts[src] && /\.xml$/.test(src)) {
       var x = getTxt(parts, src), x0 = x;
       dropped.forEach(function (id) { x = x.replace(new RegExp('<[\\w:]+\\b[^<>]*\\br:[A-Za-z]+="' + id + '"[^<>]*/>', 'g'), function () { fixes.thamChieuBo++; return ''; }); });

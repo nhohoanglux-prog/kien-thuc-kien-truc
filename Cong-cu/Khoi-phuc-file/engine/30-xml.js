@@ -74,22 +74,31 @@ KP.xml = {
   close: function (s, trunc) { var r = scan(s); if (r.ok) return { text: s, closed: 0, drops: 0, changed: false }; return repairXml(s, trunc); }
 };
 /* Bỏ phần tử/thuộc tính dùng tiền tố namespace chưa khai báo (tên thẻ bị đổi bit thành tiền tố lạ). Trả {text, drops}. */
-KP.xml.fixPrefix = function (t) {
-  var decl = { xml: 1, xmlns: 1 }, m, re = /xmlns:([A-Za-z_][\w.-]*)\s*=/g, drops = 0, guard = 0;
-  while ((m = re.exec(t))) decl[m[1]] = 1;
-  var attr = /(\s)([A-Za-z_][\w.-]*):([\w.-]+)\s*=\s*("[^"]*"|'[^']*')/g;
-  t = t.replace(/<[A-Za-z_][^<>]*>/g, function (tag) { return tag.replace(attr, function (all, sp, pf) { if (decl[pf]) return all; drops++; return ''; }); });
-  var el = /<([A-Za-z_][\w.-]*):([\w.-]+)/g;
-  while (guard++ < 200) {
-    el.lastIndex = 0; var found = null;
-    while ((m = el.exec(t))) { if (!decl[m[1]]) { found = m; break; } }
-    if (!found) break;
-    var name = found[1] + ':' + found[2], start = found.index, gt = t.indexOf('>', start); if (gt < 0) { t = t.slice(0, start); drops++; break; }
-    var end;
-    if (t[gt - 1] === '/') end = gt + 1;
-    else { var depth = 1, pos = gt + 1, o = '<' + name, c = '</' + name + '>'; while (depth > 0) { var a = t.indexOf(o, pos), b2 = t.indexOf(c, pos); if (b2 < 0) { pos = t.length; break; } if (a >= 0 && a < b2) { depth++; pos = a + o.length; } else { depth--; pos = b2 + c.length; } } end = pos; }
-    t = t.slice(0, start) + t.slice(end); drops++;
+KP.xml.fixPrefix = function (t) { // bỏ thuộc tính/phần tử dùng tiền tố chưa khai báo xmlns trong phạm vi (cha/chính nó)
+  var out = [], stack = [], i = 0, n = t.length, drops = 0, skip = 0, skipName = '';
+  function inScope(pf) { if (pf === 'xml' || pf === 'xmlns') return true; for (var k = stack.length - 1; k >= 0; k--) if (stack[k].d[pf]) return true; return false; }
+  while (i < n) {
+    var lt = t.indexOf('<', i);
+    if (lt < 0) { if (!skip) out.push(t.substring(i)); break; }
+    if (!skip) out.push(t.substring(i, lt));
+    var c1 = t.charAt(lt + 1);
+    if (c1 === '?' || c1 === '!') { var e0 = c1 === '?' ? t.indexOf('?>', lt) : t.indexOf('>', lt); if (e0 < 0) { if (!skip) out.push(t.substring(lt)); break; } e0 += c1 === '?' ? 2 : 1; if (!skip) out.push(t.substring(lt, e0)); i = e0; continue; }
+    var q = 0, end = -1; for (var k2 = lt + 1; k2 < n; k2++) { var ch = t.charAt(k2); if (q) { if (ch === q) q = 0; } else if (ch === '"' || ch === "'") q = ch; else if (ch === '>') { end = k2; break; } }
+    if (end < 0) { if (!skip) out.push(t.substring(lt)); break; }
+    var tok = t.substring(lt, end + 1), closing = c1 === '/', self = /\/>$/.test(tok), nm = /^<\/?([A-Za-z_][\w.:\-]*)/.exec(tok); i = end + 1;
+    if (!nm) { if (!skip) out.push(tok); continue; }
+    var name = nm[1], pf = name.indexOf(':') > 0 ? name.split(':')[0] : '';
+    if (closing) {
+      if (skip) { if (name === skipName) { skip--; } continue; }
+      stack.pop(); out.push(tok); continue;
+    }
+    if (skip) { if (!self && name === skipName) skip++; continue; }
+    var d = {}, am; var ar = /\sxmlns:([A-Za-z_][\w.\-]*)\s*=/g; while ((am = ar.exec(tok))) d[am[1]] = 1;
+    stack.push({ d: d });
+    if (pf && !inScope(pf)) { stack.pop(); drops++; if (!self) { skip = 1; skipName = name; } continue; }
+    var tok2 = tok.replace(/(\s)([A-Za-z_][\w.\-]*):([\w.\-]+)\s*=\s*("[^"]*"|'[^']*')/g, function (all, sp, apf) { if (apf === 'xmlns' || inScope(apf)) return all; drops++; return ''; });
+    out.push(tok2); if (self) stack.pop();
   }
-  return { text: t, drops: drops };
+  return { text: out.join(''), drops: drops };
 };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));

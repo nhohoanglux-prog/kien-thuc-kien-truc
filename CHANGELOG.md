@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.32: sửa lỗi cắt rác XML, loại nội dung, tiền tố, rels (đồng bộ từ kho riêng).
 - 22.12.2026: Mẫu fuzz ZIP luồng và ZIP64 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.31: mẫu giàu, styles xlsx, độ tin chính xác hơn (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.30: PDF trang rác, pptx run rỗng, styles xlsx cụt (đồng bộ từ kho riêng).
