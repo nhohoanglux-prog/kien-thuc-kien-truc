@@ -38,8 +38,9 @@ def img_match(g, r):
     return ok / a.size[1], '%d/%d hàng khớp, ảnh ra %d/%d hàng' % (ok, a.size[1], b.size[1], a.size[1])
 tot = {}; bad = []
 for r in man:
-    ext = r['mau'].rsplit('.', 1)[-1].lower(); kind = {'jpg': 'img', 'png': 'img', 'gif': 'img', 'bmp': 'img', 'tif': 'img'}.get(ext, ext)
+    ext = r['mau'].rsplit('.', 1)[-1].lower(); kind = {'jpg': 'img', 'png': 'img', 'gif': 'img', 'bmp': 'img', 'tif': 'img', 'webp': 'img', 'psd': 'img'}.get(ext, ext)
     if r.get('loi'): bad.append(('SẬP', r['id'], r['loi'])); continue
+    if kind not in TXT and kind != 'img': continue  # định dạng đóng (dwg/skp/rvt/dng...): chỉ kiểm sập/đầu vào bị sửa ở fuzz.js
     st = tot.setdefault(kind, dict(n=0, saved=0, wrong=0, tp=0.0, over=0))
     st['n'] += 1
     outs = [o for o in r['outs'] if o['file'].rsplit('.', 1)[-1].lower() in ('docx', 'xlsx', 'pptx', 'pdf', 'zip', 'jpg', 'png', 'gif', 'bmp', 'tif', 'tiff') and 'chi-trang' not in o['file']]
