@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Recover File 0.2.57: duyệt theo thư mục, Lưu một lần ra đúng cả cây (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.56: lưu ra chỉ file mới, đúng tên và đuôi gốc (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.55: mở app không còn cửa sổ đen (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.54: mức quan trọng, khả năng cứu, token/tiền quy đổi hiện ngay (đồng bộ từ kho riêng).
