@@ -15,6 +15,7 @@ function Get-LocalVer { if (Test-Path $verF) { (Get-Content $verF -Raw).Trim() }
 $script:token = [guid]::NewGuid().ToString('N')
 $script:lastPing = Get-Date
 $script:seenPing = $false
+$script:thoatLuc = $null   # trang báo vừa đóng cửa sổ
 
 function Send-Bytes($ctx, [byte[]]$bytes, $type, $code = 200) {
   $ctx.Response.StatusCode = $code; $ctx.Response.ContentType = $type
@@ -27,11 +28,15 @@ function Send-Json($ctx, $obj, $code = 200) { Send-Text $ctx ($obj | ConvertTo-J
 
 # ---- Cập nhật từ GitHub: chỉ host raw.githubusercontent.com, kiểm SHA-256 từng file ----
 function Update-App([int]$cho = 25) {
+  try { return (Update-AppLoi $cho) }
+  catch { return @{ thongBao = "Chưa cập nhật được (không đổi gì). Lỗi Windows báo: $($_.Exception.Message)"; canTaiLai = $false } }
+}
+function Update-AppLoi([int]$cho) {
   $base = $cfg.nguon.TrimEnd('/') + '/'
   $uri = [Uri]$base
   if ($uri.Host -ne 'raw.githubusercontent.com') { return @{ thongBao = 'Nguồn cập nhật phải là raw.githubusercontent.com'; canTaiLai = $false } }
   try { $man = (Invoke-WebRequest -UseBasicParsing -Uri ($base + 'capnhat.json') -TimeoutSec $cho).Content | ConvertFrom-Json }
-  catch { return @{ thongBao = 'Không tải được danh sách cập nhật. Kiểm tra mạng, hoặc kho chưa công khai (sẽ chỉ rõ trong HUONG-DAN.txt).'; canTaiLai = $false } }
+  catch { return @{ thongBao = "Không tải được danh sách cập nhật từ GitHub. Lỗi Windows báo: $($_.Exception.Message)"; canTaiLai = $false } }
   $cur = Get-LocalVer
   if ([version]$man.phienBan -le [version]$cur) { return @{ thongBao = "Đang là bản mới nhất ($cur)."; canTaiLai = $false } }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('kp-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp | Out-Null
@@ -104,8 +109,10 @@ function Get-Disks {
   $l = @()
   try { foreach ($d in Get-PhysicalDisk) { $l += @{ dev = "PhysicalDrive$($d.DeviceId)"; ten = [string]$d.FriendlyName; size = [int64]$d.Size } } } catch { }
   try { foreach ($v in (Get-Volume | Where-Object { $_.DriveLetter })) { $l += @{ dev = "$($v.DriveLetter):"; ten = ("Ổ " + $v.DriveLetter + ": " + $v.FileSystemLabel); size = [int64]$v.Size } } } catch { }
-  return ,$l
+  return $l   # KHÔNG dùng ",$l": nơi gọi đã bọc @(), thêm dấu phẩy là thành mảng lồng mảng (trang hiện "undefined")
 }
+# Đang chạy với quyền Quản trị hay không (đọc ổ thật bắt buộc phải có)
+function Test-QuanTri { try { return ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { return $false } }
 # .NET Framework (PowerShell 5.1) không cho FileStream mở thẳng ổ đĩa, nên phải gọi CreateFile của Windows (quyền ĐỌC).
 Add-Type -Namespace Kp -Name O -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -136,7 +143,7 @@ if (-not $listener) { throw 'Không mở được cổng cục bộ 17890-17909.
 $url = "http://${may}:$port/"
 function Open-App {
   $cands = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe")
-  foreach ($c in $cands) { if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url", "--user-data-dir=`"$env:TEMP\kp-hoso`"", '--no-first-run' ; return } }
+  foreach ($c in $cands) { if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url", "--user-data-dir=`"$env:TEMP\kp-hoso$(if (Test-QuanTri) { '-qt' })`"", '--no-first-run' ; return } }
   try { Start-Process $url } catch { Write-Host "Không tự mở được trình duyệt. Hãy mở Edge/Chrome và vào: $url" }
 }
 Open-App
@@ -145,7 +152,10 @@ $mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript
 while ($listener.IsListening) {
   $async = $listener.BeginGetContext($null, $null)
   while (-not $async.AsyncWaitHandle.WaitOne(1000)) {
-    if ($script:seenPing -and ((Get-Date) - $script:lastPing).TotalSeconds -gt 25) { $listener.Stop(); return }
+    # Edge/Chrome hãm đồng hồ khi cửa sổ bị thu nhỏ (còn 1 lần/phút) nên KHÔNG được tắt chỉ vì vài chục giây im lặng.
+    # Tắt khi trang báo đã đóng cửa sổ (chờ 10 giây phòng tải lại trang), hoặc im hẳn 12 giờ.
+    if ($script:thoatLuc -and ((Get-Date) - $script:thoatLuc).TotalSeconds -gt 10) { $listener.Stop(); return }
+    if ($script:seenPing -and ((Get-Date) - $script:lastPing).TotalHours -gt 12) { $listener.Stop(); return }
     if (-not $script:seenPing -and ((Get-Date) - $script:lastPing).TotalSeconds -gt 180) { $listener.Stop(); return }
   }
   $ctx = $listener.EndGetContext($async)
@@ -153,12 +163,18 @@ while ($listener.IsListening) {
     $path = $ctx.Request.Url.AbsolutePath
     $hostOk = $ctx.Request.IsLocal -and $ctx.Request.Url.Host -eq $may
     if (-not $hostOk) { Send-Text $ctx 'cấm' 'text/plain; charset=utf-8' 403; continue }
-    if ($path -eq '/api/ping') { $script:lastPing = Get-Date; $script:seenPing = $true; Send-Json $ctx @{ app = $true; version = (Get-LocalVer); token = $script:token }; continue }
+    if ($path -eq '/api/ping') { $script:lastPing = Get-Date; $script:seenPing = $true; $script:thoatLuc = $null; Send-Json $ctx @{ app = $true; version = (Get-LocalVer); token = $script:token; quanTri = (Test-QuanTri) }; continue }
+    if ($path -eq '/api/thoat') { if ($ctx.Request.QueryString['t'] -eq $script:token) { $script:thoatLuc = Get-Date }; Send-Text $ctx 'ok'; continue }
     if ($path -like '/api/*') {
       if ($ctx.Request.Headers['X-KP-Token'] -ne $script:token) { Send-Text $ctx 'sai mã' 'text/plain; charset=utf-8' 403; continue }
       if ($path -eq '/api/update' -and $ctx.Request.HttpMethod -eq 'POST') { Send-Json $ctx (Update-App); continue }
       if ($path -eq '/api/he-thong') { Send-Text $ctx (Get-SystemInfo); continue }
       if ($path -eq '/api/o-dia') { Send-Text $ctx ((ConvertTo-Json -InputObject @(Get-Disks) -Depth 4 -Compress)) 'application/json; charset=utf-8'; continue }
+      if ($path -eq '/api/quan-tri' -and $ctx.Request.HttpMethod -eq 'POST') {
+        try { Start-Process -FilePath (Join-Path $root 'Chay-voi-quyen-Quan-tri.bat') -Verb RunAs; Send-Json $ctx @{ ok = $true; thongBao = 'Đang mở cửa sổ app mới có quyền Quản trị. Dùng cửa sổ mới, đóng cửa sổ này.' } }
+        catch { Send-Json $ctx @{ ok = $false; thongBao = 'Chưa mở được (có thể bạn đã bấm No). Bấm lại và chọn Yes, hoặc bấm đôi file Chay-voi-quyen-Quan-tri.bat trong thư mục app.' } }
+        continue
+      }
       if ($path -eq '/api/doc') { $q = $ctx.Request.QueryString; Send-Bytes $ctx (Read-Raw ([string]$q['d']) ([int64]$q['off']) ([int]$q['len'])) 'application/octet-stream'; continue }
       Send-Text $ctx 'không có' 'text/plain; charset=utf-8' 404; continue
     }

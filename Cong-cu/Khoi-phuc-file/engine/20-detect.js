@@ -94,7 +94,11 @@ KP.detect = function (b, name) {
     var head = U.latin1(b.subarray(0, Math.min(b.length, 600)));
     if (/^\s*0\s*[\r\n]+\s*SECTION\s*[\r\n]/.test(head)) return r('dxf', 'DXF dạng chữ');
     if (/^ISO-10303-21/.test(head)) return r('ifc');
-    if (/^\s*<\?xml|^\s*<(svg|html|!DOCTYPE|COLLADA|kml)/i.test(head)) return r('xml');
+    if (/^\uFEFF?(ï»¿)?\s*<\?xml|^\s*<(svg|html|!DOCTYPE|COLLADA|kml)/i.test(head)) {
+      var x = r('xml'), dau = U.latin1(b.subarray(0, Math.min(b.length, 4096)));
+      if (/<COLLADA[\s>]/.test(dau)) { x.hint = 'dae'; x.nhan = 'Mô hình 3D DAE (Collada)'; } else if (/<svg[\s>]/i.test(dau)) x.hint = 'svg'; else if (/<kml[\s>]/i.test(dau)) x.hint = 'kml'; else if (/<html[\s>]|<!DOCTYPE html/i.test(dau)) x.hint = 'html';
+      return x;
+    }
     if (/^\s*0\s*[\r\n]+\s*(SECTION|999)/.test(head)) return r('dxf');
     return r('txt', '', false);
   }
@@ -130,14 +134,14 @@ KP.duoiDung = function (det, ext) {
   if (d === 'ole') return ['doc', 'xls', 'ppt'].indexOf(ext) >= 0 ? ext : (det.hint || 'doc');
   if (d === 'rvt') return ['rvt', 'rfa', 'rte', 'rft'].indexOf(ext) >= 0 ? ext : 'rvt';
   if (d === 'txt') return ext || 'txt';
-  if (d === 'xml') return ext || 'xml';
+  if (d === 'xml') return TYPES.xml.ext.indexOf(ext) >= 0 ? ext : (det.hint || 'xml');
   if (d === 'zip') return ext || 'zip';
   var t = TYPES[d]; return t && t.ext.length ? t.ext[0] : '';
 };
 /* ===== THÊM (in 3D + map vật liệu): chỉ xen vào khi nhận diện cũ ra "unknown"/"txt" (riêng 3MF: "zip"). ===== */
 [['stl', 'STL (in 3D)', ['stl']], ['obj', 'OBJ (mô hình 3D)', ['obj'], 'text'], ['mtl', 'MTL (vật liệu OBJ)', ['mtl'], 'text'],
  ['gcode', 'G-code (máy in 3D/CNC)', ['gcode', 'gco', 'gc'], 'text'], ['3mf', '3MF (in 3D)', ['3mf'], 'zip'],
- ['exr', 'Map EXR', ['exr']], ['hdr', 'Map HDR (Radiance)', ['hdr', 'pic']], ['tga', 'Map TGA', ['tga', 'icb', 'vda', 'vst']], ['dds', 'Map DDS', ['dds']]
+ ['abc', 'Alembic (mô hình 3D)', ['abc']], ['exr', 'Map EXR', ['exr']], ['hdr', 'Map HDR (Radiance)', ['hdr', 'pic']], ['tga', 'Map TGA', ['tga', 'icb', 'vda', 'vst']], ['dds', 'Map DDS', ['dds']]
 ].forEach(function (x) { TYPES[x[0]] = { nhan: x[1], ext: x[2], nhom: x[3] || x[0] }; });
 var detectCu = KP.detect;
 KP.detect = function (b, name) {
@@ -148,7 +152,8 @@ KP.detect = function (b, name) {
     return d;
   }
   if (d.id !== 'unknown' && d.id !== 'txt') return d;
-  if (U.startsWith(b, [0x76, 0x2F, 0x31, 0x01])) id = 'exr';
+  if (U.str(b, 0, 5) === 'Ogawa') id = 'abc';
+  else if (U.startsWith(b, [0x76, 0x2F, 0x31, 0x01])) id = 'exr';
   else if (/^#\?(RADIANCE|RGBE)/.test(U.str(b, 0, 10))) id = 'hdr';
   else if (U.str(b, 0, 4) === 'DDS ' && U.u32(b, 4) === 124) id = 'dds';
   else if (ext === 'stl') id = 'stl';

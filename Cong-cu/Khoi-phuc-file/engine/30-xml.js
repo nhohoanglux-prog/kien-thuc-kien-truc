@@ -73,6 +73,31 @@ KP.xml = {
   /* Sửa XML hỏng/cụt: bỏ token hỏng, sửa & và ký tự cấm, đóng các thẻ còn mở. */
   close: function (s, trunc) { var r = scan(s); if (r.ok) return { text: s, closed: 0, drops: 0, changed: false }; return repairXml(s, trunc); }
 };
+/* File XML đứng riêng (.dae Collada, .svg, .kml...): kiểm đủ thẻ; bị cắt thì đóng thẻ, DAE bỏ khối hình dở. HTML bỏ qua vì cho phép thẻ không đóng. */
+function chu(b) { return KP.util.fromUtf8(b); }
+KP.formats = KP.formats || {};
+KP.formats.xml = {
+  analyze: function (b, ctx) {
+    if (ctx.det.hint === 'html' || b.length > 250e6) { ctx.add('info', 'xml-bo-qua', 'Không kiểm sâu cấu trúc file này'); ctx.meta.chuaKiem = true; return; }
+    var s = chu(b), r = scan(s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s);
+    if (r.ok) ctx.add('ok', 'xml-ok', 'Cấu trúc thẻ đầy đủ');
+    else ctx.add('loi', 'xml-hong', r.err && !r.err.cut ? 'Cấu trúc bị hỏng: ' + r.err.msg : 'File bị cắt cụt: còn ' + r.stack.length + ' thẻ chưa đóng', 'Phần mềm mở sẽ báo lỗi.');
+  },
+  repair: function (b, ctx, out) {
+    if (!ctx.findings.some(function (f) { return f.ma === 'xml-hong'; })) return;
+    var s = chu(b), dae = ctx.det.hint === 'dae', bo = 0;
+    if (dae) { var mo = s.lastIndexOf('<geometry '); if (mo >= 0 && s.indexOf('</geometry>', mo) < 0) { s = s.slice(0, mo); bo = 1; } }
+    var t = repairXml(s, false).text, ids = [], m, re = /<geometry [^>]*id="([^"]+)"/g;
+    if (dae) {
+      while ((m = re.exec(t))) ids.push(m[1]);
+      if (ids.length && t.indexOf('<library_visual_scenes') < 0) t = t.replace(/<\/COLLADA>\s*$/, '<library_visual_scenes><visual_scene id="kp"><node>' + ids.map(function (i) { return '<instance_geometry url="#' + i + '"/>'; }).join('') + '</node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#kp"/></scene></COLLADA>');
+    }
+    var mota = dae ? 'Đã đóng thẻ: giữ ' + ids.length + ' khối hình trọn vẹn' + (bo ? ', bỏ 1 khối dở dang' : '') + '; phần sau chỗ cắt đã mất' : 'Đã đóng các thẻ còn mở; phần sau chỗ cắt đã mất';
+    out.push({ name: KP.util.stem(ctx.name) + '.khoi-phuc.' + (ctx.det.hint || ctx.ext || 'xml'), bytes: KP.util.utf8(t), mota: mota, tin: dae && !ids.length ? 10 : 50 });
+    (out.actions = out.actions || []).push(mota + '.');
+    out.partial = true;
+  }
+};
 /* Bỏ phần tử/thuộc tính dùng tiền tố namespace chưa khai báo (tên thẻ bị đổi bit thành tiền tố lạ). Trả {text, drops}. */
 KP.xml.fixPrefix = function (t) { // bỏ thuộc tính/phần tử dùng tiền tố chưa khai báo xmlns trong phạm vi (cha/chính nó)
   var out = [], stack = [], i = 0, n = t.length, drops = 0, skip = 0, skipName = '';

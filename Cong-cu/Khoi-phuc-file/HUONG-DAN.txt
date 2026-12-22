@@ -11,7 +11,7 @@ WINDOWS (chính)
 3. Thả file hoặc cả thư mục vào khung. Xem chẩn đoán, bấm vào file để xem trước/hex/báo cáo,
    chọn file rồi "Lưu vào thư mục" (nên chọn thư mục KHÁC ổ đang hỏng).
 4. Ổ đã format / file đã xóa: nút "Ổ đã format / file đã xóa" (nạp ảnh ổ .img), hoặc trong app Windows
-   dùng nút "Quét ổ đĩa thật" (chỉ đọc). Quét ổ thật cần mở app bằng chuột phải > Run as administrator.
+   dùng nút "Quét ổ đĩa / thẻ nhớ" (ô 2 của "Bạn bị gì?") (chỉ đọc). Quét ổ thật cần mở app bằng chuột phải > Run as administrator.
    Nếu ổ kêu lạ/không nhận: NGỪNG dùng, tạo ảnh ổ bằng ddrescue/DiskGenius rồi quét ảnh.
 5. Tự cập nhật: mỗi lần mở, app tự kiểm tra GitHub và tải bản mới (chỉ raw.githubusercontent.com, kiểm SHA-256 từng file); không có mạng thì mở bản đang có. Nút "Cập nhật" vẫn dùng được khi app đang mở. Chỉ cần tải zip một lần.
    Cần kho công khai kien-thuc-kien-truc có thư mục Cong-cu/Khoi-phuc-file/ (xem README trong kho).
@@ -21,7 +21,7 @@ THẺ NHỚ MÁY ẢNH – ẢNH RAW/VIDEO VỪA XÓA (Windows)
 1. NGỪNG dùng thẻ ngay: đừng chụp/quay thêm, đừng format, đừng chép gì vào thẻ. Ảnh mới có thể đè lên ảnh cũ.
 2. Cắm thẻ vào máy tính bằng đầu đọc thẻ (không cắm máy ảnh). Nếu Windows hỏi "format thẻ?" thì bấm Hủy.
 3. Bấm đôi Chay-voi-quyen-Quan-tri.bat, bấm Yes ở hộp thoại Windows (app chỉ ĐỌC thẻ, không ghi).
-4. Trong app: "Quét ổ đĩa thật" > chọn đúng thẻ (xem dung lượng, ví dụ 64 GB) > Quét. Chờ chạy hết (thẻ lớn có thể lâu).
+4. Trong app: "Quét ổ đĩa / thẻ nhớ" (ô 2 của "Bạn bị gì?") > chọn đúng thẻ (xem dung lượng, ví dụ 64 GB) > Quét. Chờ chạy hết (thẻ lớn có thể lâu).
 5. Kết quả nằm ở danh sách: file có tên (nếu còn) và mục "Tìm thấy theo chữ ký" (RAW/JPEG/video tìm theo nội dung).
 6. Chọn các file cần > "Lưu vào thư mục" ở ổ KHÁC (đừng lưu lại vào thẻ).
 Thật thà: ảnh đã bị ảnh mới ghi đè thì không lấy lại được; ảnh bị đè một phần thường vẫn còn ảnh JPEG xem trước bên trong RAW.
