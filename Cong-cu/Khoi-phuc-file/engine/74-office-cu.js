@@ -506,6 +506,11 @@ KP.detect = function (b, name) {
   if (U.indexOf(b, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1], 0, 1 << 17) >= 0 || U.entropy(b) > 7.5 || !conDauVet(b)) return d;
   return { id: 'ole', nhan: KP.types.ole.nhan, nhom: 'ole', chiTiet: 'phần đầu OLE hỏng, đoán theo đuôi và nội dung', chacChan: false };
 };
+/* chữ VNI/TCVN3 lấy từ docx/xlsx/pptx/pdf: thêm bản đã chuyển sang Unicode, giữ nguyên bản thô */
+KP.themUnicode = function (out, text, stem, tin) {
+  var ma = doanMa(text.split('\n'));
+  if (ma) out.push({ name: stem + '.van-ban-unicode.txt', bytes: U.utf8('\uFEFF' + chuyenVanBan(text, ma)), mota: 'Chữ đã chuyển từ ' + TENMA[ma] + ' sang Unicode (nhận diện theo thống kê, hãy đối chiếu bản thô)', tin: tin });
+};
 /* dùng cho kiểm thử/dòng lệnh: trích cả khi file đang lành */
 KP.officeCu = { trich: function (b, name) { var out = [], ctx = { name: name, ext: U.extOf(name), det: KP.detect(b, name), meta: {} }; xuat(U.u8(b), ctx, out); return out; }, docXls: docXls, csv: csv, doanMa: doanMa, chuyen: chuyen, chuyenVanBan: chuyenVanBan, VNI: VNI, TCVN: TCVN, moOle: moOle };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
