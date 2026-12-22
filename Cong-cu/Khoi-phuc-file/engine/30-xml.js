@@ -2,7 +2,8 @@
 'use strict';
 var KP = root.KP;
 /* Bộ kiểm XML nhẹ + đóng thẻ cho XML bị cắt cụt. Không cần DOMParser nên chạy được ở Node. */
-function badNs(inner) { var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
+function dupAttr(inner) { var re = /\s([A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?)\s*=\s*("[^"<]*"|'[^'<]*')/g, seen = {}, m; while ((m = re.exec(inner))) { if (seen[m[1]]) return true; seen[m[1]] = 1; } return false; }
+function badNs(inner) { if (dupAttr(inner)) return true; var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
 function scan(s) {
   var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0, rootDone = false;
   while (i < n) {
@@ -24,6 +25,7 @@ function scan(s) {
     if (end < 0) { err = { pos: lt, msg: 'thẻ bị cắt giữa chừng', cut: true }; break; }
     var inner = s.substring(j, end).replace(/\/$/, '');
     if (!closing && (badNs(inner) || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner))) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
+    if (closing && inner.replace(/\s+$/, '') !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> có ký tự thừa' }; break; }
     selfClose = s.charAt(end - 1) === '/';
     if (closing) {
       if (!stack.length || stack[stack.length - 1] !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> không khớp' + (stack.length ? ' (đang mở <' + stack[stack.length - 1] + '>)' : '') }; break; }
@@ -52,6 +54,7 @@ function repairXml(s, trunc) {
     if (end < 0) { if (k >= n) { cutTail = true; break; } drops++; i = k; continue; } // thẻ dở dang rồi gặp '<' khác: bỏ thẻ
     var tok = s.substring(lt, end + 1), inner = tok.substring(closing ? 2 : 1, tok.length - 1).replace(/\/$/, ''), nm = /^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?/.exec(inner);
     if (!nm) { drops++; i = end + 1; continue; }
+    if (closing && inner.replace(/\s+$/, '') !== nm[0]) { drops++; i = end + 1; continue; }
     if (closing) {
       var idx = stack.lastIndexOf(nm[0]);
       if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); if (!stack.length) { if (/\S/.test(s.substring(end + 1))) drops++; i = n; break; } }

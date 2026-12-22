@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.29: XML chặt hơn, rels, giới hạn xlsx (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.28: nhận diện ổ BitLocker (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.27: XML thừa sau gốc, dựng lại _rels/.rels (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.26: pptx dựng lại slide, PNG tin thấp hơn (đồng bộ từ kho riêng).

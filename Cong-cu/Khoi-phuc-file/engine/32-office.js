@@ -75,7 +75,8 @@ KP.officeFix = function (parts, kind, log) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
     var base = dirOf(src), changed = false, dropped = [];
     rels(txt).forEach(function (r) {
-      if (r.mode === 'External' || !r.target) return;
+      if (!r.target || !r.id || !r.type) { var bi = txt.indexOf(r.tag), bj = txt.indexOf('</Relationship>', bi), bk = txt.indexOf('<Relationship', bi + 1), cutTo = bi + r.tag.length; if (!/\/>$/.test(r.tag) && bj >= 0 && (bk < 0 || bj < bk)) cutTo = bj + 15; if (bi >= 0) { txt = txt.substring(0, bi) + txt.substring(cutTo); changed = true; fixes.relsBo++; if (r.id) dropped.push(r.id); } return; }
+      if (r.mode === 'External') return;
       var t = resolve(base, r.target);
       if (parts[t]) return;
       var ext = (/\.([a-z0-9]+)$/i.exec(t) || [])[1]; ext = ext ? ext.toLowerCase() : '';
