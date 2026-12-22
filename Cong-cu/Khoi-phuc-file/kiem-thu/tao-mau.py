@@ -178,3 +178,19 @@ for i in range(3, 2003):
     L.append("#%d=IFCWALL('%022d',#2,'Tuong %d',$,$,#%d,$,$,$);" % (i, i, i, max(2, i - 1)))
 L += ["ENDSEC;", "END-ISO-10303-21;"]
 open(f'{out}/mo-hinh.ifc', 'w').write('\n'.join(L) + '\n')
+
+# pdf tiếng Việt: font nhúng TTF -> chữ lưu bằng mã glyph (Identity-H), chỉ đọc lại được nhờ bảng ToUnicode
+try:
+    from reportlab.pdfgen import canvas as _cv
+    from reportlab.pdfbase import pdfmetrics as _pm
+    from reportlab.pdfbase.ttfonts import TTFont as _TT
+    _pm.registerFont(_TT('DJV', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'))
+    c = _cv.Canvas(f'{out}/ho-so-tieng-viet.pdf')
+    for pg in range(8):
+        c.setFont('DJV', 11)
+        c.drawString(60, 780, f'Thuyết minh thiết kế – trang {pg+1}')
+        for k in range(40): c.drawString(60, 750 - k * 16, f'Dòng {k}: nhà máy kết cấu thép, mái tôn, tường bao che – trang {pg+1}')
+        c.showPage()
+    c.save()
+except Exception as e:
+    print('bỏ qua pdf tiếng Việt:', e)

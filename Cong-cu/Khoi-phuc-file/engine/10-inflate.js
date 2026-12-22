@@ -88,7 +88,13 @@ KP.inflateRaw = inflate;
 KP.inflateZlib = function (src, start) {
   start = start || 0;
   if (src.length - start < 2 || (src[start] & 15) !== 8 || ((src[start] << 8) | src[start + 1]) % 31) { var r0 = inflate(src, start); r0.error = r0.error || 'zlib-header'; return r0; }
-  var r = inflate(src, start + 2); r.end += 0; return r;
+  var r = inflate(src, start + 2);
+  if (r.complete && r.end + 4 <= src.length) { // kiểm adler32: dữ liệu nén bị đổi byte vẫn có thể "giải xong" nhưng ra rác
+    var a = 1, bsum = 0, o = r.out; for (var i = 0; i < o.length; i++) { a = (a + o[i]) % 65521; bsum = (bsum + a) % 65521; }
+    var want = ((src[r.end] << 24) | (src[r.end + 1] << 16) | (src[r.end + 2] << 8) | src[r.end + 3]) >>> 0;
+    if ((((bsum << 16) | a) >>> 0) !== want) { r.adlerBad = true; r.complete = false; }
+  }
+  return r;
 };
 /* Ghi dạng "stored" (không nén) – hợp lệ ở mọi bộ đọc, không cần máy nén */
 KP.zlibStore = function (data) {

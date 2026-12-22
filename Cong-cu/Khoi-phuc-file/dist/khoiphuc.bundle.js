@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.6 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.7 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.6';
+KP.VERSION = '0.2.7';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -187,7 +187,13 @@ KP.inflateRaw = inflate;
 KP.inflateZlib = function (src, start) {
   start = start || 0;
   if (src.length - start < 2 || (src[start] & 15) !== 8 || ((src[start] << 8) | src[start + 1]) % 31) { var r0 = inflate(src, start); r0.error = r0.error || 'zlib-header'; return r0; }
-  var r = inflate(src, start + 2); r.end += 0; return r;
+  var r = inflate(src, start + 2);
+  if (r.complete && r.end + 4 <= src.length) { // kiểm adler32: dữ liệu nén bị đổi byte vẫn có thể "giải xong" nhưng ra rác
+    var a = 1, bsum = 0, o = r.out; for (var i = 0; i < o.length; i++) { a = (a + o[i]) % 65521; bsum = (bsum + a) % 65521; }
+    var want = ((src[r.end] << 24) | (src[r.end + 1] << 16) | (src[r.end + 2] << 8) | src[r.end + 3]) >>> 0;
+    if ((((bsum << 16) | a) >>> 0) !== want) { r.adlerBad = true; r.complete = false; }
+  }
+  return r;
 };
 /* Ghi dạng "stored" (không nén) – hợp lệ ở mọi bộ đọc, không cần máy nén */
 KP.zlibStore = function (data) {
@@ -1072,23 +1078,56 @@ function analyzePdf(b, ctx) {
   if (noC) ctx.add('loi', 'pdf-trang-trang', noC + ' trang không còn nội dung (đối tượng /Contents mất) nên hiện TRẮNG');
   if (S.nStm) ctx.meta.objStm = S.nStm;
 }
-function pdfText(S, bb, P) { // trích chữ (chuỗi trong Tj/TJ) từng trang; chưa áp ToUnicode nên font mã hóa riêng có thể ra ký tự lạ
-  var res = [], tot = 0;
-  function conts(n) { var t = objText(S, n) || '', cr = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(t); if (!cr) return []; var m, r = [], re = /(\d+)\s+\d+\s+R/g; while ((m = re.exec(cr[1]))) r.push(+m[1]); return r; }
-  function strs(c) {
-    var out = [], i = 0, L = c.length;
+function parseCmap(t) { // ToUnicode: {n: số byte mỗi mã, m: {mã: chuỗi}}
+  var map = {}, n = 1, cs = /begincodespacerange\s*<([0-9A-Fa-f]+)>/.exec(t); if (cs) n = Math.max(1, cs[1].length >> 1);
+  function u16(h) { var r = ''; for (var i = 0; i + 3 < h.length + 0; i += 4) r += String.fromCharCode(parseInt(h.substr(i, 4), 16)); if (h.length === 2) r = String.fromCharCode(parseInt(h, 16)); return r; }
+  var m, re = /beginbfchar([\s\S]*?)endbfchar/g;
+  while ((m = re.exec(t))) { var pr = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g, q; while ((q = pr.exec(m[1]))) map[parseInt(q[1], 16)] = u16(q[2]); }
+  re = /beginbfrange([\s\S]*?)endbfrange/g;
+  while ((m = re.exec(t))) {
+    var rr = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(\[[^\]]*\]|<[0-9A-Fa-f]+>)/g, q2;
+    while ((q2 = rr.exec(m[1]))) {
+      var lo = parseInt(q2[1], 16), hi = parseInt(q2[2], 16), d = q2[3];
+      if (hi - lo > 70000) continue;
+      if (d[0] === '[') { var hs = d.match(/<([0-9A-Fa-f]+)>/g) || []; for (var i = 0; i <= hi - lo && i < hs.length; i++) map[lo + i] = u16(hs[i].slice(1, -1)); }
+      else { var base = d.slice(1, -1), s0 = u16(base), last = s0.charCodeAt(s0.length - 1); for (var k = 0; k <= hi - lo; k++) map[lo + k] = s0.slice(0, -1) + String.fromCharCode(last + k); }
+    }
+  }
+  return { n: n, m: map };
+}
+function pdfText(S, bb, P) { // trích chữ từng trang, áp bảng ToUnicode của font (nếu đọc được)
+  var res = [], tot = 0, cmCache = {};
+  function refs(t, re) { var m, r = []; while ((m = re.exec(t))) r.push(+m[1]); return r; }
+  function conts(n) { var t = objText(S, n) || '', cr = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(t); return cr ? refs(cr[1], /(\d+)\s+\d+\s+R/g) : []; }
+  function fontMap(pn) { // tên font -> cmap
+    var out = {}, t = objText(S, pn) || '', rs = /\/Resources\s+(\d+)\s+\d+\s+R/.exec(t); if (rs) t = objText(S, +rs[1]) || t;
+    var fi = t.search(/\/Font\b/); if (fi < 0) return out;
+    var rest = t.slice(fi + 5), fr = /^\s*(\d+)\s+\d+\s+R/.exec(rest), ft = fr ? (objText(S, +fr[1]) || '') : (dictOf(t, fi) || '');
+    var re = /\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g, m;
+    while ((m = re.exec(ft))) { var fo = objText(S, +m[2]) || '', tu = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(fo); if (!tu) continue; var k = +tu[1]; if (!(k in cmCache)) { cmCache[k] = null; try { var so = S.sc.objs[k]; if (so && so.isStream) { var r = KP.pdfStreamData(bb, so); if (r && r.out && r.out.length) cmCache[k] = parseCmap(U.latin1(r.out)); } } catch (e) {} } if (cmCache[k]) out[m[1]] = cmCache[k]; }
+    return out;
+  }
+  function decode(bytes, cm) { // bytes: chuỗi latin1 các mã
+    if (!cm) return bytes; var n = cm.n, o = '';
+    for (var i = 0; i + n <= bytes.length; i += n) { var c = 0; for (var j = 0; j < n; j++) c = c * 256 + bytes.charCodeAt(i + j); o += cm.m[c] !== undefined ? cm.m[c] : (n === 1 ? String.fromCharCode(c) : ''); }
+    return o;
+  }
+  function strs(c, fm) {
+    var out = [], i = 0, L = c.length, cur = null;
     while (i < L) {
       var ch = c[i];
-      if (ch === '(') { var d = 1, j = i + 1, t = ''; while (j < L && d > 0) { var x = c[j]; if (x === '\\') { var nx = c[j + 1]; if (/[0-7]/.test(nx)) { var o = /^[0-7]{1,3}/.exec(c.substr(j + 1, 3))[0]; t += String.fromCharCode(parseInt(o, 8)); j += 1 + o.length; continue; } t += nx === 'n' ? '\n' : nx === 't' ? ' ' : nx; j += 2; continue; } if (x === '(') d++; else if (x === ')') { d--; if (!d) break; } t += x; j++; } out.push(t); i = j + 1; }
+      if (ch === '(') { var d = 1, j = i + 1, t = ''; while (j < L && d > 0) { var x = c[j]; if (x === '\\') { var nx = c[j + 1]; if (/[0-7]/.test(nx)) { var o = /^[0-7]{1,3}/.exec(c.substr(j + 1, 3))[0]; t += String.fromCharCode(parseInt(o, 8) & 255); j += 1 + o.length; continue; } t += nx === 'n' ? '\n' : nx === 't' ? ' ' : nx; j += 2; continue; } if (x === '(') d++; else if (x === ')') { d--; if (!d) break; } t += x; j++; } out.push(decode(t, cur)); i = j + 1; }
+      else if (ch === '<' && c[i + 1] !== '<') { var e = c.indexOf('>', i); if (e < 0) break; var hx = c.slice(i + 1, e).replace(/\s/g, ''); if (hx.length % 2) hx += '0'; var tt = ''; for (var h = 0; h < hx.length; h += 2) tt += String.fromCharCode(parseInt(hx.substr(h, 2), 16)); out.push(decode(tt, cur)); i = e + 1; }
+      else if (ch === '/') { var m2 = /^\/([^\s\/<>\[\]()]+)\s+[-\d.]+\s+Tf\b/.exec(c.substr(i, 80)); if (m2) { cur = fm[m2[1]] || null; i += m2[0].length; } else i++; }
       else if (ch === 'T' && (c[i + 1] === '*' || c[i + 1] === 'd' || c[i + 1] === 'D') || (ch === 'E' && c[i + 1] === 'T' && /\W/.test(c[i + 2] || ' '))) { out.push('\n'); i += 2; }
       else i++;
     }
     return out.join('').replace(/[ \t]+\n/g, '\n');
   }
   P.pages.forEach(function (pn, idx) {
-    var txt = '';
-    conts(pn).forEach(function (cn) { var o = S.sc.objs[cn]; if (!o || !o.isStream) return; try { var r = KP.pdfStreamData(bb, o); if (r && r.out && r.out.length) txt += U.latin1(r.out); } catch (e) {} });
-    var t = strs(txt).replace(/[\x00-\x08\x0B-\x1F]/g, '').trim(); tot += t.length; res.push('--- Trang ' + (idx + 1) + ' ---\n' + t);
+    var txt = '', fm = {}; try { fm = fontMap(pn); } catch (e) {}
+    conts(pn).forEach(function (cn) { var o = S.sc.objs[cn]; if (!o || !o.isStream) return; try { var r = KP.pdfStreamData(bb, o); if (r && r.out && r.out.length) txt += U.latin1(r.out) + '\n'; } catch (e) {} });
+    var t = strs(txt, fm).replace(/[\x00-\x08\x0B-\x1F]/g, '').trim(); tot += t.length; res.push('--- Trang ' + (idx + 1) + ' ---\n' + t);
   });
   return tot >= 20 ? res.join('\n\n') : '';
 }
@@ -1167,7 +1206,7 @@ function repairPdf(b, ctx, out) {
   var nm = U.stem(ctx.name) + '.khoi-phuc.pdf';
   out.push({ name: nm, bytes: bytes, mota: 'PDF đã dựng lại xref/trailer' + (ctx.meta.flateHong || sc.trunc ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
   out.actions = (out.actions || []).concat(acts); out.partial = !!(ctx.meta.flateHong || sc.trunc);
-  if (!ctx._onlyGood && !ctx._noText && (ctx.meta.flateHong || sc.trunc || blankN > 0)) { try { var tx = pdfText(S, bb, P); if (tx) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(tx), mota: 'Chữ trích ra từ các trang đọc được (phòng khi PDF vẫn không mở trọn vẹn); font mã hóa riêng có thể ra ký tự lạ', tin: 60 }); } catch (e) {} }
+  if (!ctx._onlyGood && !ctx._noText && (ctx.meta.flateHong || sc.trunc || blankN > 0)) { try { var tx = pdfText(S, bb, P); if (tx) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(tx), mota: 'Chữ trích ra từ các trang đọc được (phòng khi PDF vẫn không mở trọn vẹn); font không có bảng ToUnicode có thể ra ký tự lạ', tin: 60 }); } catch (e) {} }
   if (!ctx._onlyGood && blankN > 0 && blankN < P.pages.length) { // bản thứ hai: bỏ trang trắng (mất nội dung)
     ctx._onlyGood = true; var o2 = []; try { repairPdf(b, ctx, o2); } finally { ctx._onlyGood = false; }
     if (o2.length) { out.push({ name: U.stem(ctx.name) + '.chi-trang-con-noi-dung.pdf', bytes: o2[0].bytes, mota: 'Chỉ giữ ' + (P.pages.length - blankN) + '/' + P.pages.length + ' trang còn nội dung (bỏ ' + blankN + ' trang trắng; số trang sẽ lệch so với bản gốc)', tin: Math.max(5, conf - 5) }); }
