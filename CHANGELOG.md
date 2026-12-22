@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.23: Office độ tin chính xác hơn, dựng lại slide/sheet (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.22: báo cáo có tóm tắt dễ hiểu (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.21: quét thẻ lớn nhanh hơn, RAW vắt cửa sổ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.20: app Windows chạy quyền Quản trị, báo lỗi dễ hiểu (đồng bộ từ kho riêng).

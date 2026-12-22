@@ -233,7 +233,8 @@ function repairZip(b, ctx, out) {
     if (e.status === 'badcrc') { rep.push(e.name); p.dirty = true; }
     if (isXml && (e.status === 'ok' || e.status === 'badcrc' || e.status === 'cut')) {
       var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
-        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
+        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { var cr2 = /\br="([^"]*)"/.exec(cm[1]); if (cr2 && !/^[A-Z]{1,3}[1-9]\d*$/.test(cr2[1])) { bad = cm.index; break; } if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
+        var rrx = /<row\b[^>]*\br="([^"]*)"/g, rrm; while ((rrm = rrx.exec(txt))) { if (!/^[1-9]\d*$/.test(rrm[1]) && (bad < 0 || rrm.index < bad)) { bad = rrm.index; break; } }
         if (bad >= 0) { var rp = txt.lastIndexOf('<row', bad); if (rp > 0) { txt = txt.slice(0, rp); partial.push(e.name + ' (cắt từ hàng có giá trị số hỏng)'); } }
       }
       var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
@@ -248,8 +249,16 @@ function repairZip(b, ctx, out) {
   if (ok) {
     if (!parts['[Content_Types].xml']) { parts['[Content_Types].xml'] = { data: U.utf8(synthContentTypes(kind, names)), dirty: true }; order.unshift('[Content_Types].xml'); added.push('[Content_Types].xml'); }
     if (!parts['_rels/.rels']) { parts['_rels/.rels'] = { data: U.utf8(synthRootRels(kind)), dirty: true }; order.splice(1, 0, '_rels/.rels'); added.push('_rels/.rels'); }
+    var declN = 0; try { var dpn = kind === 'pptx' ? 'ppt/presentation.xml' : kind === 'xlsx' ? 'xl/workbook.xml' : null, dpd = dpn && parts[dpn] && parts[dpn].data ? U.fromUtf8(parts[dpn].data) : ''; if (dpd) declN = (dpd.match(kind === 'pptx' ? /<p:sldId\b/g : /<sheet\b/g) || []).length; } catch (e) { declN = 0; }
     var before = Object.keys(parts), fx = KP.officeFix(parts, kind, log);
     Object.keys(parts).forEach(function (n) { if (before.indexOf(n) < 0) order.push(n); });
+    try { // [Content_Types].xml đã bị làm sạch có thể mất khai báo của phần chính: bổ sung các Override còn thiếu cho phần đang có
+      var ctp = parts['[Content_Types].xml']; if (ctp && ctp.data && (ctp.dirty || (fx && fx.ctBo))) {
+        var cur = U.fromUtf8(ctp.data), syn = synthContentTypes(kind, Object.keys(parts)), re2 = /<Override PartName="([^"]+)" ContentType="([^"]+)"\/>/g, m3, addX = '';
+        while ((m3 = re2.exec(syn))) if (cur.indexOf('PartName="' + m3[1] + '"') < 0) addX += '<Override PartName="' + m3[1] + '" ContentType="' + m3[2] + '"/>';
+        if (addX && cur.indexOf('</Types>') >= 0) { ctp.data = U.utf8(cur.replace('</Types>', addX + '</Types>')); ctp.dirty = true; log.push('Bổ sung lại khai báo loại nội dung cho các phần chính bị mất dòng khai báo trong [Content_Types].xml.'); }
+      }
+    } catch (e3) { }
   }
   var items = [];
   order.forEach(function (n) {
@@ -278,8 +287,11 @@ function repairZip(b, ctx, out) {
   var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
+  var cG = 0, cF = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !/^(word\/document\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n)) return; var g = q.data ? q.data.length : 0, f = q.e.declU || q.e.usize || g; if (q.e.status === 'cut' && !q.e.declU && !q.e.usize) f = g * 2; cG += Math.min(g, f); cF += f; });
+  if (cF > 0 && cG < cF) conf = Math.min(conf, Math.max(5, Math.round(92 * cG / cF))); /* chỉ tính phần nội dung chính (văn bản/bảng/slide), không để styles/ảnh nặng che mất */
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
   if (ok && !parts['word/document.xml'] && kind === 'docx') conf = Math.min(conf, 10);
+  if (ok && declN > 0 && (kind === 'pptx' || kind === 'xlsx')) { var rx = kind === 'pptx' ? /^ppt\/slides\/slide\d+\.xml$/ : /^xl\/worksheets\/sheet\d+\.xml$/, recN = Object.keys(parts).filter(function (k) { var q = parts[k]; return rx.test(k) && q && q.e && q.e.status !== 'cut' && q.e.status !== 'mat' && q.e.status !== 'bad'; }).length; if (recN < declN) conf = Math.min(conf, Math.round(92 * recN / declN)); }
   if (ok && kind === 'pptx' && !Object.keys(parts).some(function (k) { return /^ppt\/slides\/slide\d+\.xml$/.test(k); })) conf = Math.min(conf, 10);
   if (ok && kind === 'xlsx' && !Object.keys(parts).some(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); })) conf = Math.min(conf, 10);
   var nm = U.stem(ctx.name) + '.khoi-phuc.' + (ok ? kind : (U.extOf(ctx.name) === 'skp_zip' ? 'zip' : (KP.types[ctx.det.id] && U.extOf(ctx.name)) || 'zip'));

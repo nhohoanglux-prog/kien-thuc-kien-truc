@@ -30,7 +30,7 @@ KP.officeFix = function (parts, kind, log) {
   var names = function () { return Object.keys(parts); };
   var fixes = { relsBo: 0, anhThay: 0, thamChieuBo: 0, ctBo: 0, dung: [] };
   // 1) dựng lại phần chính nếu mất
-  if (kind === 'xlsx' && !parts['xl/workbook.xml']) {
+  if (kind === 'xlsx' && (!parts['xl/workbook.xml'] || !/<sheet\b/.test(getTxt(parts, 'xl/workbook.xml') || ''))) {
     var sheets = names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
     if (sheets.length) {
       var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>', rl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
@@ -43,7 +43,7 @@ KP.officeFix = function (parts, kind, log) {
       if (!parts['xl/sharedStrings.xml']) log.push('⚠ Mất bảng chuỗi chung (sharedStrings.xml): các ô chữ có thể trống, ô số/công thức vẫn còn.');
     }
   }
-  if (kind === 'pptx' && !parts['ppt/presentation.xml']) {
+  if (kind === 'pptx' && (!parts['ppt/presentation.xml'] || (getTxt(parts, 'ppt/presentation.xml') || '').indexOf('<p:sldId ') < 0 && /^ppt\/slides\/slide\d+\.xml$/.test(names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })[0] || ''))) {
     var sl = names().filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
     var ms = names().filter(function (n) { return /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(n); });
     if (sl.length && ms.length) {
