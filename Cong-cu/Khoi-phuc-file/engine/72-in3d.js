@@ -7,6 +7,7 @@ KP.formats = KP.formats || {};
 var NUM = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
 var MAXCOORD = 1e6; /* toạ độ quá 1.000.000 mm (1 km) coi là byte hỏng */
 var MAXFILL = 600 * 1048576;
+var STLMAX = 1e9; /* mô hình quy hoạch hay nằm rất xa gốc toạ độ, không coi đó là hỏng */
 function isNum(s) { return NUM.test(s) && isFinite(+s); }
 function dv(b) { return new DataView(b.buffer, b.byteOffset, b.byteLength); }
 function box() { var B = { mn: [Infinity, Infinity, Infinity], mx: [-Infinity, -Infinity, -Infinity] }; B.add = function (x, y, z) { var v = [x, y, z]; for (var i = 0; i < 3; i++) { if (v[i] < B.mn[i]) B.mn[i] = v[i]; if (v[i] > B.mx[i]) B.mx[i] = v[i]; } }; B.size = function () { return B.mx[0] < B.mn[0] ? null : [0, 1, 2].map(function (i) { return +(B.mx[i] - B.mn[i]).toFixed(3); }); }; return B; }
@@ -30,14 +31,15 @@ function isAsciiStl(b) {
 function stlBinary(b, ctx) {
   if (b.length < 84) { ctx.add('loi', 'stl-ngan', 'STL nhị phân ngắn hơn 84 byte: không còn tam giác nào'); return; }
   var D = dv(b), decl = U.u32(b, 80), avail = Math.floor((b.length - 84) / 50), n = Math.min(decl, avail), B = box();
-  function check(i) { var o = 84 + i * 50, v = [], k, zero = true; for (k = 3; k < 12; k++) { var f = D.getFloat32(o + 4 * k, true); if (!isFinite(f) || Math.abs(f) > MAXCOORD) return null; if (f !== 0) zero = false; v.push(f); } if (zero) return null; var nbad = false; for (k = 0; k < 3; k++) { var g = D.getFloat32(o + 4 * k, true); if (!isFinite(g) || Math.abs(g) > 1.5) nbad = true; } return { v: v, nbad: nbad }; }
+  var dung = decl > 0 && b.length === 84 + 50 * decl; /* độ dài khớp đúng số tam giác: file đúng cấu trúc, giữ nguyên mọi tam giác */
+  function check(i) { var o = 84 + i * 50, v = [], k, zero = true; for (k = 3; k < 12; k++) { var f = D.getFloat32(o + 4 * k, true); if (!isFinite(f) || Math.abs(f) > (dung ? 3.5e38 : STLMAX)) return null; if (f !== 0) zero = false; v.push(f); } if (zero && !dung) return null; var nbad = false; for (k = 0; k < 3; k++) { var g = D.getFloat32(o + 4 * k, true); if (!isFinite(g) || Math.abs(g) > 1.5) nbad = true; } return { v: v, nbad: nbad }; }
   if (avail > decl) { /* số trong header nhỏ hơn dữ liệu: chỉ tin phần dư nếu đọc ra tam giác hợp lý */
     var good = 0, m = Math.min(avail - decl, 200); for (var j = 0; j < m; j++) { var c = check(decl + j); if (c && !c.nbad) good++; }
     if ((b.length - 84) % 50 === 0 && good >= m * 0.9) { n = avail; ctx.add('loi', 'stl-sodem', 'Số tam giác trong header (' + decl + ') nhỏ hơn dữ liệu thật (' + avail + ')', 'Phần mềm sẽ bỏ sót tam giác. Công cụ ghi lại số đúng.'); }
     else ctx.add('canh-bao', 'stl-du', 'Có ' + (b.length - 84 - decl * 50) + ' byte dư sau tam giác cuối', 'Bản sửa bỏ phần dư.');
   } else if (decl > avail) ctx.add('loi', 'stl-cut', 'File cụt (hoặc số đếm hỏng): header ghi ' + decl + ' tam giác nhưng chỉ còn ' + avail + ' tam giác trọn vẹn', 'Phần mềm đọc STL sẽ báo lỗi. Công cụ giữ các tam giác trọn và ghi lại số đúng; mô hình có thể bị thủng.');
   var keep = [], lost = 0, nfix = 0;
-  for (var i = 0; i < n; i++) { var t = check(i); if (!t) { lost++; continue; } if (t.nbad) nfix++; keep.push({ i: i, nbad: t.nbad }); for (var q = 0; q < 9; q += 3) B.add(t.v[q], t.v[q + 1], t.v[q + 2]); }
+  for (var i = 0; i < n; i++) { var t = check(i); if (!t) { lost++; continue; } if (t.nbad && !dung) nfix++; keep.push({ i: i, nbad: t.nbad && !dung }); for (var q = 0; q < 9; q += 3) B.add(t.v[q], t.v[q + 1], t.v[q + 2]); }
   if (lost) ctx.add('loi', 'stl-nan', lost + ' tam giác hỏng (toạ độ NaN/vô cực/quá lớn, hoặc toàn số 0) sẽ bị bỏ');
   if (nfix) ctx.add('canh-bao', 'stl-phapvec', nfix + ' pháp vectơ hỏng: đặt về 0 (phần mềm tự tính lại)');
   var missing = Math.max(0, decl - n) + lost;
@@ -56,7 +58,7 @@ function stlAscii(b, ctx) {
     if (!l.t.trim()) continue;
     if (k === 'vertex') {
       if (!facet) { facet = { n: ['0', '0', '0'], v: [] }; facet.bad = false; }
-      var okv = w.length === 4 && isNum(w[1]) && isNum(w[2]) && isNum(w[3]) && Math.abs(+w[1]) <= MAXCOORD && Math.abs(+w[2]) <= MAXCOORD && Math.abs(+w[3]) <= MAXCOORD;
+      var okv = w.length === 4 && isNum(w[1]) && isNum(w[2]) && isNum(w[3]) && Math.abs(+w[1]) <= STLMAX && Math.abs(+w[2]) <= STLMAX && Math.abs(+w[3]) <= STLMAX;
       if (!okv || !l.nl) facet.bad = true; /* dòng cuối không xuống dòng: số có thể bị cắt giữa chừng */
       facet.v.push([w[1], w[2], w[3]]);
     } else if (k === 'facet') { close(false); facet = { n: w.length >= 5 && isNum(w[2]) && isNum(w[3]) && isNum(w[4]) ? [w[2], w[3], w[4]] : ['0', '0', '0'], v: [] }; }

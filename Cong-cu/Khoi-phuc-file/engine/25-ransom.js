@@ -33,7 +33,11 @@ KP.ransom = {
 KP.analyzeRansom = function (b, ctx) {
   var hits = KP.ransom.extHit(ctx.name), ent = ctx.entropy, det = ctx.det;
   if (KP.ransom.noteName(ctx.name) && KP.ransom.noteText(b)) { ctx.add('loi', 'ransom-note', 'Đây là TỜ GHI CHÚ ĐÒI TIỀN của mã độc tống tiền', 'Có tên file và nội dung điển hình. Máy/ổ này nhiều khả năng đã bị mã hóa dữ liệu.'); ctx.meta.ransomware = true; }
-  if (hits.length) {
+  var coId = hits.some(function (h) { return /ID\/email/.test(h); });
+  if (hits.length && det.id !== 'unknown' && det.id !== 'zero' && det.chacChan && !coId) {
+    /* chữ ký file còn nguyên thì không phải file đã bị mã hóa; đuôi lạ (.abc...) thường chỉ là bị đổi tên */
+    ctx.add(/\.(abc|xyz)$/i.test(ctx.name) ? 'info' : 'canh-bao', 'ransom-ext', 'Đuôi tên file giống đuôi mã độc hay đặt, nhưng nội dung vẫn đọc được là ' + det.nhan, 'Nhiều khả năng chỉ bị đổi tên. Nếu nhiều file trong máy cùng bị đổi đuôi lạ thì nên quét mã độc.');
+  } else if (hits.length) {
     var unknown = det.id === 'unknown' && ent > 7.5;
     ctx.add('loi', 'ransom-ext', 'Nghi ngờ mã độc tống tiền: ' + hits.join('; '), unknown ? 'Nội dung gần như ngẫu nhiên (entropy ' + ent.toFixed(2) + '/8) và không còn chữ ký file: đúng với dữ liệu đã mã hóa.' : 'Nhưng nội dung vẫn nhận ra được là ' + det.nhan + ' nên có thể chỉ bị đổi tên, hoặc mới mã hóa một phần.');
     ctx.meta.ransomware = true;

@@ -80,6 +80,12 @@ var KP = root.KP = root.KP || {};
 var LOAI = { dwg: 'dwg', dwt: 'dwg', dxf: 'dxf', skp: 'skp', rvt: 'rvt', rfa: 'rvt', rte: 'rvt', psd: 'psd', psb: 'psd', pdf: 'pdf', docx: 'docx', xlsx: 'xlsx', pptx: 'pptx', doc: 'ole', xls: 'ole', ppt: 'ole', jpg: 'jpg', jpeg: 'jpg', png: 'png', zip: 'zip', '3dm': 'r3dm', tif: 'tif', tiff: 'tif', mp4: 'mp4' };
 function cat(n) { var s = String(n).replace(/\\/g, '/'), i = s.lastIndexOf('/'), base = s.slice(i + 1), d = i < 0 ? '' : s.slice(0, i), m = /^(.*)\.([^.]*)$/.exec(base); return { dir: d.toLowerCase(), base: base.toLowerCase(), stem: (m ? m[1] : base).toLowerCase(), ext: m ? m[2].toLowerCase() : '' }; }
 function hopLoai(mong, co) { return mong === co || (mong === 'ole' && co === 'rvt') || (mong === 'rvt' && co === 'ole') || (mong === 'ole' && /^(doc|xls|ppt)$/.test(co)); }
+/* File hỏng có phải là chính file "tot" bị cắt cụt hoặc bị ghi đè 8 byte đầu không (so từng byte từ byte thứ 8) */
+KP.cungNoiDung = function (hong, tot) {
+  if (hong.length < 4096 || tot.length < hong.length) return false;
+  for (var i = 8; i < hong.length; i++) if (hong[i] !== tot[i]) return false;
+  return true;
+};
 KP.ghepBanDuPhong = function (items) {
   var tot = [], out = {}, i;
   for (i = 0; i < items.length; i++) { var x = items[i]; if (x.size > 0 && (x.suckhoe === 'tot' || x.suckhoe === 'nhe') && x.loai && x.loai !== 'zero' && x.loai !== 'unknown') tot.push({ i: i, p: cat(x.name), x: x }); }

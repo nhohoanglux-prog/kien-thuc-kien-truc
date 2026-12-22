@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Recover File 0.2.52: sửa quét ổ đĩa, nút Cập nhật, Bạn bị gì, ngưỡng cứu (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File vạn năng – Nho Phúc 0.2.51: tên mới, giờ cập nhật, nhãn một dòng (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.50: sửa app Windows không mở, tự cập nhật khi mở (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.49: sửa giao diện bị chồng chữ trên trang Kiến thức kiến trúc (đồng bộ từ kho riêng).

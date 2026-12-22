@@ -3,9 +3,9 @@
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.51';
+KP.VERSION = '0.2.52';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '00:20 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '00:53 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
