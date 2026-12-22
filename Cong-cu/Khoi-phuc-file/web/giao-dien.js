@@ -169,7 +169,7 @@ KP.mountUI = function (el, opts) {
           it.status = 'xong';
         } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); }
         st.xong++; if (st.xong % 5 === 0) render(); setTimeout(next, 0);
-      }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + ')'; st.xong++; setTimeout(next, 0); });
+      }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + '). Thường do file OneDrive/Google Drive/Dropbox chỉ-trên-mạng (chưa tải về máy): chuột phải file > "Always keep on this device" (hoặc tải về) rồi nạp lại; nếu không phải thì ổ có thể đang lỗi đọc: ngừng dùng ổ và tạo ảnh ổ.'; st.xong++; setTimeout(next, 0); });
     })();
   }
   function surveyWarn() {

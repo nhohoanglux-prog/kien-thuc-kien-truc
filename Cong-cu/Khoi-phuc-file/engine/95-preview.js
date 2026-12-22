@@ -5,7 +5,7 @@ var KP = root.KP, U = KP.util;
 KP.CATS = [
   { id: 'anh', ten: 'Ảnh', loai: ['jpg', 'png', 'gif', 'bmp', 'tif', 'webp', 'heic', 'raw'] },
   { id: 'tailieu', ten: 'Tài liệu (PDF, Office)', loai: ['pdf', 'docx', 'xlsx', 'pptx', 'ole', 'rtf', 'txt', 'xml', 'ifc'] },
-  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp'] },
+  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp', 'r3dm', 'ifc'] },
   { id: 'thietke', ten: 'Thiết kế (Photoshop)', loai: ['psd'] },
   { id: 'luutru', ten: 'Lưu trữ, nén', loai: ['zip', 'z7', 'rar', 'gz'] },
   { id: 'media', ten: 'Video, âm thanh', loai: ['mp4', 'mp3'] },

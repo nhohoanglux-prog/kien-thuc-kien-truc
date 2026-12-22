@@ -22,6 +22,7 @@ var TYPES = KP.types = {
   dwg:  { nhan: 'AutoCAD (DWG)', ext: ['dwg'], nhom: 'cad' },
   dxf:  { nhan: 'AutoCAD (DXF)', ext: ['dxf'], nhom: 'cad' },
   skp:  { nhan: 'SketchUp (SKP)', ext: ['skp', 'skb'], nhom: 'skp' },
+  r3dm: { nhan: 'Rhino (3DM)', ext: ['3dm'], nhom: 'cad' },
   rtf:  { nhan: 'RTF', ext: ['rtf'], nhom: 'text' },
   z7:   { nhan: '7-Zip', ext: ['7z'], nhom: 'nen' },
   rar:  { nhan: 'RAR', ext: ['rar'], nhom: 'nen' },
@@ -72,6 +73,7 @@ KP.detect = function (b, name) {
   if (U.startsWith(h, [0x50, 0x4B, 3, 4]) || U.startsWith(h, [0x50, 0x4B, 5, 6]) || U.startsWith(h, [0x50, 0x4B, 7, 8])) return KP.zipKind ? KP.zipKind(b, name, r) : r('zip');
   if (U.startsWith(h, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])) return KP.oleKind ? KP.oleKind(b, name, r) : r('ole');
   if (U.startsWith(h, [0xFF, 0xFE, 0xFF, 0x0E]) || (U.startsWith(h, [0xFF, 0xFE]) && U.utf16le(h, 0, 40).indexOf('SketchUp') >= 0)) return r('skp');
+  if (U.str(h, 0, 24) === '3D Geometry File Format ') return r('r3dm', 'phiên bản ' + U.str(h, 24, 8).trim());
   if (U.str(h, 0, 2) === 'AC' && /^AC10\d\d$/.test(U.str(h, 0, 6))) return r('dwg', KP.dwgVersion ? KP.dwgVersion(U.str(h, 0, 6)) : U.str(h, 0, 6));
   if (U.startsWith(h, U.ascii('AutoCAD Binary DXF'))) return r('dxf', 'DXF nhị phân');
   if (U.startsWith(h, U.ascii('{\\rtf'))) return r('rtf');
@@ -105,6 +107,7 @@ KP.extKhop = function (ext, det) {
   var e = KP.extNhom(ext); if (!e) return null; // đuôi lạ: xử riêng
   if (det.id === 'unknown' || det.id === 'zero') return null;
   if (e.id === det.id) return true;
+  if (e.nhom === 'cad' && det.nhom === 'cad') return e.id === det.id;
   if (e.nhom === det.nhom && ['zip', 'text', 'ole', 'anh'].indexOf(det.nhom) < 0) return true;
   if (e.nhom === 'zip' && det.nhom === 'zip' && det.id === 'zip' && ['docx', 'xlsx', 'pptx'].indexOf(e.id) >= 0) return false;
   if (e.nhom === 'zip' && det.nhom === 'zip') return !(['docx', 'xlsx', 'pptx'].indexOf(e.id) >= 0 && ['docx', 'xlsx', 'pptx'].indexOf(det.id) >= 0 && e.id !== det.id);
