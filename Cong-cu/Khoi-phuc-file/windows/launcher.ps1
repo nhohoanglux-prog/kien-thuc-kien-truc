@@ -1,0 +1,131 @@
+# Khôi phục file vạn năng – trình mở app trên Windows (PowerShell 5.1 trở lên).
+# Làm gì: mở một máy chủ nhỏ CHỈ trong máy bạn (127.0.0.1), mở trang công cụ trong cửa sổ Edge/Chrome dạng app.
+# Không ghi/xóa file của bạn. Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$www  = Join-Path $root 'www'
+$cfgF = Join-Path $root 'cau-hinh.json'
+if (-not (Test-Path $cfgF)) { throw "Thiếu cau-hinh.json cạnh launcher.ps1" }
+$cfg  = Get-Content $cfgF -Raw -Encoding UTF8 | ConvertFrom-Json
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$verF = Join-Path $root 'phien-ban.txt'
+function Get-LocalVer { if (Test-Path $verF) { (Get-Content $verF -Raw).Trim() } else { '0.0.0' } }
+$script:token = [guid]::NewGuid().ToString('N')
+$script:lastPing = Get-Date
+$script:seenPing = $false
+
+function Send-Bytes($ctx, [byte[]]$bytes, $type, $code = 200) {
+  $ctx.Response.StatusCode = $code; $ctx.Response.ContentType = $type
+  $ctx.Response.Headers['Cache-Control'] = 'no-store'
+  $ctx.Response.ContentLength64 = $bytes.Length
+  $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length); $ctx.Response.OutputStream.Close()
+}
+function Send-Text($ctx, $text, $type = 'text/plain; charset=utf-8', $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($text)) $type $code }
+function Send-Json($ctx, $obj, $code = 200) { Send-Text $ctx ($obj | ConvertTo-Json -Depth 6 -Compress) 'application/json; charset=utf-8' $code }
+
+# ---- Cập nhật từ GitHub: chỉ host raw.githubusercontent.com, kiểm SHA-256 từng file ----
+function Update-App {
+  $base = $cfg.nguon.TrimEnd('/') + '/'
+  $uri = [Uri]$base
+  if ($uri.Host -ne 'raw.githubusercontent.com') { return @{ thongBao = 'Nguồn cập nhật phải là raw.githubusercontent.com'; canTaiLai = $false } }
+  try { $man = (Invoke-WebRequest -UseBasicParsing -Uri ($base + 'capnhat.json') -TimeoutSec 25).Content | ConvertFrom-Json }
+  catch { return @{ thongBao = 'Không tải được danh sách cập nhật. Kiểm tra mạng, hoặc kho chưa công khai (sẽ chỉ rõ trong HUONG-DAN.txt).'; canTaiLai = $false } }
+  $cur = Get-LocalVer
+  if ($man.phienBan -eq $cur) { return @{ thongBao = "Đang là bản mới nhất ($cur)."; canTaiLai = $false } }
+  $tmp = Join-Path ([IO.Path]::GetTempPath()) ('kp-' + [guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Path $tmp | Out-Null
+  $got = @()
+  foreach ($f in $man.files) {
+    $rel = [string]$f.duongDan
+    if ($rel -match '\.\.' -or $rel -match '^[/\\]' -or $rel -notmatch '^[\w\-./]+$') { continue }
+    $dst = Join-Path $tmp ($rel -replace '/', '_')
+    Invoke-WebRequest -UseBasicParsing -Uri ($base + $rel) -OutFile $dst -TimeoutSec 60
+    $sha = (Get-FileHash -Algorithm SHA256 -Path $dst).Hash.ToLower()
+    if ($sha -ne ([string]$f.sha256).ToLower()) { Remove-Item $tmp -Recurse -Force; return @{ thongBao = "Tệp $rel tải về bị sai mã SHA-256, đã hủy cập nhật (không đổi gì)."; canTaiLai = $false } }
+    $got += @{ rel = $rel; path = $dst }
+  }
+  New-Item -ItemType Directory -Path $www -Force | Out-Null
+  foreach ($g in $got) {
+    switch -Wildcard ($g.rel) {
+      'dist/*'                  { Copy-Item $g.path (Join-Path $www (Split-Path $g.rel -Leaf)) -Force }
+      'windows/launcher.ps1'    { Copy-Item $g.path (Join-Path $root 'launcher.ps1.moi') -Force }
+      'HUONG-DAN.txt'           { Copy-Item $g.path (Join-Path $root 'HUONG-DAN.txt') -Force }
+      default                   { }
+    }
+  }
+  Set-Content -Path $verF -Value $man.phienBan -Encoding ASCII
+  Remove-Item $tmp -Recurse -Force
+  return @{ thongBao = "Đã cập nhật lên bản $($man.phienBan). Trang sẽ tự tải lại. (Phần mở app sẽ đổi ở lần mở sau.)"; canTaiLai = $true }
+}
+
+# ---- Thông tin hệ thống: CHỈ ĐỌC ----
+function Get-SystemInfo {
+  $o = New-Object System.Text.StringBuilder
+  function Add($t) { [void]$o.AppendLine($t) }
+  function Try-Run($title, [scriptblock]$sb) { Add "== $title =="; try { Add ((& $sb | Out-String).TrimEnd()) } catch { Add "(không đọc được: $($_.Exception.Message))" }; Add '' }
+  Try-Run 'Ổ cứng vật lý (tình trạng)' { Get-PhysicalDisk | Select-Object FriendlyName, MediaType, BusType, HealthStatus, OperationalStatus, @{n='GB';e={[math]::Round($_.Size/1GB,1)}} | Format-Table -AutoSize }
+  Try-Run 'Độ mòn, nhiệt độ, lỗi đọc/ghi (S.M.A.R.T. cơ bản)' { Get-PhysicalDisk | ForEach-Object { $r = $_ | Get-StorageReliabilityCounter; [pscustomobject]@{ Disk = $_.FriendlyName; NhietDo = $r.Temperature; MonPhanTram = $r.Wear; LoiDoc = $r.ReadErrorsTotal; LoiGhi = $r.WriteErrorsTotal; GioChay = $r.PowerOnHours } } | Format-Table -AutoSize }
+  Try-Run 'Phân vùng / ổ logic' { Get-Volume | Select-Object DriveLetter, FileSystemLabel, FileSystem, HealthStatus, @{n='DungLuongGB';e={[math]::Round($_.Size/1GB,1)}}, @{n='ConTrongGB';e={[math]::Round($_.SizeRemaining/1GB,1)}} | Format-Table -AutoSize }
+  Try-Run 'Ổ RAW / mất hệ tệp (FileSystem rỗng)' { Get-Volume | Where-Object { -not $_.FileSystem -and $_.Size -gt 0 } | Format-Table -AutoSize }
+  Try-Run 'Liên kết mở file (mất liên kết thì mở trắng/không mở)' { foreach ($e in '.pdf','.docx','.xlsx','.pptx','.dwg','.skp','.rvt','.psd','.jpg','.png','.dxf') { $a = (cmd /c "assoc $e" 2>&1); $ft = if ($a -match '=(.+)$') { (cmd /c "ftype $($Matches[1])" 2>&1) } else { '(chưa gán)' }; "$e  $a  |  $ft" } }
+  Add 'Gợi ý: nếu ổ báo "Warning/Unhealthy", nhiều LoiDoc, hoặc FileSystem rỗng (RAW) thì NGỪNG dùng ổ, tạo ảnh ổ bằng ddrescue/DiskGenius rồi mới khôi phục trên bản ảnh.'
+  $o.ToString()
+}
+
+
+# ---- Đọc ổ thật: CHỈ ĐỌC (FileAccess.Read), cần quyền Quản trị. Chỉ nhận PhysicalDriveN hoặc ký tự ổ ----
+function Get-Disks {
+  $l = @()
+  try { foreach ($d in Get-PhysicalDisk) { $l += @{ dev = "PhysicalDrive$($d.DeviceId)"; ten = [string]$d.FriendlyName; size = [int64]$d.Size } } } catch { }
+  try { foreach ($v in (Get-Volume | Where-Object { $_.DriveLetter })) { $l += @{ dev = "$($v.DriveLetter):"; ten = ("Ổ " + $v.DriveLetter + ": " + $v.FileSystemLabel); size = [int64]$v.Size } } } catch { }
+  return ,$l
+}
+function Read-Raw([string]$dev, [int64]$off, [int]$len) {
+  if ($dev -notmatch '^(PhysicalDrive\d{1,2}|[A-Za-z]:)$') { throw 'thiết bị không hợp lệ' }
+  if ($len -lt 1 -or $len -gt 16777216 -or $off -lt 0) { throw 'tham số sai' }
+  $a = $off - ($off % 4096); $n = [int]([math]::Ceiling(($off + $len - $a) / 4096.0)) * 4096
+  $fs = New-Object IO.FileStream(('\\.\' + $dev), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite, 4096)
+  try { [void]$fs.Seek($a, [IO.SeekOrigin]::Begin); $buf = New-Object byte[] $n; $got = 0; while ($got -lt $n) { $r = $fs.Read($buf, $got, $n - $got); if ($r -le 0) { break }; $got += $r } } finally { $fs.Dispose() }
+  $start = [int]($off - $a); $avail = [math]::Max(0, [math]::Min($len, $got - $start)); $out = New-Object byte[] $avail
+  if ($avail -gt 0) { [Array]::Copy($buf, $start, $out, 0, $avail) }
+  return ,$out
+}
+
+# ---- Máy chủ cục bộ ----
+$port = 0; $listener = $null
+foreach ($p in 17890..17909) { try { $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$p/"); $l.Start(); $listener = $l; $port = $p; break } catch { } }
+if (-not $listener) { throw 'Không mở được cổng cục bộ 17890-17909.' }
+$url = "http://127.0.0.1:$port/"
+function Open-App {
+  $cands = @("$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe")
+  foreach ($c in $cands) { if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url", "--user-data-dir=`"$env:TEMP\kp-hoso`"", '--no-first-run' ; return } }
+  Start-Process $url
+}
+Open-App
+Write-Host "Khôi phục file vạn năng đang chạy ở $url (đóng cửa sổ app để thoát)."
+$mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.txt' = 'text/plain; charset=utf-8' }
+while ($listener.IsListening) {
+  $async = $listener.BeginGetContext($null, $null)
+  while (-not $async.AsyncWaitHandle.WaitOne(1000)) {
+    if ($script:seenPing -and ((Get-Date) - $script:lastPing).TotalSeconds -gt 25) { $listener.Stop(); return }
+    if (-not $script:seenPing -and ((Get-Date) - $script:lastPing).TotalSeconds -gt 180) { $listener.Stop(); return }
+  }
+  $ctx = $listener.EndGetContext($async)
+  try {
+    $path = $ctx.Request.Url.AbsolutePath
+    $hostOk = $ctx.Request.Url.Host -eq '127.0.0.1'
+    if (-not $hostOk) { Send-Text $ctx 'cấm' 'text/plain; charset=utf-8' 403; continue }
+    if ($path -eq '/api/ping') { $script:lastPing = Get-Date; $script:seenPing = $true; Send-Json $ctx @{ app = $true; version = (Get-LocalVer); token = $script:token }; continue }
+    if ($path -like '/api/*') {
+      if ($ctx.Request.Headers['X-KP-Token'] -ne $script:token) { Send-Text $ctx 'sai mã' 'text/plain; charset=utf-8' 403; continue }
+      if ($path -eq '/api/update' -and $ctx.Request.HttpMethod -eq 'POST') { Send-Json $ctx (Update-App); continue }
+      if ($path -eq '/api/he-thong') { Send-Text $ctx (Get-SystemInfo); continue }
+      if ($path -eq '/api/o-dia') { Send-Text $ctx ((ConvertTo-Json -InputObject @(Get-Disks) -Depth 4 -Compress)) 'application/json; charset=utf-8'; continue }
+      if ($path -eq '/api/doc') { $q = $ctx.Request.QueryString; Send-Bytes $ctx (Read-Raw ([string]$q['d']) ([int64]$q['off']) ([int]$q['len'])) 'application/octet-stream'; continue }
+      Send-Text $ctx 'không có' 'text/plain; charset=utf-8' 404; continue
+    }
+    $rel = if ($path -eq '/') { 'index.html' } else { $path.TrimStart('/') }
+    if ($rel -match '\.\.' -or $rel -match '[\\:]') { Send-Text $ctx 'cấm' 'text/plain; charset=utf-8' 403; continue }
+    $fp = Join-Path $www $rel; $ext = [IO.Path]::GetExtension($fp).ToLower()
+    if ((Test-Path $fp -PathType Leaf) -and $mime.ContainsKey($ext)) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($fp)) $mime[$ext] } else { Send-Text $ctx 'không thấy' 'text/plain; charset=utf-8' 404 }
+  } catch { try { Send-Text $ctx ('lỗi: ' + $_.Exception.Message) 'text/plain; charset=utf-8' 500 } catch { } }
+}

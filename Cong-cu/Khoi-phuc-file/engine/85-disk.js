@@ -1,0 +1,190 @@
+/* Ổ/ảnh ổ đã format hoặc file đã xóa: đọc bảng phân vùng, nhận biết hệ tệp, tìm lại TÊN + nội dung file cũ.
+   NTFS: quét bản ghi $MFT còn sót (kể cả sau format nhanh). FAT16/32: quét thư mục cũ (mục đã xóa 0xE5, có tên dài).
+   Chỉ ĐỌC (rd(offset,len) → Promise<Uint8Array>). Sau format nhanh dữ liệu thường còn nguyên nhưng danh sách file mới đã mất;
+   file có tên nằm ở phần MFT/thư mục cũ chưa bị ghi đè. Không đảm bảo: nơi đã ghi đè thì không còn. */
+(function (root) {
+'use strict'; var KP = root.KP, U = KP.util;
+var D = KP.disk = {};
+function u64(b, o) { return U.u32(b, o) + U.u32(b, o + 4) * 4294967296; }
+function i8(v) { return v > 127 ? v - 256 : v; }
+function u48(b, o) { return U.u32(b, o) + U.u16(b, o + 4) * 4294967296; }
+var PT = { 0x07: 'NTFS/exFAT', 0x0B: 'FAT32', 0x0C: 'FAT32 (LBA)', 0x0E: 'FAT16 (LBA)', 0x06: 'FAT16', 0x83: 'Linux', 0xEE: 'GPT bảo vệ', 0xAF: 'APFS/HFS+', 0x05: 'mở rộng', 0x0F: 'mở rộng (LBA)' };
+D.fsAt = function (b) { // b: ≥ 2 KB đầu của phân vùng
+  if (b.length < 512) return null;
+  var s3 = U.str(b, 3, 8);
+  if (s3 === 'NTFS    ') return 'ntfs'; if (s3 === 'EXFAT   ') return 'exfat';
+  if (b.length >= 1082 && U.u16(b, 1080) === 0xEF53) return 'ext';
+  if (U.str(b, 32, 4) === 'NXSB') return 'apfs';
+  if (b.length >= 1026 && (U.str(b, 1024, 2) === 'H+' || U.str(b, 1024, 2) === 'HX')) return 'hfs';
+  if (U.u16(b, 510) === 0xAA55 || U.u16(b, 510) === 0x55AA) { if (U.str(b, 82, 5) === 'FAT32') return 'fat32'; if (U.str(b, 54, 3) === 'FAT') return 'fat16'; }
+  return null;
+};
+D.parts = function (b) { // b: ≥ 34 sector đầu
+  var out = [], gpt = b.length >= 1024 && U.str(b, 512, 8) === 'EFI PART';
+  if (gpt) {
+    var ent = u64(b, 512 + 72), n = U.u32(b, 512 + 80), sz = U.u32(b, 512 + 84);
+    for (var i = 0; i < Math.min(n, 128); i++) { var o = ent * 512 + i * sz; if (o + 48 > b.length) break; var z = true; for (var k = 0; k < 16; k++) if (b[o + k]) z = false; if (z) continue; out.push({ tbl: 'GPT', start: u64(b, o + 32) * 512, size: (u64(b, o + 40) - u64(b, o + 32) + 1) * 512, loai: 'GPT' }); }
+    return { kieu: 'GPT', parts: out };
+  }
+  if (b.length >= 512 && U.u16(b, 510) === 0xAA55 || (b.length >= 512 && b[510] === 0x55 && b[511] === 0xAA)) {
+    for (var j = 0; j < 4; j++) { var q = 446 + j * 16, t = b[q + 4], st = U.u32(b, q + 8) * 512, ln = U.u32(b, q + 12) * 512; if (t && ln) out.push({ tbl: 'MBR', start: st, size: ln, loai: PT[t] || ('0x' + t.toString(16)), type: t }); }
+  }
+  return { kieu: out.length ? 'MBR' : null, parts: out };
+};
+function fixups(r, bps) { // áp dụng update sequence; trả false nếu sai
+  var uo = U.u16(r, 4), uc = U.u16(r, 6); if (uo < 42 || uc < 2 || uo + uc * 2 > r.length) return false;
+  for (var i = 1; i < uc; i++) { var e = i * (bps || 512) - 2; if (e + 2 > r.length) break; if (r[e] !== r[uo] || r[e + 1] !== r[uo + 1]) return false; r[e] = r[uo + 2 * i]; r[e + 1] = r[uo + 2 * i + 1]; }
+  return true;
+}
+function runs(b, o, end) {
+  var out = [], lcn = 0;
+  while (o < end && b[o]) { var ls = b[o] & 15, os = b[o] >> 4; o++; var len = 0, off = 0, i; for (i = 0; i < ls; i++) len += b[o + i] * Math.pow(256, i); o += ls; if (os) { for (i = 0; i < os; i++) off += b[o + i] * Math.pow(256, i); if (b[o + os - 1] & 0x80) off -= Math.pow(256, os); o += os; lcn += off; out.push({ lcn: lcn, len: len }); } else out.push({ lcn: -1, len: len }); }
+  return out;
+}
+function ntfsRecord(r, bps) {
+  if (U.str(r, 0, 4) !== 'FILE' || !fixups(r, bps)) return null;
+  var flags = U.u16(r, 22), ao = U.u16(r, 20), rec = { inuse: !!(flags & 1), dir: !!(flags & 2), no: U.u32(r, 44), name: null, parent: -1, size: -1, runs: null, res: null, ns: 9 };
+  var guard = 0;
+  while (ao + 8 < r.length && guard++ < 40) {
+    var t = U.u32(r, ao), l = U.u32(r, ao + 4); if (t === 0xFFFFFFFF || l < 16 || ao + l > r.length) break;
+    if (t === 0x30 && !r[ao + 8]) { var c = ao + U.u16(r, ao + 20), ns = r[c + 65]; if (ns !== 2 && (rec.ns === 9 || ns === 1 || (ns === 3) || rec.ns === 2)) { rec.name = U.utf16le(r, c + 66, r[c + 64] * 2); rec.parent = u48(r, c); rec.ns = ns; } else if (rec.name === null) { rec.name = U.utf16le(r, c + 66, r[c + 64] * 2); rec.parent = u48(r, c); rec.ns = ns; } }
+    if (t === 0x80 && r[ao + 9] === 0) { // $DATA không tên
+      if (!r[ao + 8]) { var cl = U.u32(r, ao + 16), co = ao + U.u16(r, ao + 20); rec.size = cl; rec.res = r.subarray(co, co + cl); }
+      else { rec.size = u64(r, ao + 48); rec.runs = runs(r, ao + U.u16(r, ao + 32), ao + l); }
+    }
+    ao += l;
+  }
+  return rec;
+}
+function readAll(rd, off, len) { var CH = 8 * 1048576, parts = [], p = 0; return (function nx() { if (p >= len) { var o = new Uint8Array(len), q = 0; parts.forEach(function (x) { o.set(x, q); q += x.length; }); return Promise.resolve(o); } var n = Math.min(CH, len - p); return rd(off + p, n).then(function (x) { parts.push(x); p += n; return nx(); }); })(); }
+D.extract = function (rd, e) {
+  if (e.res) return Promise.resolve(U.copy(e.res));
+  if (e.kind === 'ntfs') { var out = new Uint8Array(Math.min(e.size, 2e9)), pos = 0, i = 0; return (function nx() { if (i >= e.runs.length || pos >= out.length) return Promise.resolve(out); var r = e.runs[i++], bytes = Math.min(r.len * e.cb, out.length - pos); if (r.lcn < 0) { pos += bytes; return nx(); } return readAll(rd, e.base + r.lcn * e.cb, bytes).then(function (x) { out.set(x, pos); pos += bytes; return nx(); }); })(); }
+  if (e.kind === 'fat') return readAll(rd, e.off, Math.min(e.size, 2e9)); // giả định liền khối
+  return Promise.reject(new Error('không rõ cách đọc'));
+};
+/* ---- NTFS ---- */
+function scanNtfs(rd, base, size, boot, onP, st) {
+  var bps = U.u16(boot, 11), spc = boot[13], cb = bps * spc, mft = u64(boot, 0x30), cpr = i8(boot[0x40]), rs = cpr > 0 ? cpr * cb : (1 << -cpr);
+  if (!bps || !spc || !rs || rs > 4096 || mft <= 0) return Promise.resolve({ loi: 'tham số NTFS không hợp lý' });
+  var from = base + mft * cb, span = Math.min(size - (from), 1 << 30), CH = 8 * 1048576, ents = {}, all = [], pos = 0, seen = 0, miss = 0;
+  return (function nx() {
+    if (pos >= span || (st.stop && st.stop())) return Promise.resolve({ ents: all, cb: cb, rs: rs, mft: from });
+    var n = Math.min(CH, span - pos); onP && onP((base + pos) / size, 'Quét MFT NTFS… ' + Math.round(100 * pos / span) + '%');
+    return rd(from + pos, n).then(function (buf) {
+      var any = 0;
+      for (var o = 0; o + rs <= buf.length; o += rs) {
+        if (buf[o] !== 0x46 || buf[o + 1] !== 0x49 || buf[o + 2] !== 0x4C || buf[o + 3] !== 0x45) continue;
+        var rec = ntfsRecord(U.copy(buf.subarray(o, o + rs)), 512); if (!rec) continue; any++;
+        if (rec.name && rec.no >= 16 && rec.name.charAt(0) !== '$') { rec.kind = 'ntfs'; rec.cb = cb; rec.base = base; ents[rec.no] = rec; all.push(rec); }
+        else if (rec.no === 5) ents[5] = rec;
+      }
+      seen += any; miss = any ? 0 : miss + 1; pos += n; if (miss >= 16 && seen > 0) pos = span; // 128 MB liên tiếp không còn bản ghi
+      return nx();
+    });
+  })().then(function (r) {
+    if (!r.ents) return r;
+    r.ents.forEach(function (e) { var p = [], cur = e, g = 0; while (cur && g++ < 30) { p.unshift(cur.name); cur = ents[cur.parent]; if (cur && cur.no === 5) break; } e.path = p.join('/'); e.ok = e.parent >= 0; });
+    return r;
+  });
+}
+/* ---- FAT ---- */
+function lfnChars(e) { var s = ''; [[1, 5], [14, 6], [28, 2]].forEach(function (g) { for (var i = 0; i < g[1]; i++) { var c = U.u16(e, g[0] + i * 2); if (c === 0 || c === 0xFFFF) return; s += String.fromCharCode(c); } }); return s; }
+function scanFat(rd, base, size, boot, kind, onP, st) {
+  var bps = U.u16(boot, 11), spc = boot[13], rsv = U.u16(boot, 14), nf = boot[16], rootEnt = U.u16(boot, 17), ts = U.u16(boot, 19) || U.u32(boot, 32), fsz = U.u16(boot, 22) || U.u32(boot, 36);
+  if (!bps || !spc || !nf || !ts) return Promise.resolve({ loi: 'tham số FAT không hợp lý' });
+  var cb = bps * spc, rootSec = Math.ceil(rootEnt * 32 / bps), dataSec = rsv + nf * fsz + rootSec, clusters = Math.floor((ts - dataSec) / spc), dataOff = base + dataSec * bps, ents = [];
+  var limit = Math.min(clusters * cb, size - (dataOff - base), 4 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0;
+  function dirEntries(buf, clusterOff, isRootFixed) {
+    var lfn = [], lfnSum = -1;
+    for (var o = 0; o + 32 <= buf.length; o += 32) {
+      var e = buf.subarray(o, o + 32), f = e[0]; if (f === 0 && !lfn.length) continue;
+      var at = e[11]; if (at === 0x0F) { lfn.unshift(lfnChars(e)); lfnSum = e[13]; continue; }
+      if (f === 0 || (at & 0x08) || (e[0] === 0x2E)) { lfn = []; continue; }
+      var del = f === 0xE5, nm = U.str(e, 0, 8).replace(/\s+$/, ''), ex = U.str(e, 8, 3).replace(/\s+$/, ''); if (del) nm = '_' + nm.slice(1);
+      var okc = /^[\x20-\x7E\u0080-\u00FF]{1,8}$/.test(nm.replace(/_/g, 'a')) && /^[\x20-\x7E]{0,3}$/.test(ex);
+      var cl = (U.u16(e, 20) << 16) | U.u16(e, 26), sz = U.u32(e, 28), isDir = !!(at & 0x10), long = lfn.join('');
+      var sum = 0; for (var q = 0; q < 11; q++) sum = (((sum & 1) << 7) + (sum >> 1) + e[q]) & 255; if (long && del) { var okc2 = false; for (var cc = 0x20; cc < 0x7F && !okc2; cc++) { var s2 = 0; for (var q2 = 0; q2 < 11; q2++) s2 = (((s2 & 1) << 7) + (s2 >> 1) + (q2 ? e[q2] : cc)) & 255; if (s2 === lfnSum) { okc2 = true; if (!/\.\w{1,4}$/.test(long)) long = long; } } if (!okc2) long = ''; } else if (long && sum !== lfnSum) long = '';
+      lfn = [];
+      if (!okc || cl < 2 || cl >= clusters + 2 || isDir) continue; if (!isDir && (sz === 0 || sz > (clusters - cl + 2) * cb)) continue;
+      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
+    }
+  }
+  function looksDir(cl) {
+    var good = 0, lim = Math.min(cl.length, 8 * 32);
+    for (var q = 0; q < lim; q += 32) {
+      var f = cl[q], at = cl[q + 11]; if (f === 0 && at === 0) continue;
+      if ((at & 0xC0) || (at !== 0x0F && f !== 0xE5 && f < 0x20 && f !== 0x05) || (at === 0x0F && f !== 0xE5 && (f & 0x3F) > 0x14 || (at === 0x0F && f === 0))) return false;
+      if (at === 0x0F) { if (cl[q + 12] !== 0 || cl[q + 26] || cl[q + 27]) return false; good++; continue; }
+      var okn = true; for (var k = 0; k < 11; k++) { var ch = cl[q + k]; if (ch < 0x20 && !(k === 0 && (f === 0x05)) || ch === 0x7F || ch === 0x22 || ch === 0x2A || ch === 0x2F || ch === 0x3A || ch === 0x3C || ch === 0x3E || ch === 0x3F || ch === 0x5C || ch === 0x7C) okn = false; }
+      if (!okn) return false;
+      var cl2 = (U.u16(cl, q + 20) << 16) | U.u16(cl, q + 26); if (!(cl2 === 0 || cl2 >= 2 && cl2 < clusters + 2) || U.u32(cl, q + 28) > 4294967000) return false; good++;
+    }
+    return good >= 2;
+  }
+  return (function nx() {
+    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục FAT cũ… ' + Math.round(100 * pos / limit) + '%');
+    return rd(dataOff + pos, n).then(function (buf) {
+      for (var c = 0; c + cb <= buf.length; c += cb) { if (looksDir(buf.subarray(c, c + cb))) dirEntries(buf.subarray(c, c + cb)); }
+      pos += n; return nx();
+    });
+  })();
+}
+/* ---- exFAT ---- */
+function scanExfat(rd, base, size, boot, onP, st) {
+  var bps = 1 << boot[108], cb = bps * (1 << boot[109]), heap = U.u32(boot, 88), count = U.u32(boot, 92);
+  if (boot[108] < 9 || boot[108] > 12 || boot[109] > 25 || !heap || !count) return Promise.resolve({ loi: 'tham số exFAT không hợp lý' });
+  var heapOff = base + heap * bps, limit = Math.min(count * cb, size - (heapOff - base), 8 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0, ents = [];
+  return (function nx() {
+    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục exFAT cũ… ' + Math.round(100 * pos / limit) + '%');
+    return rd(heapOff + pos, n).then(function (buf) {
+      for (var o = 0; o + 64 <= buf.length; o += 32) {
+        var t = buf[o]; if (t !== 0x85 && t !== 0x05) continue; var sec = buf[o + 1]; if (sec < 2 || sec > 18 || (buf[o + 32] !== 0xC0 && buf[o + 32] !== 0x40)) continue;
+        if (U.u16(buf, o + 4) & 0x10) continue; // thư mục
+        var nl = buf[o + 32 + 3], fl = buf[o + 32 + 1], cl = U.u32(buf, o + 32 + 20), dl = u64(buf, o + 32 + 24), vdl = u64(buf, o + 32 + 8);
+        if (!nl || cl < 2 || cl >= count + 2 || !dl || dl > (count - cl + 2) * cb || vdl > dl) continue;
+        var nm = ''; for (var k = 2; k <= sec && o + 32 * (k + 1) <= buf.length; k++) { var q = o + 32 * k, tt = buf[q]; if (tt !== 0xC1 && tt !== 0x41) break; for (var c = 0; c < 15; c++) { var ch = U.u16(buf, q + 2 + c * 2); if (!ch) break; nm += String.fromCharCode(ch); } }
+        nm = nm.slice(0, nl); if (nm.length < 1 || /[\x00-\x1F]/.test(nm)) continue;
+        ents.push({ kind: 'fat', name: nm, path: nm, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
+      }
+      pos += n; return nx();
+    });
+  })();
+}
+/* ---- tổng hợp ---- */
+D.survey = function (rd, size, opts) {
+  opts = opts || {}; var st = { stop: opts.stop }, rep = { size: size, parts: [], ghi: [], ents: [], fsTen: {} };
+  return rd(0, Math.min(size, 65536)).then(function (head) {
+    var P = D.parts(head), cands = [];
+    var fs0 = D.fsAt(head); if (fs0 && !P.parts.length) cands.push({ start: 0, size: size, loai: 'không có bảng phân vùng (cả ổ là 1 hệ tệp)' });
+    else if (fs0 && P.kieu !== 'GPT') { /* bảng MBR trống nhưng đầu có hệ tệp */ cands.push({ start: 0, size: size, loai: 'đầu ổ có hệ tệp' }); }
+    P.parts.forEach(function (p) { if (p.type !== 0xEE && p.type !== 0x05 && p.type !== 0x0F) cands.push(p); });
+    rep.kieuBang = P.kieu;
+    var probe = cands.length ? Promise.resolve() : (function () { // bảng phân vùng mất: dò chữ ký hệ tệp ở các mốc thường gặp (63 sector, mỗi 1 MiB)
+      var offs = [63 * 512], top = Math.min(size, 4 * 1073741824); for (var o = 1048576; o < top; o += 1048576) offs.push(o);
+      var i = 0; return (function nx() { if (i >= offs.length || (st.stop && st.stop())) return Promise.resolve(); var o2 = offs[i++]; if (opts.onProg && i % 64 === 0) opts.onProg(o2 / size, 'Dò phân vùng bị mất… ' + U.fmtSize(o2)); return rd(o2, 4096).then(function (bb) { var f = D.fsAt(bb); if (f && f !== 'ext') cands.push({ start: o2, size: size - o2, loai: 'dò lại từ chữ ký (bảng phân vùng đã mất)' }); return nx(); }); })();
+    })();
+    return probe.then(function () { return finish(); });
+    function finish() {
+    if (!cands.length) { rep.ghi.push('Không thấy bảng phân vùng hay hệ tệp hợp lệ ở đầu ổ: có thể bị xóa/ghi đè (format sang kiểu khác, xóa phân vùng) hoặc đây không phải ảnh ổ. Dùng chế độ "Cắt tìm theo nội dung" (carving) để tìm file; hoặc TestDisk/DiskGenius để dò lại phân vùng.'); return rep; }
+    return cands.reduce(function (pr, p) { return pr.then(function () {
+      return rd(p.start, 4096).then(function (bb) {
+        var fs = D.fsAt(bb); p.fs = fs; rep.parts.push(p);
+        if (!fs) { rep.ghi.push('Phân vùng tại ' + U.fmtSize(p.start) + ' (' + p.loai + ') không có chữ ký hệ tệp: đã bị format kiểu khác hoặc ghi đè phần đầu.'); return; }
+        rep.ghi.push('Phân vùng tại ' + U.fmtSize(p.start) + ': hệ tệp ' + fs.toUpperCase() + ', ' + U.fmtSize(p.size) + '.');
+        var job = fs === 'ntfs' ? scanNtfs(rd, p.start, size, bb, opts.onProg, st) : (fs === 'fat32' || fs === 'fat16') ? scanFat(rd, p.start, size, bb, fs, opts.onProg, st) : fs === 'exfat' ? scanExfat(rd, p.start, size, bb, opts.onProg, st) : null;
+        if (!job) { rep.ghi.push('Hệ tệp ' + fs.toUpperCase() + ': chưa đọc tên file đã xóa, chỉ dùng được "Cắt tìm theo nội dung".'); return; }
+        return job.then(function (r) { if (r.loi) { rep.ghi.push(r.loi); return; } r.ents.forEach(function (e) { e.phan = p; rep.ents.push(e); }); rep.ghi.push('  → thấy ' + r.ents.length + ' file có tên ở phần ' + (fs === 'ntfs' ? 'MFT' : 'thư mục') + ' cũ (kể cả đã xóa/đã bị format).'); });
+      });
+    }); }, Promise.resolve()).then(function () {
+      rep.ents = rep.ents.filter(function (e) { return !e.dir && e.size > 0; }); var live = rep.ents.filter(function (e) { return e.inuse; }).length; rep.dem = { tong: rep.ents.length, daXoa: rep.ents.length - live, conGhi: live };
+      return rep;
+    });
+    }
+  });
+};
+D.nodeReader = function (buf) { return function (o, n) { return Promise.resolve(new Uint8Array(buf.buffer, buf.byteOffset + Math.min(o, buf.length), Math.max(0, Math.min(n, buf.length - o)))); }; };
+D.fileReader = function (f) { return function (o, n) { return f.slice(o, o + n).arrayBuffer().then(function (x) { return new Uint8Array(x); }); }; };
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
