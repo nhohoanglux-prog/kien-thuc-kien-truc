@@ -290,13 +290,29 @@ KP.mountUI = function (el, opts) {
     foot.appendChild(h('button', { 'class': 'btn', text: 'Chọn mọi file cần sửa', onclick: function () { st.items.forEach(function (i) { if (i.a && (i.a.suckhoe === 'hong' || i.a.suckhoe === 'nhe') && i.rep && i.rep.length) st.sel[i.id] = 1; }); render(); } }));
     foot.appendChild(h('span', { 'class': 'sp note', text: n + ' file trong danh sách khôi phục' }));
     if (st.busy || running) foot.appendChild(h('button', { 'class': 'btn', text: 'Dừng', onclick: function () { st.stop = true; } }));
+    foot.appendChild(h('label', { 'class': 'note', title: 'Bật: file khôi phục nằm đúng thư mục và tên của file gốc (bản gốc, bản phụ, báo cáo nằm trong các thư mục bắt đầu bằng dấu gạch dưới). Tắt: gom theo trạng thái (khoi-phuc/, file-tot/…).' }, [h('input', { type: 'checkbox', checked: st.giuCauTruc !== false, onchange: function (e) { st.giuCauTruc = !!e.target.checked; } }), document.createTextNode(' Giữ đúng cấu trúc thư mục gốc')]));
     foot.appendChild(h('button', { 'class': 'btn pri', disabled: !n, text: 'Lưu vào thư mục…', onclick: saveSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !n, text: 'Tải 1 gói .zip', onclick: zipSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !st.items.length, text: 'Báo cáo tổng (.md)', onclick: function () { download('bao-cao-tong.md', U.utf8(summaryMd())); } }));
   }
   function summaryMd() { var sv = surveyWarn(), L = ['# Báo cáo tổng – Khôi phục file', '', 'Công cụ ' + KP.VERSION + ' · ' + new Date().toLocaleString('vi-VN') + ' · ' + st.items.length + ' file', '', sv.alarm ? '> **CẢNH BÁO RANSOMWARE:** ' + sv.rn + '/' + sv.n + ' file có dấu hiệu bị mã hóa. Ngắt mạng, ngừng ghi lên ổ, làm theo hướng dẫn trong từng file.' : '', sv.zero ? '> Có ' + sv.zero + ' file toàn số 0 / 0 KB (không còn dữ liệu trong file đó).' : '', '', '| File | Loại thật | Cỡ | Tình trạng | Cứu ước tính | Bản khôi phục |', '|---|---|---|---|---|---|']; st.items.forEach(function (i) { var a = i.a; L.push('| ' + i.name + ' | ' + (a ? a.nhan : '?') + ' | ' + U.fmtSize(i.size) + ' | ' + (a ? LABEL[a.suckhoe] : '?') + ' | ' + (i.score !== undefined ? i.score + '%' : '') + ' | ' + (i.rep || []).map(function (o) { return o.name; }).join(', ') + ' |'); }); L.push('', 'File gốc không bị ghi/sửa. Độ tin cậy là ước lượng của công cụ.'); return L.join('\n'); }
   function chosen() { return st.items.filter(function (i) { return st.sel[i.id]; }); }
+  /* Bố cục GIỮ ĐÚNG CẤU TRÚC GỐC: file khôi phục nằm đúng thư mục + tên của file gốc; bản gốc, file phụ và báo cáo đi vào thư mục gạch dưới ở gốc gói để không lẫn vào cây */
+  function packTree(it, cb) {
+    it.read().then(function (b) {
+      var nm = it.name.replace(/^\[đã xóa\] /, ''), tim = /^tim-duoc-/.test(U.baseOf(nm)), dir = tim ? '_khong-ro-vi-tri/' : (nm.indexOf('/') >= 0 ? nm.replace(/\/[^\/]*$/, '/') : ''), base = U.baseOf(nm), files = [], rep = it.rep || [];
+      if (rep.length) {
+        var best = rep.slice().sort(function (x, y) { return y.tin - x.tin; })[0], be = (/\.([^.]+)$/.exec(best.name) || [0, ''])[1], oe = (/\.([^.]+)$/.exec(base) || [0, ''])[1], keep = !be || be.toLowerCase() === oe.toLowerCase() ? base : U.stem(base) + '.' + be;
+        files.push({ path: dir + keep, bytes: best.bytes, note: 'bản khôi phục tốt nhất, đặt đúng vị trí gốc' });
+        files.push({ path: '_goc-nguyen-trang/' + dir + base, bytes: b });
+        rep.forEach(function (o) { if (o !== best) files.push({ path: '_ban-phu/' + dir + o.name, bytes: o.bytes }); });
+      } else files.push({ path: dir + base, bytes: b });
+      if (it.a) files.push({ path: '_bao-cao/' + dir + base + '.bao-cao.md', bytes: U.utf8(KP.report(it.a, Object.assign(rep.slice(), { actions: it.actions || [], partial: it.partial }))) });
+      cb(files);
+    });
+  }
   function packFor(it, cb) { // [{path, bytes}]
+    if (st.giuCauTruc !== false) return packTree(it, cb);
     var files = []; it.read().then(function (b) {
       var base = U.baseOf(it.name), dir = (it.name.indexOf('/') >= 0 ? it.name.replace(/\/[^\/]*$/, '/') : '');
       if (it.rep && it.rep.length) { files.push({ path: 'goc-nguyen-trang/' + dir + base, bytes: b, note: 'bản sao nguyên trạng của file gốc' }); it.rep.forEach(function (o) { files.push({ path: 'khoi-phuc/' + dir + o.name, bytes: o.bytes }); }); } else files.push({ path: (it.a && it.a.suckhoe === 'tot' ? 'file-tot/' : 'khong-sua-duoc/') + dir + base, bytes: b });

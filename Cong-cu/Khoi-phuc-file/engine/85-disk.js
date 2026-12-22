@@ -97,7 +97,8 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
   if (!bps || !spc || !nf || !ts) return Promise.resolve({ loi: 'tham số FAT không hợp lý' });
   var cb = bps * spc, rootSec = Math.ceil(rootEnt * 32 / bps), dataSec = rsv + nf * fsz + rootSec, clusters = Math.floor((ts - dataSec) / spc), dataOff = base + dataSec * bps, ents = [];
   var limit = Math.min(clusters * cb, size - (dataOff - base), 4 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0;
-  function dirEntries(buf, clusterOff, isRootFixed) {
+  var dirs = {}; // cụm thư mục -> {name, parent}: dựng lại đường dẫn thư mục cho file còn thấy tên
+  function dirEntries(buf, curCl, isRootFixed) {
     var lfn = [], lfnSum = -1;
     for (var o = 0; o + 32 <= buf.length; o += 32) {
       var e = buf.subarray(o, o + 32), f = e[0]; if (f === 0 && !lfn.length) continue;
@@ -108,8 +109,9 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
       var cl = (U.u16(e, 20) << 16) | U.u16(e, 26), sz = U.u32(e, 28), isDir = !!(at & 0x10), long = lfn.join('');
       var sum = 0; for (var q = 0; q < 11; q++) sum = (((sum & 1) << 7) + (sum >> 1) + e[q]) & 255; if (long && del) { var okc2 = false; for (var cc = 0x20; cc < 0x7F && !okc2; cc++) { var s2 = 0; for (var q2 = 0; q2 < 11; q2++) s2 = (((s2 & 1) << 7) + (s2 >> 1) + (q2 ? e[q2] : cc)) & 255; if (s2 === lfnSum) { okc2 = true; if (!/\.\w{1,4}$/.test(long)) long = long; } } if (!okc2) long = ''; } else if (long && sum !== lfnSum) long = '';
       lfn = [];
+      if (isDir && okc && cl >= 2 && cl < clusters + 2 && curCl >= 2 && !dirs[cl]) dirs[cl] = { name: long || (nm + (ex ? '.' + ex : '')), parent: curCl };
       if (!okc || cl < 2 || cl >= clusters + 2 || isDir) continue; if (!isDir && (sz === 0 || sz > (clusters - cl + 2) * cb)) continue;
-      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
+      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), dirCl: curCl, size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
     }
   }
   function looksDir(cl) {
@@ -125,10 +127,10 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
     return good >= 2;
   }
   return (function nx() {
-    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    if (pos >= limit || (st.stop && st.stop())) { ents.forEach(function (en) { var a = [], cur = en.dirCl, g = 0; while (cur && dirs[cur] && g++ < 24) { a.unshift(dirs[cur].name); cur = dirs[cur].parent; } if (a.length) en.path = a.join('/') + '/' + en.name; }); return Promise.resolve({ ents: ents, cb: cb }); }
     var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục FAT cũ… ' + Math.round(100 * pos / limit) + '%');
     return rd(dataOff + pos, n).then(function (buf) {
-      for (var c = 0; c + cb <= buf.length; c += cb) { if (looksDir(buf.subarray(c, c + cb))) dirEntries(buf.subarray(c, c + cb)); }
+      for (var c = 0; c + cb <= buf.length; c += cb) { if (looksDir(buf.subarray(c, c + cb))) dirEntries(buf.subarray(c, c + cb), (pos + c) / cb + 2); }
       pos += n; return nx();
     });
   })();
@@ -137,19 +139,20 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
 function scanExfat(rd, base, size, boot, onP, st) {
   var bps = 1 << boot[108], cb = bps * (1 << boot[109]), heap = U.u32(boot, 88), count = U.u32(boot, 92);
   if (boot[108] < 9 || boot[108] > 12 || boot[109] > 25 || !heap || !count) return Promise.resolve({ loi: 'tham số exFAT không hợp lý' });
-  var heapOff = base + heap * bps, limit = Math.min(count * cb, size - (heapOff - base), 8 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0, ents = [];
+  var heapOff = base + heap * bps, limit = Math.min(count * cb, size - (heapOff - base), 8 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0, ents = [], dirs = {};
   return (function nx() {
-    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    if (pos >= limit || (st.stop && st.stop())) { ents.forEach(function (en) { var a = [], cur = en.dirCl, g = 0; while (cur && dirs[cur] && g++ < 24) { a.unshift(dirs[cur].name); cur = dirs[cur].parent; } if (a.length) en.path = a.join('/') + '/' + en.name; }); return Promise.resolve({ ents: ents, cb: cb }); }
     var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục exFAT cũ… ' + Math.round(100 * pos / limit) + '%');
     return rd(heapOff + pos, n).then(function (buf) {
       for (var o = 0; o + 64 <= buf.length; o += 32) {
         var t = buf[o]; if (t !== 0x85 && t !== 0x05) continue; var sec = buf[o + 1]; if (sec < 2 || sec > 18 || (buf[o + 32] !== 0xC0 && buf[o + 32] !== 0x40)) continue;
-        if (U.u16(buf, o + 4) & 0x10) continue; // thư mục
+        var isD = !!(U.u16(buf, o + 4) & 0x10), curCl = Math.floor((pos + o) / cb) + 2;
         var nl = buf[o + 32 + 3], fl = buf[o + 32 + 1], cl = U.u32(buf, o + 32 + 20), dl = u64(buf, o + 32 + 24), vdl = u64(buf, o + 32 + 8);
         if (!nl || cl < 2 || cl >= count + 2 || !dl || dl > (count - cl + 2) * cb || vdl > dl) continue;
         var nm = ''; for (var k = 2; k <= sec && o + 32 * (k + 1) <= buf.length; k++) { var q = o + 32 * k, tt = buf[q]; if (tt !== 0xC1 && tt !== 0x41) break; for (var c = 0; c < 15; c++) { var ch = U.u16(buf, q + 2 + c * 2); if (!ch) break; nm += String.fromCharCode(ch); } }
         nm = nm.slice(0, nl); if (nm.length < 1 || /[\x00-\x1F]/.test(nm)) continue;
-        ents.push({ kind: 'fat', name: nm, path: nm, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
+        if (isD) { if (!dirs[cl]) dirs[cl] = { name: nm, parent: curCl }; continue; }
+        ents.push({ kind: 'fat', name: nm, path: nm, dirCl: curCl, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
       }
       pos += n; return nx();
     });

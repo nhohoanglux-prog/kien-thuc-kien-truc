@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.38 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.39 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.38';
+KP.VERSION = '0.2.39';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -2165,7 +2165,8 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
   if (!bps || !spc || !nf || !ts) return Promise.resolve({ loi: 'tham số FAT không hợp lý' });
   var cb = bps * spc, rootSec = Math.ceil(rootEnt * 32 / bps), dataSec = rsv + nf * fsz + rootSec, clusters = Math.floor((ts - dataSec) / spc), dataOff = base + dataSec * bps, ents = [];
   var limit = Math.min(clusters * cb, size - (dataOff - base), 4 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0;
-  function dirEntries(buf, clusterOff, isRootFixed) {
+  var dirs = {}; // cụm thư mục -> {name, parent}: dựng lại đường dẫn thư mục cho file còn thấy tên
+  function dirEntries(buf, curCl, isRootFixed) {
     var lfn = [], lfnSum = -1;
     for (var o = 0; o + 32 <= buf.length; o += 32) {
       var e = buf.subarray(o, o + 32), f = e[0]; if (f === 0 && !lfn.length) continue;
@@ -2176,8 +2177,9 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
       var cl = (U.u16(e, 20) << 16) | U.u16(e, 26), sz = U.u32(e, 28), isDir = !!(at & 0x10), long = lfn.join('');
       var sum = 0; for (var q = 0; q < 11; q++) sum = (((sum & 1) << 7) + (sum >> 1) + e[q]) & 255; if (long && del) { var okc2 = false; for (var cc = 0x20; cc < 0x7F && !okc2; cc++) { var s2 = 0; for (var q2 = 0; q2 < 11; q2++) s2 = (((s2 & 1) << 7) + (s2 >> 1) + (q2 ? e[q2] : cc)) & 255; if (s2 === lfnSum) { okc2 = true; if (!/\.\w{1,4}$/.test(long)) long = long; } } if (!okc2) long = ''; } else if (long && sum !== lfnSum) long = '';
       lfn = [];
+      if (isDir && okc && cl >= 2 && cl < clusters + 2 && curCl >= 2 && !dirs[cl]) dirs[cl] = { name: long || (nm + (ex ? '.' + ex : '')), parent: curCl };
       if (!okc || cl < 2 || cl >= clusters + 2 || isDir) continue; if (!isDir && (sz === 0 || sz > (clusters - cl + 2) * cb)) continue;
-      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
+      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), dirCl: curCl, size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
     }
   }
   function looksDir(cl) {
@@ -2193,10 +2195,10 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
     return good >= 2;
   }
   return (function nx() {
-    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    if (pos >= limit || (st.stop && st.stop())) { ents.forEach(function (en) { var a = [], cur = en.dirCl, g = 0; while (cur && dirs[cur] && g++ < 24) { a.unshift(dirs[cur].name); cur = dirs[cur].parent; } if (a.length) en.path = a.join('/') + '/' + en.name; }); return Promise.resolve({ ents: ents, cb: cb }); }
     var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục FAT cũ… ' + Math.round(100 * pos / limit) + '%');
     return rd(dataOff + pos, n).then(function (buf) {
-      for (var c = 0; c + cb <= buf.length; c += cb) { if (looksDir(buf.subarray(c, c + cb))) dirEntries(buf.subarray(c, c + cb)); }
+      for (var c = 0; c + cb <= buf.length; c += cb) { if (looksDir(buf.subarray(c, c + cb))) dirEntries(buf.subarray(c, c + cb), (pos + c) / cb + 2); }
       pos += n; return nx();
     });
   })();
@@ -2205,19 +2207,20 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
 function scanExfat(rd, base, size, boot, onP, st) {
   var bps = 1 << boot[108], cb = bps * (1 << boot[109]), heap = U.u32(boot, 88), count = U.u32(boot, 92);
   if (boot[108] < 9 || boot[108] > 12 || boot[109] > 25 || !heap || !count) return Promise.resolve({ loi: 'tham số exFAT không hợp lý' });
-  var heapOff = base + heap * bps, limit = Math.min(count * cb, size - (heapOff - base), 8 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0, ents = [];
+  var heapOff = base + heap * bps, limit = Math.min(count * cb, size - (heapOff - base), 8 * 1073741824), CH = Math.max(cb, Math.floor(8 * 1048576 / cb) * cb), pos = 0, ents = [], dirs = {};
   return (function nx() {
-    if (pos >= limit || (st.stop && st.stop())) return Promise.resolve({ ents: ents, cb: cb });
+    if (pos >= limit || (st.stop && st.stop())) { ents.forEach(function (en) { var a = [], cur = en.dirCl, g = 0; while (cur && dirs[cur] && g++ < 24) { a.unshift(dirs[cur].name); cur = dirs[cur].parent; } if (a.length) en.path = a.join('/') + '/' + en.name; }); return Promise.resolve({ ents: ents, cb: cb }); }
     var n = Math.min(CH, limit - pos); onP && onP((base + pos) / size, 'Quét thư mục exFAT cũ… ' + Math.round(100 * pos / limit) + '%');
     return rd(heapOff + pos, n).then(function (buf) {
       for (var o = 0; o + 64 <= buf.length; o += 32) {
         var t = buf[o]; if (t !== 0x85 && t !== 0x05) continue; var sec = buf[o + 1]; if (sec < 2 || sec > 18 || (buf[o + 32] !== 0xC0 && buf[o + 32] !== 0x40)) continue;
-        if (U.u16(buf, o + 4) & 0x10) continue; // thư mục
+        var isD = !!(U.u16(buf, o + 4) & 0x10), curCl = Math.floor((pos + o) / cb) + 2;
         var nl = buf[o + 32 + 3], fl = buf[o + 32 + 1], cl = U.u32(buf, o + 32 + 20), dl = u64(buf, o + 32 + 24), vdl = u64(buf, o + 32 + 8);
         if (!nl || cl < 2 || cl >= count + 2 || !dl || dl > (count - cl + 2) * cb || vdl > dl) continue;
         var nm = ''; for (var k = 2; k <= sec && o + 32 * (k + 1) <= buf.length; k++) { var q = o + 32 * k, tt = buf[q]; if (tt !== 0xC1 && tt !== 0x41) break; for (var c = 0; c < 15; c++) { var ch = U.u16(buf, q + 2 + c * 2); if (!ch) break; nm += String.fromCharCode(ch); } }
         nm = nm.slice(0, nl); if (nm.length < 1 || /[\x00-\x1F]/.test(nm)) continue;
-        ents.push({ kind: 'fat', name: nm, path: nm, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
+        if (isD) { if (!dirs[cl]) dirs[cl] = { name: nm, parent: curCl }; continue; }
+        ents.push({ kind: 'fat', name: nm, path: nm, dirCl: curCl, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
       }
       pos += n; return nx();
     });
@@ -2315,6 +2318,76 @@ D.survey = function (rd, size, opts) {
 };
 D.nodeReader = function (buf) { return function (o, n) { return Promise.resolve(new Uint8Array(buf.buffer, buf.byteOffset + Math.min(o, buf.length), Math.max(0, Math.min(n, buf.length - o)))); }; };
 D.fileReader = function (f) { return function (o, n) { return f.slice(o, o + n).arrayBuffer().then(function (x) { return new Uint8Array(x); }); }; };
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+/* Dự phòng theo ĐUÔI tên file: gợi ý nơi có thể còn bản tốt (bản tự lưu, file tạm, bản sao lưu, thư mục AutoSave...).
+   Chỉ đọc TÊN file, không mở file, không ghi gì. Nguồn: kinh nghiệm chung về các phần mềm (suy luận của Claude,
+   đường dẫn có thể khác theo phiên bản và cài đặt; cần kiểm trên máy khách thật).
+   shortcut: không kiểm xem bản dự phòng có thật trên máy hay không; chỉ nêu nơi nên tìm. */
+(function (root) {
+'use strict';
+var KP = root.KP = root.KP || {};
+
+/* Gợi ý chung cho mọi loại (Windows và Mac), luôn đặt sau gợi ý riêng của đuôi */
+var CHUNG = [
+  'Windows: chuột phải thư mục chứa file → Properties → Previous Versions (nếu đã bật Protection), hoặc File History nếu đã bật.',
+  'Thùng rác; lịch sử phiên bản đám mây (OneDrive / Google Drive / Dropbox: "Version history"). Mac: Time Machine hoặc tính năng Versions của macOS.'
+];
+
+/* Mỗi nhóm: danh sách đuôi và hàm sinh gợi ý (nhận tên đầy đủ, phần gốc không đuôi, đuôi viết thường) */
+var NHOM = [
+  { duoi: ['docx', 'doc', 'docm', 'dotx', 'dot'], goiY: function (ten) {
+    return ['Word: file ẩn "~$' + ten + '" cùng thư mục (thường chỉ là file khóa, không phải bản sao; thử mở nếu vẫn có nội dung).',
+      'Word: bản tự khôi phục .asd / .wbk trong %AppData%\\Microsoft\\Word (Tệp → Thông tin → Quản lý tài liệu → Khôi phục tài liệu chưa lưu).'];
+  } },
+  { duoi: ['xlsx', 'xls', 'xlsm', 'xlsb'], goiY: function (ten) {
+    return ['Excel: bản tự khôi phục .xar và file tạm .tmp trong %AppData%\\Microsoft\\Excel hoặc thư mục AutoRecover (Tệp → Thông tin → Quản lý sổ làm việc → Khôi phục sổ làm việc chưa lưu).',
+      'Excel: tìm file "~$' + ten + '" cùng thư mục (thường chỉ là file khóa).'];
+  } },
+  { duoi: ['pptx', 'ppt', 'pptm', 'potx'], goiY: function (ten) {
+    return ['PowerPoint: file tạm .tmp và thư mục AutoRecover trong %AppData%\\Microsoft\\PowerPoint (Tệp → Thông tin → Quản lý bản trình bày → Khôi phục bản chưa lưu).',
+      'PowerPoint: tìm file "~$' + ten + '" cùng thư mục (thường chỉ là file khóa).'];
+  } },
+  { duoi: ['dwg', 'dxf', 'dwt'], goiY: function (ten, stem) {
+    return ['AutoCAD: "' + stem + '.bak" (đổi đuôi thành .dwg) và "' + stem + '.sv$" (tự lưu, đổi thành .dwg) cùng thư mục, hoặc "' + stem + '.ac$" nếu có.',
+      'AutoCAD: thư mục tự lưu AutoSave (Tùy chọn → Tệp → Vị trí tệp tự lưu tự động); thử lệnh RECOVER trong AutoCAD.'];
+  } },
+  { duoi: ['skp'], goiY: function (ten, stem) {
+    return ['SketchUp: file "' + stem + '.skb" cùng thư mục (đổi đuôi thành .skp), là bản sao lưu tự động của SketchUp.',
+      'SketchUp: thư mục AutoSave (file AutoSave_*.skp) trong thư mục dữ liệu SketchUp của máy (%LocalAppData%\\SketchUp).'];
+  } },
+  { duoi: ['rvt', 'rfa'], goiY: function (ten, stem, duoi) {
+    return ['Revit: thư mục "Backup" cùng thư mục file, chứa "' + stem + '.0001.' + duoi + '" (số tăng dần 0002, 0003… là bản lưu sau hơn).',
+      'Revit: nếu là file worksharing thì bản trung tâm (Central) nằm trên máy chủ; thử Audit khi mở.'];
+  } },
+  { duoi: ['psd', 'psb'], goiY: function (ten) {
+    return ['Photoshop: thư mục tự khôi phục PSAutoRecover (Chỉnh sửa → Tùy chọn → Xử lý tệp → Tự động khôi phục); file tạm "Photoshop Temp" ở ổ đĩa đệm (scratch).'];
+  } },
+  { duoi: ['pdf'], goiY: function (ten) {
+    return ['PDF: nếu còn file nguồn (bản gốc của phần mềm đã tạo ra PDF này) thì xuất lại PDF từ file nguồn.',
+      'PDF: bản đã gửi qua email, tải về, hoặc bản đồng bộ trên đám mây.'];
+  } },
+  { duoi: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'heic'], goiY: function (ten) {
+    return ['Ảnh: bản xem trước nhỏ còn trong bộ nhớ đệm Windows (%LocalAppData%\\Microsoft\\Windows\\Explorer\\thumbcache_*.db); chỉ là ảnh nhỏ, không phải ảnh gốc.',
+      'Ảnh: bản đã gửi qua email, chat, điện thoại hoặc đám mây; với thẻ nhớ thì ngừng ghi và thử phần mềm khôi phục ảnh.'];
+  } },
+  { duoi: ['cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2'], goiY: function (ten) {
+    return ['Ảnh RAW: ảnh xem trước JPEG nhúng sẵn trong file RAW (công cụ có thể cắt ra được); nếu máy chụp RAW+JPEG thì tìm file JPG cùng lúc.',
+      'Ảnh RAW: bản xem trước trong thư viện ảnh (catalog/cache của phần mềm chỉnh ảnh) nếu đã từng mở.'];
+  } }
+];
+
+/* Trả mảng chuỗi tiếng Việt: gợi ý riêng theo đuôi (nếu có) rồi gợi ý chung. Đuôi lạ → chỉ gợi ý chung. */
+KP.timBanDuPhong = function (tenFile) {
+  var ten = String(tenFile == null ? '' : tenFile);
+  var m = /\.([^.\\\/]+)$/.exec(ten);
+  var duoi = m ? m[1].toLowerCase() : '';
+  var stem = duoi ? ten.slice(0, ten.length - m[0].length) : ten;
+  var out = [], i, nhom = null;
+  for (i = 0; i < NHOM.length; i++) if (duoi && NHOM[i].duoi.indexOf(duoi) >= 0) { nhom = NHOM[i]; break; }
+  if (nhom) out = nhom.goiY(ten, stem, duoi);
+  return out.concat(CHUNG);
+};
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
@@ -2884,13 +2957,29 @@ KP.mountUI = function (el, opts) {
     foot.appendChild(h('button', { 'class': 'btn', text: 'Chọn mọi file cần sửa', onclick: function () { st.items.forEach(function (i) { if (i.a && (i.a.suckhoe === 'hong' || i.a.suckhoe === 'nhe') && i.rep && i.rep.length) st.sel[i.id] = 1; }); render(); } }));
     foot.appendChild(h('span', { 'class': 'sp note', text: n + ' file trong danh sách khôi phục' }));
     if (st.busy || running) foot.appendChild(h('button', { 'class': 'btn', text: 'Dừng', onclick: function () { st.stop = true; } }));
+    foot.appendChild(h('label', { 'class': 'note', title: 'Bật: file khôi phục nằm đúng thư mục và tên của file gốc (bản gốc, bản phụ, báo cáo nằm trong các thư mục bắt đầu bằng dấu gạch dưới). Tắt: gom theo trạng thái (khoi-phuc/, file-tot/…).' }, [h('input', { type: 'checkbox', checked: st.giuCauTruc !== false, onchange: function (e) { st.giuCauTruc = !!e.target.checked; } }), document.createTextNode(' Giữ đúng cấu trúc thư mục gốc')]));
     foot.appendChild(h('button', { 'class': 'btn pri', disabled: !n, text: 'Lưu vào thư mục…', onclick: saveSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !n, text: 'Tải 1 gói .zip', onclick: zipSelected }));
     foot.appendChild(h('button', { 'class': 'btn', disabled: !st.items.length, text: 'Báo cáo tổng (.md)', onclick: function () { download('bao-cao-tong.md', U.utf8(summaryMd())); } }));
   }
   function summaryMd() { var sv = surveyWarn(), L = ['# Báo cáo tổng – Khôi phục file', '', 'Công cụ ' + KP.VERSION + ' · ' + new Date().toLocaleString('vi-VN') + ' · ' + st.items.length + ' file', '', sv.alarm ? '> **CẢNH BÁO RANSOMWARE:** ' + sv.rn + '/' + sv.n + ' file có dấu hiệu bị mã hóa. Ngắt mạng, ngừng ghi lên ổ, làm theo hướng dẫn trong từng file.' : '', sv.zero ? '> Có ' + sv.zero + ' file toàn số 0 / 0 KB (không còn dữ liệu trong file đó).' : '', '', '| File | Loại thật | Cỡ | Tình trạng | Cứu ước tính | Bản khôi phục |', '|---|---|---|---|---|---|']; st.items.forEach(function (i) { var a = i.a; L.push('| ' + i.name + ' | ' + (a ? a.nhan : '?') + ' | ' + U.fmtSize(i.size) + ' | ' + (a ? LABEL[a.suckhoe] : '?') + ' | ' + (i.score !== undefined ? i.score + '%' : '') + ' | ' + (i.rep || []).map(function (o) { return o.name; }).join(', ') + ' |'); }); L.push('', 'File gốc không bị ghi/sửa. Độ tin cậy là ước lượng của công cụ.'); return L.join('\n'); }
   function chosen() { return st.items.filter(function (i) { return st.sel[i.id]; }); }
+  /* Bố cục GIỮ ĐÚNG CẤU TRÚC GỐC: file khôi phục nằm đúng thư mục + tên của file gốc; bản gốc, file phụ và báo cáo đi vào thư mục gạch dưới ở gốc gói để không lẫn vào cây */
+  function packTree(it, cb) {
+    it.read().then(function (b) {
+      var nm = it.name.replace(/^\[đã xóa\] /, ''), tim = /^tim-duoc-/.test(U.baseOf(nm)), dir = tim ? '_khong-ro-vi-tri/' : (nm.indexOf('/') >= 0 ? nm.replace(/\/[^\/]*$/, '/') : ''), base = U.baseOf(nm), files = [], rep = it.rep || [];
+      if (rep.length) {
+        var best = rep.slice().sort(function (x, y) { return y.tin - x.tin; })[0], be = (/\.([^.]+)$/.exec(best.name) || [0, ''])[1], oe = (/\.([^.]+)$/.exec(base) || [0, ''])[1], keep = !be || be.toLowerCase() === oe.toLowerCase() ? base : U.stem(base) + '.' + be;
+        files.push({ path: dir + keep, bytes: best.bytes, note: 'bản khôi phục tốt nhất, đặt đúng vị trí gốc' });
+        files.push({ path: '_goc-nguyen-trang/' + dir + base, bytes: b });
+        rep.forEach(function (o) { if (o !== best) files.push({ path: '_ban-phu/' + dir + o.name, bytes: o.bytes }); });
+      } else files.push({ path: dir + base, bytes: b });
+      if (it.a) files.push({ path: '_bao-cao/' + dir + base + '.bao-cao.md', bytes: U.utf8(KP.report(it.a, Object.assign(rep.slice(), { actions: it.actions || [], partial: it.partial }))) });
+      cb(files);
+    });
+  }
   function packFor(it, cb) { // [{path, bytes}]
+    if (st.giuCauTruc !== false) return packTree(it, cb);
     var files = []; it.read().then(function (b) {
       var base = U.baseOf(it.name), dir = (it.name.indexOf('/') >= 0 ? it.name.replace(/\/[^\/]*$/, '/') : '');
       if (it.rep && it.rep.length) { files.push({ path: 'goc-nguyen-trang/' + dir + base, bytes: b, note: 'bản sao nguyên trạng của file gốc' }); it.rep.forEach(function (o) { files.push({ path: 'khoi-phuc/' + dir + o.name, bytes: o.bytes }); }); } else files.push({ path: (it.a && it.a.suckhoe === 'tot' ? 'file-tot/' : 'khong-sua-duoc/') + dir + base, bytes: b });
