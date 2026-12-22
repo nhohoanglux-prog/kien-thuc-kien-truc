@@ -7,6 +7,7 @@
 var D = KP.disk = {};
 function u64(b, o) { return U.u32(b, o) + U.u32(b, o + 4) * 4294967296; }
 function i8(v) { return v > 127 ? v - 256 : v; }
+function dosNgay(d, t) { return d ? new Date(1980 + (d >> 9), ((d >> 5) & 15) - 1, d & 31, t >> 11, (t >> 5) & 63, (t & 31) * 2).getTime() : 0; }
 function u48(b, o) { return U.u32(b, o) + U.u16(b, o + 4) * 4294967296; }
 var PT = { 0x07: 'NTFS/exFAT', 0x0B: 'FAT32', 0x0C: 'FAT32 (LBA)', 0x0E: 'FAT16 (LBA)', 0x06: 'FAT16', 0x83: 'Linux', 0xEE: 'GPT bảo vệ', 0xAF: 'APFS/HFS+', 0x05: 'mở rộng', 0x0F: 'mở rộng (LBA)' };
 D.fsAt = function (b) { // b: ≥ 2 KB đầu của phân vùng
@@ -48,6 +49,7 @@ function ntfsRecord(r, bps) {
   var guard = 0;
   while (ao + 8 < r.length && guard++ < 40) {
     var t = U.u32(r, ao), l = U.u32(r, ao + 4); if (t === 0xFFFFFFFF || l < 16 || ao + l > r.length) break;
+    if (t === 0x10 && !r[ao + 8]) { var si = ao + U.u16(r, ao + 20); if (si + 16 <= r.length) rec.mtime = Math.max(0, u64(r, si + 8) / 10000 - 11644473600000); }
     if (t === 0x30 && !r[ao + 8]) { var c = ao + U.u16(r, ao + 20), ns = r[c + 65]; if (ns !== 2 && (rec.ns === 9 || ns === 1 || (ns === 3) || rec.ns === 2)) { rec.name = U.utf16le(r, c + 66, r[c + 64] * 2); rec.parent = u48(r, c); rec.ns = ns; } else if (rec.name === null) { rec.name = U.utf16le(r, c + 66, r[c + 64] * 2); rec.parent = u48(r, c); rec.ns = ns; } }
     if (t === 0x80 && r[ao + 9] === 0) { // $DATA không tên
       if (!r[ao + 8]) { var cl = U.u32(r, ao + 16), co = ao + U.u16(r, ao + 20); rec.size = cl; rec.res = r.subarray(co, co + cl); }
@@ -111,7 +113,7 @@ function scanFat(rd, base, size, boot, kind, onP, st) {
       lfn = [];
       if (isDir && okc && cl >= 2 && cl < clusters + 2 && curCl >= 2 && !dirs[cl]) dirs[cl] = { name: long || (nm + (ex ? '.' + ex : '')), parent: curCl };
       if (!okc || cl < 2 || cl >= clusters + 2 || isDir) continue; if (!isDir && (sz === 0 || sz > (clusters - cl + 2) * cb)) continue;
-      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), dirCl: curCl, size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long });
+      ents.push({ kind: 'fat', name: long || (nm + (ex ? '.' + ex : '')), path: long || (nm + (ex ? '.' + ex : '')), dirCl: curCl, size: sz, inuse: !del, off: dataOff + (cl - 2) * cb, ok: !!long || !del, kyTu: !long, mtime: dosNgay(U.u16(e, 24), U.u16(e, 22)), ctime: dosNgay(U.u16(e, 16), U.u16(e, 14)) });
     }
   }
   function looksDir(cl) {
@@ -152,7 +154,7 @@ function scanExfat(rd, base, size, boot, onP, st) {
         var nm = ''; for (var k = 2; k <= sec && o + 32 * (k + 1) <= buf.length; k++) { var q = o + 32 * k, tt = buf[q]; if (tt !== 0xC1 && tt !== 0x41) break; for (var c = 0; c < 15; c++) { var ch = U.u16(buf, q + 2 + c * 2); if (!ch) break; nm += String.fromCharCode(ch); } }
         nm = nm.slice(0, nl); if (nm.length < 1 || /[\x00-\x1F]/.test(nm)) continue;
         if (isD) { if (!dirs[cl]) dirs[cl] = { name: nm, parent: curCl }; continue; }
-        ents.push({ kind: 'fat', name: nm, path: nm, dirCl: curCl, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true });
+        ents.push({ kind: 'fat', name: nm, path: nm, dirCl: curCl, size: vdl || dl, inuse: t === 0x85, off: heapOff + (cl - 2) * cb, ok: true, mtime: dosNgay(U.u16(buf, o + 14), U.u16(buf, o + 12)) });
       }
       pos += n; return nx();
     });
