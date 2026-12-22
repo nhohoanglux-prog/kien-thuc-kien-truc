@@ -12,6 +12,7 @@ var PT = { 0x07: 'NTFS/exFAT', 0x0B: 'FAT32', 0x0C: 'FAT32 (LBA)', 0x0E: 'FAT16 
 D.fsAt = function (b) { // b: ≥ 2 KB đầu của phân vùng
   if (b.length < 512) return null;
   var s3 = U.str(b, 3, 8);
+  if (s3 === '-FVE-FS-') return 'bitlocker';
   if (s3 === 'NTFS    ') return 'ntfs'; if (s3 === 'EXFAT   ') return 'exfat';
   if (b.length >= 1082 && U.u16(b, 1080) === 0xEF53) return 'ext';
   if (U.str(b, 32, 4) === 'NXSB') return 'apfs';
@@ -232,6 +233,7 @@ D.survey = function (rd, size, opts) {
         var fs = D.fsAt(bb); p.fs = fs; rep.parts.push(p);
         if (!fs) { rep.ghi.push('Phân vùng tại ' + U.fmtSize(p.start) + ' (' + p.loai + ') không có chữ ký hệ tệp: đã bị format kiểu khác hoặc ghi đè phần đầu.'); return; }
         rep.ghi.push('Phân vùng tại ' + U.fmtSize(p.start) + ': hệ tệp ' + fs.toUpperCase() + ', ' + U.fmtSize(p.size) + '.');
+        if (fs === 'bitlocker') { rep.ghi.push('⚠ Phân vùng này được MÃ HÓA BẰNG BITLOCKER: không đọc được tên/nội dung file nếu chưa mở khóa. "Cắt tìm theo nội dung" cũng vô ích trên dữ liệu đã mã hóa. Việc nên làm: mở khóa trong Windows (mật khẩu hoặc khóa khôi phục 48 chữ số, thường lưu ở tài khoản Microsoft/ở nơi in hoặc lưu lúc bật BitLocker), rồi quét lại ổ đã mở khóa. Không có khóa thì không ai (kể cả công cụ này) lấy lại được dữ liệu.'); return; }
         var job = fs === 'ntfs' ? scanNtfs(rd, p.start, size, bb, opts.onProg, st) : (fs === 'fat32' || fs === 'fat16') ? scanFat(rd, p.start, size, bb, fs, opts.onProg, st) : fs === 'exfat' ? scanExfat(rd, p.start, size, bb, opts.onProg, st) : fs === 'ext' ? scanExt(rd, p.start, size, bb, opts.onProg, st) : null;
         if (!job) { rep.ghi.push('Hệ tệp ' + fs.toUpperCase() + ': chưa đọc tên file đã xóa, chỉ dùng được "Cắt tìm theo nội dung".'); return; }
         return job.then(function (r) { if (r.loi) { rep.ghi.push(r.loi); return; } r.ents.forEach(function (e) { e.phan = p; rep.ents.push(e); }); rep.ghi.push('  → thấy ' + r.ents.length + ' file có tên ở phần ' + (fs === 'ntfs' ? 'MFT' : 'thư mục') + (fs === 'ext' ? ' (chỉ file còn nguyên; ext xóa file là xóa luôn bảng vị trí dữ liệu nên file đã xóa phải dùng "Cắt tìm theo nội dung")' : ' cũ (kể cả đã xóa/đã bị format).')); });
