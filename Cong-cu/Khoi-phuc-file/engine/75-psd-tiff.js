@@ -60,7 +60,14 @@ KP.formats.psd = {
     if (!r.cut && !(U.zeroRun(b, true) > 1024)) return;
     if (!r.cut || r.cut === 'lm' && false) { }
     if (r.dataStart && !r.cut) { var c = psdComposite(b, r); if (c) { out.push({ name: U.stem(ctx.name) + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) trích từ PSD, không có layer', tin: 75 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + (r.comp ? 'RLE' : 'thô') + ') ra PNG; layer không dựng lại được.'); } }
-    if (r.thumb) { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: U.copy(r.thumb), mota: 'Ảnh thu nhỏ nhúng trong PSD', tin: 60 }); acts.push('Trích thumbnail nhúng.'); }
+    if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6) {
+      var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
+      if (okRows === 0 && chn === 3) { var g0 = Math.min(r.h, Math.floor((b.length - r.dataStart) / r.w)); if (g0 > 0) { out.push({ name: U.stem(ctx.name) + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, g0, 1, U.copy(b.subarray(r.dataStart, r.dataStart + r.w * g0))), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + g0 + '/' + r.h + ' hàng, hiện thành ảnh xám', tin: Math.round(10 + 25 * g0 / r.h) }); acts.push('PSD thô bị cắt sớm: chỉ cứu được kênh đỏ (ảnh xám).'); } }
+      if (okRows > 0) { var px0 = new Uint8Array(r.w * okRows * chn); for (var k0 = 0, np0 = r.w * okRows; k0 < np0; k0++) for (var c0 = 0; c0 < chn; c0++) px0[k0 * chn + c0] = b[r.dataStart + c0 * ps0 + k0]; out.push({ name: U.stem(ctx.name) + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, okRows, chn, px0), mota: 'Ảnh gộp PSD còn ' + okRows + '/' + r.h + ' hàng (phần cuối file bị mất), không có layer', tin: Math.round(30 + 60 * okRows / r.h) }); acts.push('PSD thô bị cắt đuôi: giải ảnh gộp được ' + okRows + '/' + r.h + ' hàng đủ cả kênh màu ra PNG.'); }
+    }
+    if (r.thumb) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e) { ta = null; }
+      if (ta && ta.suckhoe === 'tot') { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD', tin: 60 }); acts.push('Trích thumbnail nhúng.'); }
+      else if (tr) { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(40, tr.tin || 40) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
     if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: U.stem(ctx.name) + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
     if (out.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }
   }

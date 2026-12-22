@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.16 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.17 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.16';
+KP.VERSION = '0.2.17';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -1184,7 +1184,7 @@ function repairPdf(b, ctx, out) {
   if (ctx._onlyGood) P = { pages: P.pages.filter(function (n) { return !blankPage(n); }), catalogs: P.catalogs };
   var rootOk = R.root && objText(S, R.root.num) && /\/Type\s*\/Catalog/.test(objText(S, R.root.num));
   var rootRef = R.root;
-  var treeOk = !ctx._onlyGood && rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); if (!(pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)))) return false; var seenK = {}; function kidsOk(n, dep) { if (dep > 40 || seenK[n]) return dep <= 40; seenK[n] = 1; var tt = objText(S, n) || '', km = /\/Kids\s*\[([^\]]*)\]/.exec(tt); if (!km) return false; var rr = /(\d+)\s+\d+\s+R/g, m2; while ((m2 = rr.exec(km[1]))) { var kt = objText(S, +m2[1]); if (!kt) return false; if (/\/Type\s*\/Pages\b/.test(kt)) { if (!kidsOk(+m2[1], dep + 1)) return false; } else if (!/\/Type\s*\/Page(?![s\w])/.test(kt)) return false; } return true; } return kidsOk(pr.num, 0); })();
+  var treeOk = !ctx._onlyGood && rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); if (!(pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)))) return false; var seenK = {}; function kidsOk(n, dep) { if (dep > 40 || seenK[n]) return dep <= 40; seenK[n] = 1; var tt = objText(S, n) || '', km = /\/Kids\s*\[([^\]]*)\]/.exec(tt); if (!km) return false; if (km[1].replace(/\d+\s+\d+\s+R/g, '').replace(/\s+/g, '') !== '') return false; var rr = /(\d+)\s+\d+\s+R/g, m2; while ((m2 = rr.exec(km[1]))) { var kt = objText(S, +m2[1]); if (!kt) return false; if (/\/Type\s*\/Pages\b/.test(kt)) { if (!kidsOk(+m2[1], dep + 1)) return false; } else if (!/\/Type\s*\/Page(?![s\w])/.test(kt)) return false; } return true; } return kidsOk(pr.num, 0); })();
   var pageEdits = {};
   if (!treeOk && P.pages.length) {
     var pagesRoot = ++maxNum, cat = rootOk ? R.root.num : ++maxNum;
@@ -1811,7 +1811,14 @@ KP.formats.psd = {
     if (!r.cut && !(U.zeroRun(b, true) > 1024)) return;
     if (!r.cut || r.cut === 'lm' && false) { }
     if (r.dataStart && !r.cut) { var c = psdComposite(b, r); if (c) { out.push({ name: U.stem(ctx.name) + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) trích từ PSD, không có layer', tin: 75 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + (r.comp ? 'RLE' : 'thô') + ') ra PNG; layer không dựng lại được.'); } }
-    if (r.thumb) { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: U.copy(r.thumb), mota: 'Ảnh thu nhỏ nhúng trong PSD', tin: 60 }); acts.push('Trích thumbnail nhúng.'); }
+    if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6) {
+      var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
+      if (okRows === 0 && chn === 3) { var g0 = Math.min(r.h, Math.floor((b.length - r.dataStart) / r.w)); if (g0 > 0) { out.push({ name: U.stem(ctx.name) + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, g0, 1, U.copy(b.subarray(r.dataStart, r.dataStart + r.w * g0))), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + g0 + '/' + r.h + ' hàng, hiện thành ảnh xám', tin: Math.round(10 + 25 * g0 / r.h) }); acts.push('PSD thô bị cắt sớm: chỉ cứu được kênh đỏ (ảnh xám).'); } }
+      if (okRows > 0) { var px0 = new Uint8Array(r.w * okRows * chn); for (var k0 = 0, np0 = r.w * okRows; k0 < np0; k0++) for (var c0 = 0; c0 < chn; c0++) px0[k0 * chn + c0] = b[r.dataStart + c0 * ps0 + k0]; out.push({ name: U.stem(ctx.name) + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, okRows, chn, px0), mota: 'Ảnh gộp PSD còn ' + okRows + '/' + r.h + ' hàng (phần cuối file bị mất), không có layer', tin: Math.round(30 + 60 * okRows / r.h) }); acts.push('PSD thô bị cắt đuôi: giải ảnh gộp được ' + okRows + '/' + r.h + ' hàng đủ cả kênh màu ra PNG.'); }
+    }
+    if (r.thumb) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e) { ta = null; }
+      if (ta && ta.suckhoe === 'tot') { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD', tin: 60 }); acts.push('Trích thumbnail nhúng.'); }
+      else if (tr) { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(40, tr.tin || 40) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
     if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: U.stem(ctx.name) + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
     if (out.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }
   }
@@ -1916,7 +1923,7 @@ KP.carve = function (b, opt) {
     else if (t === 'dwg') { if (/^AC10\d\d$/.test(U.str(b, i, 6)) && b[i + 6] === 0 && b[i + 7] === 0) { len = 0; est = true; extra = { chuaBietDoDai: true }; } }
     else if (t === 'psd') { var ch = U.be16(b, i + 12), hh = U.be32(b, i + 14), ww = U.be32(b, i + 18), dp = U.be16(b, i + 22); if (ch >= 1 && ch <= 56 && hh > 0 && ww > 0 && hh < 300000 && ww < 300000 && [1, 8, 16, 32].indexOf(dp) >= 0) { est = true; len = 0; extra = { chuaBietDoDai: true }; } }
     else if (t === 'ole') { if (b[i + 28] === 0xFE && b[i + 29] === 0xFF) { est = true; len = 0; extra = { chuaBietDoDai: true }; } }
-    else if (t === 'raw') { var sp = tiffSpan(b, i); if (sp) { len = Math.min(sp.len, n - i); extra = { cr2: sp.cr2 }; if (!sp.len) { est = true; extra.chuaBietDoDai = true; } else if (sp.len > n - i) { est = true; extra.cut = true; } } }
+    else if (t === 'raw') { var sp = tiffSpan(b, i); if (sp) { len = Math.min(sp.len, n - i); extra = { cr2: sp.cr2 }; if (sp.len) { for (var pq = i + 4096; pq + 16 < i + len; pq += 512) { if ((b[pq] === 0x49 && b[pq + 1] === 0x49 && b[pq + 2] === 0x2A && b[pq + 3] === 0) || (b[pq] === 0x4D && b[pq + 1] === 0x4D && b[pq + 2] === 0 && b[pq + 3] === 0x2A)) { var s2 = tiffSpan(b, pq); if (s2 && s2.len) { extra.daBiDe = len - (pq - i); len = pq - i; est = true; extra.cut = true; break; } } } } if (!sp.len) { est = true; extra.chuaBietDoDai = true; } else if (sp.len > n - i) { est = true; extra.cut = true; } } }
     else if (t === 'raf' || t === 'orf' || t === 'rw2') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
     else if (t === 'cr3') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
     else if (t === 'skp') { est = true; len = 0; extra = { chuaBietDoDai: true }; }

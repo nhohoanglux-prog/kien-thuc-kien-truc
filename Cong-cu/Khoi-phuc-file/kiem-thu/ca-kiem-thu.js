@@ -171,6 +171,8 @@ module.exports = function (KP) {
   add('psd-lat-bit', 'anh-rle.psd', 'PSD đổi bit giữa', flip(0.5, 30), null, { loai: 'psd' });
   add('psd-raw-giua-0', 'anh-raw.psd', 'PSD raw giữa file ghi 0 (4 KB)', zeroRange(40000, 4000), null, { loai: 'psd' });
   add('psd-rac-sau', 'anh-rle.psd', 'PSD có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'psd' });
+  add('psd-raw-mat-duoi', 'anh-raw.psd', 'PSD raw mất 3 KB cuối', dropTail(3000), 'imgp', { loai: 'psd', suckhoe: 'hong', coFile: true });
+  add('psd-raw-cut-20', 'anh-raw.psd', 'PSD raw cắt còn 20% (mới đủ kênh đầu)', cut(0.2), null, { loai: 'psd', suckhoe: 'hong' });
   add('dng-giua-0', 'anh-may.dng', 'RAW/DNG giữa file ghi 0 (4 KB)', zeroRange(30000, 4000), null, { loai: 'raw' });
   add('dng-lat-bit', 'anh-may.dng', 'RAW/DNG đổi bit giữa', flip(0.5, 30), null, { loai: 'raw' });
   add('dng-rac-sau', 'anh-may.dng', 'RAW/DNG có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'raw' });
