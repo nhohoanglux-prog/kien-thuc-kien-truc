@@ -4,7 +4,7 @@
 var fs = require('fs'), path = require('path'), crypto = require('crypto');
 var KP = require('../cli/nap.js')();
 var mau = process.argv[2] || '/tmp/kp-mau', ra = process.argv[3] || '/tmp/kp-fuzz', K = +(process.argv[4] || 12), seed0 = +(process.argv[5] || 1);
-var FILES = ['van-ban.docx', 'bang-tinh.xlsx', 'trinh-bay.pptx', 'ban-ve.pdf', 'ban-ve-objstm.pdf', 'ho-so-tieng-viet.pdf', 'anh.jpg', 'anh-tien-trinh.jpg', 'anh.png', 'anh-xam.png', 'anh.gif', 'anh.bmp', 'anh.tif', 'ho-so.zip'];
+var FILES = process.env.KP_FILES ? process.env.KP_FILES.split(',') : ['van-ban.docx', 'bang-tinh.xlsx', 'trinh-bay.pptx', 'ban-ve.pdf', 'ban-ve-objstm.pdf', 'ho-so-tieng-viet.pdf', 'anh.jpg', 'anh-tien-trinh.jpg', 'anh.png', 'anh-xam.png', 'anh.gif', 'anh.bmp', 'anh.tif', 'ho-so.zip'];
 function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 var sha = function (b) { return crypto.createHash('sha256').update(b).digest('hex'); };
 var MUT = ['cut', 'zero', 'flip', 'junk', 'insert', 'droptail'];

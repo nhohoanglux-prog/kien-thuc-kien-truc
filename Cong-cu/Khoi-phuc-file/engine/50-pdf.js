@@ -252,7 +252,7 @@ function repairPdf(b, ctx, out) {
   if (ctx._onlyGood) P = { pages: P.pages.filter(function (n) { return !blankPage(n); }), catalogs: P.catalogs };
   var rootOk = R.root && objText(S, R.root.num) && /\/Type\s*\/Catalog/.test(objText(S, R.root.num));
   var rootRef = R.root;
-  var treeOk = !ctx._onlyGood && rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); return pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)); })();
+  var treeOk = !ctx._onlyGood && rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); if (!(pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)))) return false; var seenK = {}; function kidsOk(n, dep) { if (dep > 40 || seenK[n]) return dep <= 40; seenK[n] = 1; var tt = objText(S, n) || '', km = /\/Kids\s*\[([^\]]*)\]/.exec(tt); if (!km) return false; var rr = /(\d+)\s+\d+\s+R/g, m2; while ((m2 = rr.exec(km[1]))) { var kt = objText(S, +m2[1]); if (!kt) return false; if (/\/Type\s*\/Pages\b/.test(kt)) { if (!kidsOk(+m2[1], dep + 1)) return false; } else if (!/\/Type\s*\/Page(?![s\w])/.test(kt)) return false; } return true; } return kidsOk(pr.num, 0); })();
   var pageEdits = {};
   if (!treeOk && P.pages.length) {
     var pagesRoot = ++maxNum, cat = rootOk ? R.root.num : ++maxNum;
