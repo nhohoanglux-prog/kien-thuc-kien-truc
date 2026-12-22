@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.14 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.15 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.14';
+KP.VERSION = '0.2.15';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -1643,6 +1643,7 @@ KP.formats.dwg = {
     if (!DWGV[ver]) ctx.add('canh-bao', 'dwg-ver-la', 'Mã phiên bản ' + ver + ' lạ (mới hơn công cụ biết?)');
     if (b.length < 4096) ctx.add('loi', 'dwg-ngan', 'File DWG chỉ ' + b.length + ' byte: quá nhỏ cho một bản vẽ, nhiều khả năng bị cắt/ghi dở');
     var tz = U.zeroRun(b, true); if (tz > 512) ctx.add('loi', 'dwg-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'DWG ghi dở thường để lại đuôi số 0. AutoCAD sẽ báo lỗi khi mở; thử RECOVER, hoặc tên.bak / .sv$.');
+    if (/^AC10(12|14|15)$/.test(ver) && b.length > 0x19) { var nrec = U.u32(b, 0x15), mx = 0; if (nrec > 0 && nrec <= 16 && b.length >= 0x19 + nrec * 9) { for (var ri = 0; ri < nrec; ri++) { var ro = 0x19 + ri * 9, end = U.u32(b, ro + 1) + U.u32(b, ro + 5); if (end > mx) mx = end; } if (mx > b.length) ctx.add('loi', 'dwg-cut', 'Bảng vị trí các phần (section locator) báo file phải dài ít nhất ' + U.fmtSize(mx) + ' nhưng file chỉ ' + U.fmtSize(b.length) + ': mất ' + U.fmtSize(mx - b.length) + ' ở cuối', 'File bị cắt/ghi dở. Thử RECOVER trong AutoCAD, tìm .bak/.sv$ hoặc bản sao lưu.'); else ctx.add('ok', 'dwg-dai', 'Độ dài file khớp bảng vị trí các phần (bản AC1015 trở xuống)'); } }
     var pv = dwgPreview(b); ctx.dwgPv = pv;
     if (pv && (pv[2] || pv[6])) ctx.add('ok', 'dwg-pv', 'Còn ảnh xem trước nhúng trong file (đầu file đọc được)'); else if (ver >= 'AC1015') ctx.add('info', 'dwg-pv', 'Không đọc được ảnh xem trước nhúng');
     if (ver >= 'AC1018') ctx.add('info', 'dwg-kt', 'DWG 2004+ mã hóa/nén phần thân; công cụ không kiểm được từng đối tượng bên trong. Chỉ AutoCAD (RECOVER/AUDIT) hoặc ODA/RealDWG xác nhận được toàn vẹn.');

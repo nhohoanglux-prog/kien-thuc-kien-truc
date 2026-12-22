@@ -159,5 +159,28 @@ module.exports = function (KP) {
   add('3dm-lanh', 'mo-hinh.3dm', 'Rhino 3DM (giả) lành', function (b) { return b; }, null, { loai: 'r3dm', coFile: false });
   add('3dm-duoi-0', 'mo-hinh.3dm', 'Rhino 3DM đuôi số 0', zeroTail(0.5), null, { loai: 'r3dm', suckhoe: 'hong' });
   add('3dm-sai-duoi', 'mo-hinh.3dm', 'Rhino 3DM đổi đuôi .dwg', function (b) { return b; }, null, { loai: 'r3dm' }, 'mo-hinh.dwg');
+
+  // ----- Đợt 9: thêm ca nhỏ cho TIFF / PSD / RAW / DWG / DXF (làm hết ca nhỏ trước khi tăng cỡ) -----
+  function tailJunk(n) { return function (b) { var o = new Uint8Array(b.length + n); o.set(b); for (var i = 0; i < n; i++) o[b.length + i] = (i * 17 + 3) & 255; return o; }; }
+  add('tif-giua-0', 'anh.tif', 'TIFF giữa file ghi 0 (3 KB)', zeroRange(20000, 3000), null, { loai: 'tif' });
+  add('tif-lat-bit', 'anh.tif', 'TIFF đổi bit giữa', flip(0.5, 40), null, { loai: 'tif' });
+  add('tif-cut-30', 'anh.tif', 'TIFF cắt 30%', cut(0.3), 'imgp', { loai: 'tif', suckhoe: 'hong' });
+  add('tif-rac-truoc', 'anh.tif', 'TIFF có 100 byte rác phía trước', junk(100), null, { suckhoe: ['hong', 'nhe'] });
+  add('tif-rac-sau', 'anh.tif', 'TIFF có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'tif' });
+  add('psd-giua-0', 'anh-rle.psd', 'PSD giữa file ghi 0 (2 KB)', zeroRange(30000, 2000), null, { loai: 'psd' });
+  add('psd-lat-bit', 'anh-rle.psd', 'PSD đổi bit giữa', flip(0.5, 30), null, { loai: 'psd' });
+  add('psd-raw-giua-0', 'anh-raw.psd', 'PSD raw giữa file ghi 0 (4 KB)', zeroRange(40000, 4000), null, { loai: 'psd' });
+  add('psd-rac-sau', 'anh-rle.psd', 'PSD có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'psd' });
+  add('dng-giua-0', 'anh-may.dng', 'RAW/DNG giữa file ghi 0 (4 KB)', zeroRange(30000, 4000), null, { loai: 'raw' });
+  add('dng-lat-bit', 'anh-may.dng', 'RAW/DNG đổi bit giữa', flip(0.5, 30), null, { loai: 'raw' });
+  add('dng-rac-sau', 'anh-may.dng', 'RAW/DNG có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'raw' });
+  add('dwg-lat-bit', 'ban-ve.dwg', 'DWG đổi bit giữa', flip(0.5, 30), null, { loai: 'dwg' });
+  add('dwg-rac-sau', 'ban-ve.dwg', 'DWG có 2 KB rác phía sau', tailJunk(2048), null, { loai: 'dwg' });
+  function dwg15(b) { var c = new Uint8Array(b); var v = 'AC1015'; for (var i = 0; i < 6; i++) c[i] = v.charCodeAt(i); c[0x15] = 3; c[0x16] = c[0x17] = c[0x18] = 0; var L = c.length, rec = [[0, 0x60, 0x400], [1, 0x460, 0x1000], [2, 0x1460, L - 0x1460]]; rec.forEach(function (r, k) { var o = 0x19 + k * 9; c[o] = r[0]; for (var j = 0; j < 4; j++) { c[o + 1 + j] = (r[1] >>> (8 * j)) & 255; c[o + 5 + j] = (r[2] >>> (8 * j)) & 255; } }); return c; }
+  add('dwg15-lanh', 'ban-ve.dwg', 'DWG AC1015 (bảng vị trí) lành', dwg15, null, { loai: 'dwg', suckhoe: ['tot', 'nhe'], coFile: false });
+  add('dwg15-cut-50', 'ban-ve.dwg', 'DWG AC1015 cắt 50% (bảng vị trí vượt độ dài)', chain(dwg15, cut(0.5)), null, { loai: 'dwg', suckhoe: 'hong' });
+  add('dxf-lat-bit', 'mat-bang.dxf', 'DXF đổi bit giữa', flip(0.5, 20), 'dxf', { loai: 'dxf' });
+  add('dxf-rac-sau', 'mat-bang.dxf', 'DXF có 2 KB rác phía sau', tailJunk(2048), 'dxf', { loai: 'dxf' });
+  add('dxf-chen-dong', 'mat-bang.dxf', 'DXF chèn 300 byte lệch dòng giữa file', insertAt(0.5, 300), 'dxf', { loai: 'dxf' });
   return K;
 };
