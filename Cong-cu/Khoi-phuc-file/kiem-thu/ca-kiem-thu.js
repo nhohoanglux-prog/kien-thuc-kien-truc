@@ -147,6 +147,13 @@ module.exports = function (KP) {
   add('pdfvn-lanh', 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt (font nhúng) lành', function (b) { return b; }, null, { loai: 'pdf', suckhoe: 'tot', coFile: false });
   [40, 70].forEach(function (pc) { add('pdfvn-cut-' + pc, 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt cắt còn ' + pc + '%', cut(pc / 100), 'pdf', { loai: 'pdf', suckhoe: 'hong', coFile: true }); });
   add('pdfvn-giua-0', 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt: 3 KB giữa file ghi 0', zeroRange(12000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
+  [['anh.webp', 'webp'], ['anh-tien-trinh.jpg', 'jpgp'], ['anh-cmyk.jpg', 'jpgc'], ['anh-xam.png', 'pngx']].forEach(function (x) {
+    var m = x[0], k = x[1], lo = m.split('.').pop() === 'jpg' ? 'jpg' : m.split('.').pop();
+    add(k + '-lanh', m, 'Ảnh ' + m + ' lành', function (b) { return b; }, null, { loai: lo, suckhoe: 'tot', coFile: false });
+    add(k + '-cut-50', m, 'Ảnh ' + m + ' cắt 50%', cut(0.5), lo === 'webp' ? null : 'imgp', { loai: lo, suckhoe: 'hong', coFile: true });
+    add(k + '-giua-0', m, 'Ảnh ' + m + ' 2 KB giữa ghi 0', zeroRange(Math.floor(2000), 2000), 'imgp', { loai: lo, suckhoe: ['hong', 'nhe'] });
+    add(k + '-dau-0', m, 'Ảnh ' + m + ' ghi đè 4 byte đầu', zeroRange(0, 4), null, { suckhoe: ['hong', 'nhe'] });
+  });
   add('pdf30-giua-0', 'ho-so-30-trang.pdf', 'PDF 30 trang: 3 KB giữa file ghi 0', zeroRange(40000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
   add('pdf30-rac-sau', 'ho-so-30-trang.pdf', 'PDF 30 trang: thêm 2000 byte rác phía sau %%EOF', function (b) { var o = new Uint8Array(b.length + 2000); o.set(b); for (var i = 0; i < 2000; i++) o[b.length + i] = (i * 7) & 255; return o; }, 'pdf', { loai: 'pdf', coFile: true });
   add('3dm-lanh', 'mo-hinh.3dm', 'Rhino 3DM (giả) lành', function (b) { return b; }, null, { loai: 'r3dm', coFile: false });
