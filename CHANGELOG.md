@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Recover File 0.2.54: mức quan trọng, khả năng cứu, token/tiền quy đổi hiện ngay (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.53: biểu tượng, lối tắt Desktop, màn hình chính có hình nền (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.52: sửa quét ổ đĩa, nút Cập nhật, Bạn bị gì, ngưỡng cứu (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File vạn năng – Nho Phúc 0.2.51: tên mới, giờ cập nhật, nhãn một dòng (đồng bộ từ kho riêng).

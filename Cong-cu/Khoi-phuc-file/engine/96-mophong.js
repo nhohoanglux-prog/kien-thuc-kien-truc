@@ -27,5 +27,10 @@ function chiPhi(ca, model, tyGia) {
   ca.forEach(function (c) { tac += c.kho.tok; dv += c.vao; dr += c.ra; });
   return { model: g.ten, tyGia: t, vietMa: tien(Math.round(tac * 0.9), Math.round(tac * 0.1)), docByte: tien(dv, dr) };
 }
-KP.moPhong = { GIA: GIA, TY_GIA: TY_GIA, doKho: doKho, chiPhi: chiPhi };
+/* Mức quan trọng ĐOÁN theo loại file (suy luận của công cụ, người dùng mới biết chắc) */
+var QT = [{ muc: 'Rất cao', ly: 'file gốc thiết kế hoặc ảnh gốc máy ảnh, làm lại rất tốn công', re: /^(dwg|skp|skb|rvt|rfa|rte|3dm|psd|psb|ai|indd|max|blend|pln|drs|cr2|cr3|nef|nrw|arw|dng|raf|orf|rw2|pef|srw)$/ },
+  { muc: 'Cao', ly: 'tài liệu, ảnh hoặc video khó làm lại', re: /^(doc|docx|xls|xlsx|ppt|pptx|pdf|odt|ods|odp|rtf|jpg|jpeg|heic|mp4|mov|avi|dxf|ifc)$/ },
+  { muc: 'Vừa', ly: 'thường là bản xuất hoặc file phụ, tạo lại được từ file gốc', re: /./ }];
+function quanTrong(ext) { ext = String(ext || '').toLowerCase(); for (var i = 0; i < QT.length; i++) if (QT[i].re.test(ext)) return { bac: QT.length - i, muc: QT[i].muc, ly: QT[i].ly }; return { bac: 2, muc: 'Cao', ly: 'không rõ loại nên xếp mức cao cho chắc' }; }
+KP.moPhong = { quanTrong: quanTrong, GIA: GIA, TY_GIA: TY_GIA, doKho: doKho, chiPhi: chiPhi };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
