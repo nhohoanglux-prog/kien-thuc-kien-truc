@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.28 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.29 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.28';
+KP.VERSION = '0.2.29';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -392,7 +392,8 @@ KP.analyzeRansom = function (b, ctx) {
 'use strict';
 var KP = root.KP;
 /* Bộ kiểm XML nhẹ + đóng thẻ cho XML bị cắt cụt. Không cần DOMParser nên chạy được ở Node. */
-function badNs(inner) { var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
+function dupAttr(inner) { var re = /\s([A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?)\s*=\s*("[^"<]*"|'[^'<]*')/g, seen = {}, m; while ((m = re.exec(inner))) { if (seen[m[1]]) return true; seen[m[1]] = 1; } return false; }
+function badNs(inner) { if (dupAttr(inner)) return true; var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
 function scan(s) {
   var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0, rootDone = false;
   while (i < n) {
@@ -414,6 +415,7 @@ function scan(s) {
     if (end < 0) { err = { pos: lt, msg: 'thẻ bị cắt giữa chừng', cut: true }; break; }
     var inner = s.substring(j, end).replace(/\/$/, '');
     if (!closing && (badNs(inner) || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner))) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
+    if (closing && inner.replace(/\s+$/, '') !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> có ký tự thừa' }; break; }
     selfClose = s.charAt(end - 1) === '/';
     if (closing) {
       if (!stack.length || stack[stack.length - 1] !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> không khớp' + (stack.length ? ' (đang mở <' + stack[stack.length - 1] + '>)' : '') }; break; }
@@ -442,6 +444,7 @@ function repairXml(s, trunc) {
     if (end < 0) { if (k >= n) { cutTail = true; break; } drops++; i = k; continue; } // thẻ dở dang rồi gặp '<' khác: bỏ thẻ
     var tok = s.substring(lt, end + 1), inner = tok.substring(closing ? 2 : 1, tok.length - 1).replace(/\/$/, ''), nm = /^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?/.exec(inner);
     if (!nm) { drops++; i = end + 1; continue; }
+    if (closing && inner.replace(/\s+$/, '') !== nm[0]) { drops++; i = end + 1; continue; }
     if (closing) {
       var idx = stack.lastIndexOf(nm[0]);
       if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); if (!stack.length) { if (/\S/.test(s.substring(end + 1))) drops++; i = n; break; } }
@@ -716,8 +719,8 @@ function repairZip(b, ctx, out) {
     if (e.status === 'badcrc') { rep.push(e.name); p.dirty = true; }
     if (isXml && (e.status === 'ok' || e.status === 'badcrc' || e.status === 'cut')) {
       var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
-        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { var cr2 = /\br="([^"]*)"/.exec(cm[1]); if (cr2 && !/^[A-Z]{1,3}[1-9]\d*$/.test(cr2[1])) { bad = cm.index; break; } if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
-        var rrx = /<row\b[^>]*\br="([^"]*)"/g, rrm; while ((rrm = rrx.exec(txt))) { if (!/^[1-9]\d*$/.test(rrm[1]) && (bad < 0 || rrm.index < bad)) { bad = rrm.index; break; } }
+        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { var cr2 = /\br="([^"]*)"/.exec(cm[1]); if (cr2 && (!/^[A-Z]{1,3}[1-9]\d*$/.test(cr2[1]) || +cr2[1].replace(/^[A-Z]+/, '') > 1048576)) { bad = cm.index; break; } if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
+        var rrx = /<row\b[^>]*\br="([^"]*)"/g, rrm; while ((rrm = rrx.exec(txt))) { if ((!/^[1-9]\d*$/.test(rrm[1]) || +rrm[1] > 1048576) && (bad < 0 || rrm.index < bad)) { bad = rrm.index; break; } }
         if (bad >= 0) { var rp = txt.lastIndexOf('<row', bad); if (rp > 0) { txt = txt.slice(0, rp); partial.push(e.name + ' (cắt từ hàng có giá trị số hỏng)'); } }
       }
       var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
@@ -865,7 +868,8 @@ KP.officeFix = function (parts, kind, log) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
     var base = dirOf(src), changed = false, dropped = [];
     rels(txt).forEach(function (r) {
-      if (r.mode === 'External' || !r.target) return;
+      if (!r.target || !r.id || !r.type) { var bi = txt.indexOf(r.tag), bj = txt.indexOf('</Relationship>', bi), bk = txt.indexOf('<Relationship', bi + 1), cutTo = bi + r.tag.length; if (!/\/>$/.test(r.tag) && bj >= 0 && (bk < 0 || bj < bk)) cutTo = bj + 15; if (bi >= 0) { txt = txt.substring(0, bi) + txt.substring(cutTo); changed = true; fixes.relsBo++; if (r.id) dropped.push(r.id); } return; }
+      if (r.mode === 'External') return;
       var t = resolve(base, r.target);
       if (parts[t]) return;
       var ext = (/\.([a-z0-9]+)$/i.exec(t) || [])[1]; ext = ext ? ext.toLowerCase() : '';
