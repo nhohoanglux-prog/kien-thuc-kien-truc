@@ -4,7 +4,7 @@
 # Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
 $ErrorActionPreference = 'Stop'
 # Mở bằng lối tắt thì không có cửa sổ đen, nên lỗi phải hiện bằng hộp thông báo
-trap { try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)`n`nHãy bấm đôi KhoiPhucFile.bat trong thư mục app rồi chụp màn hình gửi đi.", 'Recover File') } catch { }; break }
+trap { try { Add-Content -Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'loi-mo-app.txt') -Value "$(Get-Date -Format s)  $($_.Exception.Message)  $($_.InvocationInfo.PositionMessage)" -Encoding UTF8 } catch { }; try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)`n`nChụp màn hình này, hoặc gửi file loi-mo-app.txt trong thư mục app.", 'Recover File') } catch { }; break }
 $ProgressPreference = 'SilentlyContinue'   # thanh tiến trình làm PowerShell 5.1 tải rất chậm
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $www  = Join-Path $root 'www'
@@ -170,7 +170,7 @@ function Open-App {
   try { Start-Process $url } catch { Write-Host "Không tự mở được trình duyệt. Hãy mở Edge/Chrome và vào: $url" }
 }
 Open-App
-Write-Host "Recover File vạn năng – Nho Phúc đang chạy ở $url (đóng cửa sổ app để thoát)."
+Write-Host "Recover File vạn năng – Nho Phúc đang chạy ở $url (đóng cửa sổ app thì phần chạy nền tự thoát)."
 $mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.ico' = 'image/x-icon'; '.txt' = 'text/plain; charset=utf-8' }
 while ($listener.IsListening) {
   $async = $listener.BeginGetContext($null, $null)
