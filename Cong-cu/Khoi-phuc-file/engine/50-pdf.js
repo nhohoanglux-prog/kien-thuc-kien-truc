@@ -194,9 +194,12 @@ function repairPdf(b, ctx, out) {
   var maxNum = 0; nums.concat(Object.keys(S.comp).map(Number)).forEach(function (n) { if (n > maxNum) maxNum = n; });
   var fixLen = 0, closed = 0, extra = {}; // extra: đối tượng dựng thêm {num: text}
   // dựng lại cây trang nếu cần
+  function blankPage(n) { var t = objText(S, n), cr = getRef(t, 'Contents'); if (cr) return !S.sc.objs[cr.num] && !S.comp[cr.num]; return !/\/Contents\s*\[/.test(t); }
+  var blankN = P.pages.filter(blankPage).length;
+  if (ctx._onlyGood) P = { pages: P.pages.filter(function (n) { return !blankPage(n); }), catalogs: P.catalogs };
   var rootOk = R.root && objText(S, R.root.num) && /\/Type\s*\/Catalog/.test(objText(S, R.root.num));
   var rootRef = R.root;
-  var treeOk = rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); return pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)); })();
+  var treeOk = !ctx._onlyGood && rootOk && (function () { var t = objText(S, R.root.num), pr = getRef(t, 'Pages'); return pr && objText(S, pr.num) && /\/Type\s*\/Pages/.test(objText(S, pr.num)); })();
   var pageEdits = {};
   if (!treeOk && P.pages.length) {
     var pagesRoot = ++maxNum, cat = rootOk ? R.root.num : ++maxNum;
@@ -259,6 +262,10 @@ function repairPdf(b, ctx, out) {
   var nm = U.stem(ctx.name) + '.khoi-phuc.pdf';
   out.push({ name: nm, bytes: bytes, mota: 'PDF đã dựng lại xref/trailer' + (ctx.meta.flateHong || sc.trunc ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
   out.actions = (out.actions || []).concat(acts); out.partial = !!(ctx.meta.flateHong || sc.trunc);
+  if (!ctx._onlyGood && blankN > 0 && blankN < P.pages.length) { // bản thứ hai: bỏ trang trắng (mất nội dung)
+    ctx._onlyGood = true; var o2 = []; try { repairPdf(b, ctx, o2); } finally { ctx._onlyGood = false; }
+    if (o2.length) { out.push({ name: U.stem(ctx.name) + '.chi-trang-con-noi-dung.pdf', bytes: o2[0].bytes, mota: 'Chỉ giữ ' + (P.pages.length - blankN) + '/' + P.pages.length + ' trang còn nội dung (bỏ ' + blankN + ' trang trắng; số trang sẽ lệch so với bản gốc)', tin: Math.max(5, conf - 5) }); }
+  }
 }
 KP.formats.pdf = { analyze: analyzePdf, repair: repairPdf };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));

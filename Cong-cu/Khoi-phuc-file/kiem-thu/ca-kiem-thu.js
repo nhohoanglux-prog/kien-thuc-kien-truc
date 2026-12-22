@@ -141,5 +141,10 @@ module.exports = function (KP) {
   add('ifc-cut-giua-dong', 'mo-hinh.ifc', 'IFC cắt giữa một đối tượng', cutAt(60000 + 17), 'ifc', { loai: 'ifc', suckhoe: 'hong', coFile: true });
   add('ifc-mat-cuoi', 'mo-hinh.ifc', 'IFC mất 40 byte cuối', dropTail(40), 'ifc', { loai: 'ifc', suckhoe: 'hong', coFile: true });
   add('ifc-nul', 'mo-hinh.ifc', 'IFC đuôi 30% toàn số 0', zeroTail(0.7), 'ifc', { suckhoe: 'hong', coFile: true });
+  // ----- PDF nhiều trang (kiểm số trang cứu được) -----
+  add('pdf30-lanh', 'ho-so-30-trang.pdf', 'PDF 30 trang lành', function (b) { return b; }, null, { loai: 'pdf', suckhoe: 'tot', coFile: false });
+  [30, 60, 90].forEach(function (pc) { add('pdf30-cut-' + pc, 'ho-so-30-trang.pdf', 'PDF 30 trang cắt còn ' + pc + '%', cut(pc / 100), 'pdf', { loai: 'pdf', suckhoe: 'hong', coFile: true }); });
+  add('pdf30-giua-0', 'ho-so-30-trang.pdf', 'PDF 30 trang: 3 KB giữa file ghi 0', zeroRange(40000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
+  add('pdf30-rac-sau', 'ho-so-30-trang.pdf', 'PDF 30 trang: thêm 2000 byte rác phía sau %%EOF', function (b) { var o = new Uint8Array(b.length + 2000); o.set(b); for (var i = 0; i < 2000; i++) o[b.length + i] = (i * 7) & 255; return o; }, 'pdf', { loai: 'pdf', coFile: true });
   return K;
 };
