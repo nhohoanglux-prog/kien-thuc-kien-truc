@@ -10,8 +10,9 @@ var KP = root.KP, U = KP.util;
    dữ liệu / luồng chữ của đối tượng. Sai một trong hai thì bỏ, không đoán. */
 
 var TEN = { 1: 'TEXT', 7: 'INSERT', 17: 'ARC', 18: 'CIRCLE', 19: 'LINE', 44: 'MTEXT', 77: 'LWPOLYLINE', 49: 'BLOCK_HEADER', 51: 'LAYER' };
-var KHAC = { 2: 'ATTRIB', 3: 'ATTDEF', 8: 'MINSERT', 15: 'POLYLINE', 16: 'POLYLINE 3D', 27: 'POINT', 28: '3DFACE', 29: 'PFACE', 30: 'MESH', 31: 'SOLID', 32: 'TRACE', 34: 'VIEWPORT', 35: 'ELLIPSE', 36: 'SPLINE', 37: 'REGION', 38: '3DSOLID', 39: 'BODY', 40: 'RAY', 41: 'XLINE', 45: 'LEADER', 46: 'TOLERANCE', 47: 'MLINE', 78: 'HATCH' };
-[20, 21, 22, 23, 24, 25, 26].forEach(function (t) { KHAC[t] = 'DIMENSION'; });
+var KHAC = { 3: 'ATTDEF', 8: 'MINSERT', 28: '3DFACE', 29: 'PFACE', 30: 'MESH', 32: 'TRACE', 34: 'VIEWPORT', 37: 'REGION', 38: '3DSOLID', 39: 'BODY', 40: 'RAY', 41: 'XLINE', 45: 'LEADER', 46: 'TOLERANCE', 47: 'MLINE' };
+TEN[2] = 'ATTRIB'; TEN[10] = TEN[11] = 'VERTEX'; TEN[15] = TEN[16] = 'POLYLINE'; TEN[27] = 'POINT'; TEN[31] = 'SOLID'; TEN[35] = 'ELLIPSE'; TEN[36] = 'SPLINE'; TEN[78] = 'HATCH';
+[20, 21, 22, 23, 24, 25, 26].forEach(function (t) { TEN[t] = 'DIMENSION'; });
 var VER = { AC1015: 2000, AC1018: 2004, AC1024: 2010, AC1027: 2013, AC1032: 2018 };
 
 var CRCT = null;
@@ -69,7 +70,7 @@ function readObject(d, v, hbits, cp, only) {
   if (!TEN[o.type]) return o;
   var isEnt = o.type !== 49 && o.type !== 51;
   for (var es = r.BS(), g = 0; es; es = r.BS()) { if (g++ > 200) throw new Error('eed'); r.H(); r.skip(es * 8); }
-  var mode = 0, nre = 0, xmiss = 0, nolinks = 1, cflag = 0;
+  var mode = 0, nre = 0, xmiss = 0, nolinks = 1, cflag = 0, vs = 0;
   if (isEnt) {
     if (r.B()) {
       var gs; if (v >= 2010) { var nb = (r.BB() << 1) | r.B(); gs = 0; for (var k = 0; k < nb; k++) gs += r.RC() * Math.pow(256, k); } else gs = r.RL();
@@ -87,7 +88,7 @@ function readObject(d, v, hbits, cp, only) {
     } else o.color = col;
     o.ltscale = r.BD();
     var lt = r.BB(), ps = r.BB(), mat = 0;
-    if (v >= 2010) { mat = r.BB(); r.RC(); r.B(); r.B(); r.B(); }
+    if (v >= 2010) { mat = r.BB(); r.RC(); vs = r.B() + r.B() + r.B(); }
     o.invisible = r.BS() & 1; r.RC();
   } else {
     nre = r.BL();
@@ -125,6 +126,11 @@ function readObject(d, v, hbits, cp, only) {
     return mt === 0xC2 ? { color: 7, rgb: rgb & 0xFFFFFF } : mt === 0xC0 ? { color: 7 } : { color: rgb & 0xFF };
   }
   var t = o.type, f, i, n;
+  function dem() { var k = r.BL(); if (k > d.length * 8) throw new Error('dem'); return k; } // số phần tử không thể quá số bit
+  function arr(k, fn) { var a = []; while (k-- > 0) a.push(fn()); return a; }
+  function P2() { return r.r2(); }
+  function D() { return r.BD(); }
+  function P3() { return r.d3(); }
   if (t === 19) {
     var zz = r.B(), x1 = r.RD(), x2 = r.DD(x1), y1 = r.RD(), y2 = r.DD(y1), z1 = 0, z2 = 0;
     if (!zz) { z1 = r.RD(); z2 = r.DD(z1); }
@@ -133,7 +139,7 @@ function readObject(d, v, hbits, cp, only) {
     o.c = r.d3(); o.r = r.BD(); o.th = r.BT(); o.ex = r.BE();
     if (t === 17) { o.a0 = r.BD(); o.a1 = r.BD(); }
     if (!(o.r > 0)) throw new Error('r');
-  } else if (t === 1) {
+  } else if (t === 1 || t === 2) {
     f = r.RC(); o.z = f & 1 ? 0 : r.RD(); o.ins = r.r2();
     if (!(f & 2)) o.al = [r.DD(o.ins[0]), r.DD(o.ins[1])];
     o.ex = r.BE(); o.th = r.BT();
@@ -141,6 +147,93 @@ function readObject(d, v, hbits, cp, only) {
     o.rot = f & 8 ? 0 : r.RD(); o.hgt = r.RD(); o.wf = f & 16 ? 1 : r.RD();
     o.text = TV();
     o.gen = f & 32 ? 0 : r.BS(); o.ha = f & 64 ? 0 : r.BS(); o.va = f & 128 ? 0 : r.BS();
+    if (t === 2) {
+      o.aver = v >= 2010 ? r.RC() : 0;
+      if (v >= 2018 && r.RC() !== 1) throw new Error('attrib nhieu dong'); // chưa có mẫu: không đoán
+      o.tag = TV(); o.flen = r.BS(); o.aflag = r.RC(); o.lock = v >= 2007 ? r.B() : 0;
+    }
+  } else if (t === 27) {
+    o.c = r.d3(); o.th = r.BT(); o.ex = r.BE(); o.ang = r.BD();
+  } else if (t === 31) {
+    o.th = r.BT(); o.z = r.BD(); o.pts = arr(4, P2); o.ex = r.BE();
+  } else if (t === 35) {
+    o.c = r.d3(); o.maj = r.d3(); o.ex = r.d3(); o.ratio = r.BD(); o.a0 = r.BD(); o.a1 = r.BD();
+    if (!(o.ratio > 0 && o.ratio <= 1 + 1e-9)) throw new Error('ratio');
+  } else if (t === 36) {
+    var sc = r.BL();
+    if (v >= 2013) { var f1 = r.BL(), kp = r.BL(); if (f1 & 1) sc = 2; if (kp === 15) sc = 1; }
+    o.deg = r.BL(); o.flag = 0; o.knots = []; o.ctrl = []; o.wts = []; o.fit = [];
+    if (sc === 2) { o.ftol = r.BD(); o.t0 = r.d3(); o.t1 = r.d3(); o.fit = arr(dem(), P3); if (!o.fit.length) throw new Error('fit'); }
+    else if (sc === 1) {
+      var rat = r.B(); o.flag = (r.B() ? 1 : 0) | 0; o.flag |= (r.B() ? 2 : 0) | (rat ? 4 : 0);
+      o.ktol = r.BD(); o.ctol = r.BD(); var nk = dem(), nc = dem(), wt = r.B();
+      o.knots = arr(nk, D);
+      for (i = 0; i < nc; i++) { o.ctrl.push(r.d3()); if (wt) o.wts.push(r.BD()); }
+      if (!nc || nk !== nc + o.deg + 1) throw new Error('nut');
+    } else throw new Error('spline');
+    if (!(o.deg >= 1 && o.deg <= 25)) throw new Error('bac');
+  } else if (t === 15) {
+    o.flag = r.BS(); o.curve = r.BS(); o.w0 = r.BD(); o.w1 = r.BD(); o.th = r.BT(); o.z = r.BD(); o.ex = r.BE();
+    if (v >= 2004) o.nv = dem();
+  } else if (t === 16) {
+    var c1 = r.RC(), c2 = r.RC(); o.curve = c1 & 1 ? 5 : c1 & 2 ? 6 : 0; o.flag = 8 | (c2 & 1) | (c1 & 3 ? 4 : 0);
+    if (v >= 2004) o.nv = dem();
+  } else if (t === 10) {
+    o.flag = r.RC(); o.c = r.d3(); o.w0 = r.BD(); if (o.w0 < 0) { o.w0 = -o.w0; o.w1 = o.w0; } else o.w1 = r.BD();
+    o.bul = r.BD(); if (v >= 2010) r.BL(); o.tan = r.BD();
+  } else if (t === 11) {
+    o.flag = r.RC(); o.c = r.d3();
+  } else if (t >= 20 && t <= 26) {
+    if (v >= 2010) r.RC();
+    o.ex = r.d3(); var mid = r.r2(); o.z = r.BD(); o.mid = [mid[0], mid[1], o.z];
+    o.fl = r.RC(); o.text = TV(); o.trot = r.BD(); o.hdir = r.BD(); r.d3(); r.BD();
+    o.att = r.BS(); o.lss = r.BS(); o.lsf = r.BD(); o.meas = r.BD();
+    if (v >= 2007) { r.B(); r.B(); r.B(); }
+    var c12 = r.r2(); o.p12 = [c12[0], c12[1], o.z];
+    if (t === 20) { o.p10 = r.d3(); o.p13 = r.d3(); o.p14 = r.d3(); o.fl2 = r.RC(); }
+    else if (t === 21 || t === 22) { o.p13 = r.d3(); o.p14 = r.d3(); o.p10 = r.d3(); o.obl = r.BD(); if (t === 21) o.drot = r.BD(); }
+    else if (t === 23) { o.p10 = r.d3(); o.p13 = r.d3(); o.p14 = r.d3(); o.p15 = r.d3(); }
+    else if (t === 24) { var p16 = r.r2(); o.p16 = [p16[0], p16[1], o.z]; o.p13 = r.d3(); o.p14 = r.d3(); o.p15 = r.d3(); o.p10 = r.d3(); }
+    else if (t === 25) { o.p10 = r.d3(); o.p15 = r.d3(); o.llen = r.BD(); }
+    else { o.p15 = r.d3(); o.p10 = r.d3(); o.llen = r.BD(); }
+  } else if (t === 78) {
+    if (v >= 2004) {
+      o.grad = r.BL(); r.BL(); r.BD(); r.BD(); r.BL(); r.BD(); n = dem();
+      for (i = 0; i < n; i++) { r.BD(); r.BS(); r.BL(); r.RC(); }
+      TV();
+    }
+    o.z = r.BD(); o.ex = r.d3(); o.name = TV(); o.solid = r.B(); o.assoc = r.B();
+    var np = dem(), derived = 0, nref = 0;
+    if (np > 10000) throw new Error('bien');
+    o.paths = arr(np, function () {
+      var p = { flag: r.BL() };
+      if (p.flag & 4) derived = 1;
+      if (!(p.flag & 2)) p.edges = arr(dem(), function () {
+        var e = { k: r.RC() };
+        if (e.k === 1) { e.a = r.r2(); e.b = r.r2(); }
+        else if (e.k === 2) { e.c = r.r2(); e.r = r.BD(); e.a0 = r.BD(); e.a1 = r.BD(); e.ccw = r.B(); }
+        else if (e.k === 3) { e.c = r.r2(); e.maj = r.r2(); e.r = r.BD(); e.a0 = r.BD(); e.a1 = r.BD(); e.ccw = r.B(); }
+        else if (e.k === 4) {
+          e.deg = r.BL(); e.rat = r.B(); e.per = r.B(); var nk = dem(), nc = dem();
+          e.knots = arr(nk, D); e.ctrl = arr(nc, function () { var q = r.r2(); if (e.rat) q.push(r.BD()); return q; });
+          if (v >= 2010) { var nf = dem(); if (nf) { arr(nf, P2); r.r2(); r.r2(); } }
+        } else throw new Error('canh');
+        return e;
+      });
+      else {
+        p.bulge = r.B(); p.closed = r.B();
+        p.pts = arr(dem(), function () { var q = r.r2(); if (p.bulge) q.push(r.BD()); return q; });
+      }
+      nref += dem();
+      return p;
+    });
+    o.style = r.BS(); o.ptype = r.BS();
+    if (!o.solid) {
+      o.ang = r.BD(); o.scale = r.BD(); o.dbl = r.B();
+      o.lines = arr(r.BS(), function () { var a = r.BD(), bx = r.BD(), by = r.BD(), ox = r.BD(), oy = r.BD(); return { a: a, base: [bx, by], off: [ox, oy], dash: arr(r.BS(), D) }; });
+    }
+    if (derived) r.BD();
+    o.seeds = arr(dem(), P2);
   } else if (t === 44) {
     o.ins = r.d3(); o.ex = r.d3(); o.xd = r.d3(); o.w = r.BD(); if (v >= 2007) r.BD();
     o.hgt = r.BD(); o.att = r.BS(); r.BS(); r.BD(); r.BD(); o.text = TV(); r.BS(); r.BD(); r.B();
@@ -168,7 +261,7 @@ function readObject(d, v, hbits, cp, only) {
     var sf = r.BB(), sx = 1, sy = 1, sz = 1;
     if (sf === 0) { sx = r.RD(); sy = r.DD(sx); sz = r.DD(sx); } else if (sf === 1) { sy = r.DD(1); sz = r.DD(1); } else if (sf === 2) { sx = sy = sz = r.RD(); }
     o.s = [sx, sy, sz]; o.rot = r.BD(); o.ex = r.d3(); o.attr = r.B();
-    if (v >= 2004 && o.attr) r.BL();
+    if (v >= 2004 && o.attr) o.nown = r.BL();
   } else if (t === 51 || t === 49) {
     o.name = TV();
     if (v >= 2007) r.BS(); else { r.B(); r.BS(); r.B(); }
@@ -194,14 +287,20 @@ function readObject(d, v, hbits, cp, only) {
     o.mode = mode;
     for (i = 0; i < nre; i++) hs.H();
     if (!xmiss) hs.H();
-    if (v < 2004 && !nolinks) { hs.H(); hs.H(); }
+    if (v < 2004 && !nolinks) { o.prev = refOf(hs.H(), self); o.next = refOf(hs.H(), self); }
+    else if (v < 2004) { o.prev = self - 1; o.next = self + 1; }
     if (cflag & 0x4000) hs.H();
     o.layer = refOf(hs.H(), self);
     if (lt === 3) hs.H();
     if (v >= 2010 && mat === 3) hs.H();
     if (ps === 3) hs.H();
-    // R2010+: 3 handle visual style chỉ có khi cờ bật (đã đọc 3 bit, mẫu thật đều tắt)
+    for (i = 0; i < vs; i++) hs.H(); // R2010+: handle visual style chỉ có khi cờ bật
     if (t === 7) o.block = refOf(hs.H(), self);
+    else if (t >= 20 && t <= 26) { hs.H(); o.block = refOf(hs.H(), self); }
+    else if (t === 15 || t === 16) { // danh sách đỉnh: để ghép đúng thứ tự và biết có thiếu đỉnh không
+      if (v >= 2004) { o.kids = []; for (i = 0; i < o.nv; i++) o.kids.push(refOf(hs.H(), self)); }
+      else { o.first = refOf(hs.H(), self); o.last = refOf(hs.H(), self); }
+    }
   }
   return o;
 }
@@ -443,7 +542,7 @@ function cuu(b) {
 /* ---- dựng mô hình và ghi DXF ---- */
 function hex(n) { return n.toString(16).toUpperCase(); }
 function model(res) {
-  var layers = new Map(), blocks = new Map(), ents = [], rep = { dem: {}, boLoi: {}, lopMat: 0 };
+  var layers = new Map(), blocks = new Map(), ents = [], rep = { dem: {}, boLoi: {}, lopMat: 0, thieuAtt: 0 };
   function bo(why) { rep.boLoi[why] = (rep.boLoi[why] || 0) + 1; }
   res.kho.m.forEach(function (o) { if (o.type === 51) layers.set(o.h, o); else if (o.type === 49) blocks.set(o.h, o); });
   var names = new Set(), lnames = new Set(['0']);
@@ -460,10 +559,22 @@ function model(res) {
     while (names.has(nm.toUpperCase())) nm += '_' + hex(bk.h);
     names.add(nm.toUpperCase()); bk.ten = nm; bk.ents = [];
   });
-  var list = Array.from(res.kho.m.values()).filter(function (o) { return o.type !== 49 && o.type !== 51; }).sort(function (a, b) { return a.h - b.h; });
-  list.forEach(function (e) {
+  var all = Array.from(res.kho.m.values()).filter(function (o) { return o.type !== 49 && o.type !== 51; }).sort(function (a, b) { return a.h - b.h; });
+  var list = all.filter(function (o) { return o.type !== 2 && o.type !== 10 && o.type !== 11; }); // đỉnh và ATTRIB đi theo đối tượng cha
+  function layer(e) {
     var l = layers.get(e.layer);
     if (l) e.lay = l.ten; else { e.lay = 'MAT_LOP_' + hex(e.layer); lnames.add(e.lay); rep.lopMat++; }
+  }
+  /* đỉnh của polyline theo đúng danh sách trong file; thiếu một đỉnh là trả null (không nối tắt) */
+  function dinh(e) {
+    var want = e.type === 16 ? 11 : 10, out = [], seen = new Set(), h, k;
+    function lay(x) { var q = res.kho.m.get(x); if (!q || q.type !== want || q.mode !== 0 || q.owner !== e.h || seen.has(x)) return null; seen.add(x); return q; }
+    if (e.kids) { for (k = 0; k < e.kids.length; k++) { var q = lay(e.kids[k]); if (!q) return null; out.push(q); } }
+    else for (h = e.first; ;) { var p = lay(h); if (!p) return null; out.push(p); if (h === e.last) break; h = p.next; }
+    return out.length ? out : null;
+  }
+  list.forEach(function (e) {
+    layer(e);
     var dest = null;
     if (e.mode === 2) e.space = 0; else if (e.mode === 1) e.space = 1;
     else if (e.mode === 0) {
@@ -471,7 +582,14 @@ function model(res) {
       if (!ow) return bo('không rõ thuộc block nào (mất định nghĩa block, hoặc là thuộc tính của INSERT)');
       if (ow.space === 2) e.space = 0; else if (ow.space === 1) e.space = 1; else if (ow.space) return bo('nằm ở layout giấy phụ'); else if (ow.xref) return bo('thuộc xref'); else dest = ow;
     } else return bo('chế độ lạ');
-    if (e.type === 7) { var tg = blocks.get(e.block); if (!tg || !tg.ten) return bo('INSERT mất định nghĩa block'); e.ref = tg; }
+    if (e.type === 7) { var tg = blocks.get(e.block); if (!tg || !tg.ten) return bo('INSERT mất định nghĩa block'); e.ref = tg; e.atts = []; }
+    else if (e.type >= 20 && e.type <= 26) { var db = blocks.get(e.block); if (!db || !db.ten || !/^\*D/i.test(db.name)) return bo('DIMENSION không có block hình (*D): mất block, hoặc là kích thước ràng buộc không vẽ ra'); e.ref = db; }
+    else if (e.type === 15 || e.type === 16) { var vx = dinh(e); if (!vx) return bo('POLYLINE thiếu đỉnh'); vx.forEach(layer); e.vx = vx; }
+    // những biến thể dưới đây chưa có file mẫu để đối chiếu: không xuất
+    else if (e.type === 78 && e.grad) return bo('HATCH tô chuyển màu (gradient) chưa làm');
+    else if (e.type === 78 && e.paths.some(function (p) { return p.edges && p.edges.some(function (c) { return c.k > 2 || (c.k === 2 && !c.ccw); }); })) return bo('HATCH có biên elip, spline hoặc cung ngược chiều (chưa kiểm được)');
+    else if (e.type === 36 && e.wts.length) return bo('SPLINE có trọng số (chưa kiểm được)');
+    if ((e.type === 15 || e.type === 16) && e.flag & 6) return bo('POLYLINE làm trơn cong / spline (chưa kiểm được)');
     e.dest = dest; ents.push(e);
   });
   // chống vòng lặp block tự chèn chính nó
@@ -479,11 +597,19 @@ function model(res) {
   function cyc(bk) {
     if (state.get(bk) === 1) return true; if (state.get(bk) === 2) return false;
     state.set(bk, 1);
-    ents.forEach(function (e) { if (e.dest === bk && e.type === 7 && !e.bo && cyc(e.ref)) { e.bo = true; bo('INSERT vòng lặp'); } });
+    ents.forEach(function (e) { if (e.dest === bk && e.ref && !e.bo && cyc(e.ref)) { e.bo = true; bo('INSERT vòng lặp'); } });
     state.set(bk, 2); return false;
   }
   sorted.forEach(function (bk) { if (bk.ten) cyc(bk); });
   ents = ents.filter(function (e) { return !e.bo; });
+  var chen = new Map(); ents.forEach(function (e) { if (e.type === 7) chen.set(e.h, e); });
+  all.forEach(function (a) {
+    if (a.type !== 2) return;
+    var ins = a.mode === 0 && chen.get(a.owner);
+    if (!ins) return bo('ATTRIB mất INSERT chứa nó');
+    layer(a); a.space = ins.space; ins.atts.push(a); rep.dem.ATTRIB = (rep.dem.ATTRIB || 0) + 1;
+  });
+  chen.forEach(function (e) { if (e.nown > e.atts.length) rep.thieuAtt += e.nown - e.atts.length; });
   ents.forEach(function (e) { rep.dem[TEN[e.type]] = (rep.dem[TEN[e.type]] || 0) + 1; });
   return { layers: layers, lnames: Array.from(lnames), blocks: sorted.filter(function (b) { return b.ten; }), ents: ents, rep: rep };
 }
@@ -520,22 +646,90 @@ function writeDxf(m) {
     m.blocks.forEach(function (b) { rec('BLOCK_RECORD', o, 'AcDbBlockTableRecord', recH.get(b)); g(2, b.ten); });
   });
   g(0, 'ENDSEC');
+  var DEG = 180 / Math.PI;
+  function head(type, e, owner, space) {
+    var h = nh(); g(0, type); g(5, h); g(330, owner); g(100, 'AcDbEntity'); if (space === 1) g(67, 1); g(8, e.lay);
+    if (e.color !== 256) g(62, e.color > 255 ? 256 : e.color); if (e.rgb !== undefined) g(420, e.rgb); if (e.invisible) g(60, 1);
+    return h;
+  }
+  function seqend(e, owner, space) { g(0, 'SEQEND'); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (space === 1) g(67, 1); g(8, e.lay); }
+  function text(e) { // phần chung TEXT / ATTRIB
+    g(100, 'AcDbText'); if (e.th) g(39, e.th); pt(10, [e.ins[0], e.ins[1], e.z]); g(40, e.hgt); g(1, esc(e.text)); if (e.rot) g(50, e.rot * DEG); if (e.wf !== 1) g(41, e.wf); if (e.obl) g(51, e.obl * DEG); g(7, 'Standard');
+    if (e.gen) g(71, e.gen); if (e.ha) g(72, e.ha); if (e.al && (e.ha || e.va)) pt(11, [e.al[0], e.al[1], e.z]); ex(e);
+  }
+  function dim(e) {
+    var t = e.type, kieu = { 20: 6, 21: 0, 22: 1, 23: 5, 24: 2, 25: 4, 26: 3 }[t];
+    g(100, 'AcDbDimension'); g(2, e.ref.ten); pt(10, e.p10); pt(11, e.mid);
+    g(70, kieu + 32 + (e.fl & 1 ? 0 : 128) + (t === 20 && (e.fl2 & 1) ? 64 : 0)); g(71, e.att); g(72, e.lss); g(41, e.lsf); g(42, e.meas);
+    if (e.text) g(1, esc(e.text)); if (e.trot) g(53, e.trot * DEG); if (e.hdir) g(51, e.hdir * DEG); g(3, 'Standard'); ex(e);
+    if (t === 21 || t === 22) { g(100, 'AcDbAlignedDimension'); if (e.p12[0] || e.p12[1]) pt(12, e.p12); pt(13, e.p13); pt(14, e.p14); if (t === 21) g(50, e.drot * DEG); if (e.obl) g(52, e.obl * DEG); if (t === 21) g(100, 'AcDbRotatedDimension'); }
+    else if (t === 25 || t === 26) { g(100, t === 25 ? 'AcDbRadialDimension' : 'AcDbDiametricDimension'); pt(15, e.p15); g(40, e.llen); }
+    else if (t === 20) { g(100, 'AcDbOrdinateDimension'); pt(13, e.p13); pt(14, e.p14); }
+    else { g(100, t === 23 ? 'AcDb3PointAngularDimension' : 'AcDb2LineAngularDimension'); pt(13, e.p13); pt(14, e.p14); pt(15, e.p15); if (t === 24) pt(16, e.p16); }
+  }
+  function hatch(e) {
+    g(100, 'AcDbHatch'); pt(10, [0, 0, e.z]); pt(210, e.ex); g(2, esc(e.name)); g(70, e.solid ? 1 : 0); g(71, 0); g(91, e.paths.length);
+    e.paths.forEach(function (p) {
+      g(92, p.flag);
+      if (p.pts) { g(72, p.bulge ? 1 : 0); g(73, p.closed ? 1 : 0); g(93, p.pts.length); p.pts.forEach(function (q) { pt(10, [q[0], q[1]]); if (p.bulge) g(42, q[2]); }); }
+      else {
+        g(93, p.edges.length);
+        p.edges.forEach(function (c) {
+          g(72, c.k);
+          if (c.k === 1) { pt(10, c.a); pt(11, c.b); }
+          else if (c.k === 4) { g(94, c.deg); g(73, c.rat ? 1 : 0); g(74, c.per ? 1 : 0); g(95, c.knots.length); g(96, c.ctrl.length); c.knots.forEach(function (k) { g(40, k); }); c.ctrl.forEach(function (q) { pt(10, [q[0], q[1]]); if (c.rat) g(42, q[2]); }); }
+          else { pt(10, c.c); if (c.k === 3) pt(11, c.maj); g(40, c.r); g(50, c.a0 * DEG); g(51, c.a1 * DEG); g(73, c.ccw ? 1 : 0); }
+        });
+      }
+      g(97, 0); // không ghi liên kết tới đối tượng biên (chỉ giữ hình biên)
+    });
+    g(75, e.style); g(76, e.ptype);
+    if (!e.solid) {
+      g(52, e.ang * DEG); g(41, e.scale); g(77, e.dbl ? 1 : 0); g(78, e.lines.length);
+      e.lines.forEach(function (l) { g(53, l.a * DEG); g(43, l.base[0]); g(44, l.base[1]); g(45, l.off[0]); g(46, l.off[1]); g(79, l.dash.length); l.dash.forEach(function (x) { g(49, x); }); });
+    }
+    g(98, e.seeds.length); e.seeds.forEach(function (q) { pt(10, q); });
+  }
   function ent(e, owner) {
     var type = TEN[e.type];
-    g(0, type); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (e.space === 1) g(67, 1); g(8, e.lay);
-    if (e.color !== 256) g(62, e.color > 255 ? 256 : e.color); if (e.rgb !== undefined) g(420, e.rgb); if (e.invisible) g(60, 1);
+    var self = head(type, e, owner, e.space);
     if (e.type === 19) { g(100, 'AcDbLine'); if (e.th) g(39, e.th); pt(10, e.a); pt(11, e.b); ex(e); }
     else if (e.type === 18 || e.type === 17) { g(100, 'AcDbCircle'); if (e.th) g(39, e.th); pt(10, e.c); g(40, e.r); ex(e); if (e.type === 17) { g(100, 'AcDbArc'); g(50, e.a0 * 180 / Math.PI); g(51, e.a1 * 180 / Math.PI); } }
     else if (e.type === 77) {
       g(100, 'AcDbPolyline'); g(90, e.pts.length); g(70, (e.closed ? 1 : 0) | (e.plgen ? 128 : 0)); if (e.cw) g(43, e.cw); if (e.z) g(38, e.z); if (e.th) g(39, e.th);
       e.pts.forEach(function (p, i) { pt(10, p); if (e.wid[i]) { g(40, e.wid[i][0]); g(41, e.wid[i][1]); } if (e.bul[i]) g(42, e.bul[i]); }); ex(e);
     } else if (e.type === 1) {
-      g(100, 'AcDbText'); if (e.th) g(39, e.th); pt(10, [e.ins[0], e.ins[1], e.z]); g(40, e.hgt); g(1, esc(e.text)); if (e.rot) g(50, e.rot * 180 / Math.PI); if (e.wf !== 1) g(41, e.wf); if (e.obl) g(51, e.obl * 180 / Math.PI); g(7, 'Standard');
-      if (e.gen) g(71, e.gen); if (e.ha) g(72, e.ha); if (e.al && (e.ha || e.va)) pt(11, [e.al[0], e.al[1], e.z]); ex(e); g(100, 'AcDbText'); if (e.va) g(73, e.va);
+      text(e); g(100, 'AcDbText'); if (e.va) g(73, e.va);
     } else if (e.type === 44) {
       g(100, 'AcDbMText'); pt(10, e.ins); g(40, e.hgt); g(41, e.w); g(71, e.att >= 1 && e.att <= 9 ? e.att : 1); g(72, 5);
       var s = esc(e.text); while (s.length > 250) { g(3, s.slice(0, 250)); s = s.slice(250); } g(1, s); g(7, 'Standard'); ex(e); pt(11, e.xd);
-    } else if (e.type === 7) { g(100, 'AcDbBlockReference'); g(2, e.ref.ten); pt(10, e.ins); g(41, e.s[0]); g(42, e.s[1]); g(43, e.s[2]); g(50, e.rot * 180 / Math.PI); ex(e); }
+    } else if (e.type === 7) { g(100, 'AcDbBlockReference'); g(2, e.ref.ten); pt(10, e.ins); g(41, e.s[0]); g(42, e.s[1]); g(43, e.s[2]); g(50, e.rot * 180 / Math.PI); if (e.atts.length) g(66, 1); ex(e);
+      if (e.atts.length) {
+        e.atts.forEach(function (a) {
+          head('ATTRIB', a, self, a.space); text(a);
+          g(100, 'AcDbAttribute'); g(280, 0); g(2, esc(a.tag)); g(70, a.aflag); if (a.flen) g(73, a.flen); if (a.va) g(74, a.va); if (a.lock) g(280, 1);
+        });
+        seqend(e, self, e.space);
+      }
+    } else if (e.type === 27) { g(100, 'AcDbPoint'); pt(10, e.c); if (e.th) g(39, e.th); ex(e); if (e.ang) g(50, e.ang * DEG); }
+    else if (e.type === 31) { g(100, 'AcDbTrace'); e.pts.forEach(function (p, i) { pt(10 + i, [p[0], p[1], e.z]); }); if (e.th) g(39, e.th); ex(e); }
+    else if (e.type === 35) { g(100, 'AcDbEllipse'); pt(10, e.c); pt(11, e.maj); ex(e); g(40, e.ratio); g(41, e.a0); g(42, e.a1); }
+    else if (e.type === 36) {
+      g(100, 'AcDbSpline'); g(70, e.flag); g(71, e.deg); g(72, e.knots.length); g(73, e.ctrl.length); g(74, e.fit.length);
+      if (e.ctrl.length) { g(42, e.ktol); g(43, e.ctol); } else { g(44, e.ftol); if (e.t0.some(Number)) pt(12, e.t0); if (e.t1.some(Number)) pt(13, e.t1); }
+      e.knots.forEach(function (k) { g(40, k); }); e.ctrl.forEach(function (p, i) { if (e.wts.length) g(41, e.wts[i]); pt(10, p); }); e.fit.forEach(function (p) { pt(11, p); });
+    } else if (e.type === 15 || e.type === 16) {
+      var d3 = e.type === 16;
+      g(100, d3 ? 'AcDb3dPolyline' : 'AcDb2dPolyline'); g(66, 1); pt(10, [0, 0, d3 ? 0 : e.z]); if (e.th) g(39, e.th); g(70, e.flag);
+      if (e.w0) g(40, e.w0); if (e.w1) g(41, e.w1); if (e.curve) g(75, e.curve); if (!d3) ex(e);
+      e.vx.forEach(function (q) {
+        head('VERTEX', q, self, e.space); g(100, 'AcDbVertex'); g(100, d3 ? 'AcDb3dPolylineVertex' : 'AcDb2dVertex'); pt(10, q.c);
+        if (!d3) { if (q.w0 || e.w0 || e.w1) { g(40, q.w0); g(41, q.w1); } if (q.bul) g(42, q.bul); if (q.tan) g(50, q.tan * DEG); }
+        g(70, d3 ? q.flag | 32 : q.flag);
+      });
+      seqend(e, self, e.space);
+    } else if (e.type >= 20 && e.type <= 26) dim(e);
+    else if (e.type === 78) hatch(e);
   }
   function blk(name, owner, base, space, list) {
     g(0, 'BLOCK'); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (space) g(67, 1); g(8, '0'); g(100, 'AcDbBlockBegin'); g(2, name); g(70, name.charAt(0) === '*' && !space && !/_Space$/.test(name) ? 1 : 0); pt(10, base); g(3, name); g(1, '');
@@ -583,11 +777,12 @@ function ghi(b, ctx, out) {
   var st = res.st, m = res.m, khac = moTa(st.khac), loi = moTa(st.loiLoai), boq = m.rep.boLoi;
   out.push({ name: U.stem(ctx.name) + '.cuu-hinh-hoc.dxf', bytes: writeDxf(m), mota: 'Hình học cứu từ DWG (' + moTa(m.rep.dem) + ') – DXF mới, mở bằng AutoCAD rồi Save As DWG', tin: st.saiCrc || st.quet || st.trangHong ? 55 : 75 });
   var a = ['Xuất DXF mới: ' + moTa(m.rep.dem) + '. Mỗi đối tượng đã qua kiểm CRC và khớp độ dài.',
-    'KHÔNG có trong DXF: kiểu nét, độ dày nét, kiểu chữ (font), thuộc tính block (ATTRIB), dim, hatch, spline, ellipse, polyline đời cũ, 3D, layout giấy phụ.' + (khac ? ' Trong bản vẽ có: ' + khac + '.' : '') + (st.lop ? ' Đối tượng lớp riêng/proxy: ' + st.lop + '.' : '')];
+    'KHÔNG có trong DXF: kiểu nét, độ dày nét, kiểu chữ (font), kiểu dim, định nghĩa thuộc tính (ATTDEF), đường dẫn chú thích (leader), khối 3D, lưới, layout giấy phụ. HATCH chỉ giữ biên và mẫu (không liên kết với đối tượng biên).' + (khac ? ' Trong bản vẽ có: ' + khac + '.' : '') + (st.lop ? ' Đối tượng lớp riêng/proxy: ' + st.lop + '.' : '')];
   if (st.saiCrc) a.push('Bỏ ' + st.saiCrc + ' đối tượng sai CRC hoặc ngoài file (không đoán).');
   if (loi) a.push('Không giải được (bỏ): ' + loi + '.');
   if (res.kho.trung.size) a.push('Bỏ ' + res.kho.trung.size + ' đối tượng có hai bản khác nhau.');
   Object.keys(boq).forEach(function (k) { a.push('Bỏ ' + boq[k] + ' thực thể: ' + k + '.'); });
+  if (m.rep.thieuAtt) a.push('Thiếu ' + m.rep.thieuAtt + ' thuộc tính (ATTRIB) của block không đọc được.');
   if (m.rep.lopMat) a.push(m.rep.lopMat + ' thực thể mất tên layer, đặt vào layer "MAT_LOP_…".');
   if (st.quet) a.push('CHÚ Ý: ' + st.quet + ' đối tượng tìm bằng cách quét (mất bảng vị trí): có thể lẫn đối tượng đã bị xóa trước khi lưu. Hãy kiểm tra bằng mắt.');
   out.actions = (out.actions || []).concat(a); out.partial = true;

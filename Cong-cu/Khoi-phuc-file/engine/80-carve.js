@@ -73,7 +73,8 @@ KP.carve = function (b, opt) {
     else if (t === 'raf' || t === 'orf' || t === 'rw2') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
     else if (t === 'cr3' || t === 'heic' || t === 'mp4' || t === 'mov') { var bp = i, okb = 0; while (bp + 8 <= n) { var bz = U.be32(b, bp), bt = U.str(b, bp + 4, 4); if (!/^[A-Za-z0-9 ]{4}$/.test(bt)) break; if (bz === 1) { if (bp + 16 > n) break; bz = U.be32(b, bp + 8) * 4294967296 + U.be32(b, bp + 12); } else if (bz === 0) bz = n - bp; if (bz < 8) break; bp += bz; okb++; if (bp >= n) break; } if (okb >= 2) { len = Math.min(bp, n) - i; if (bp > n) { est = true; extra = { cut: true }; } } }
     else if (t === 'skp') { est = true; len = 0; extra = { chuaBietDoDai: true }; }
-    if (len > 0 && len >= minKB * 1024 * (t === 'gif' || t === 'bmp' ? 0 : 1) && !(t === 'jpg' && len < 2048 && minKB >= 1)) { add(t, i, len, est, extra); i += (est || t === 'zip' ? 4 : len); lastEnd = i; if (!(est || t === 'zip')) continue; }
+    if (KP.rawThe && /^(raw|raf|orf|rw2|cr3)$/.test(t)) { var rt = KP.rawThe.soi(b, i, t, len, extra); if (rt) { len = rt.len; est = rt.est; if (extra) for (var ke in extra) if (ke === 'cr2') rt.extra.cr2 = extra.cr2; extra = rt.extra; } }
+    if (len > 0 && len >= minKB * 1024 * (t === 'gif' || t === 'bmp' ? 0 : 1) && !(t === 'jpg' && len < 2048 && minKB >= 1)) { add(t, i, len, est, extra); var qua = !(est || t === 'zip') || (extra && extra.nhay); i += qua ? len : 4; lastEnd = i; if (qua) continue; }
     else if (extra && extra.chuaBietDoDai) { add(t, i, 0, true, extra); i += 8; continue; }
     else i++;
   }
@@ -83,7 +84,7 @@ KP.carve = function (b, opt) {
 };
 /* Cắt riêng một kết quả ra bản sao và đặt tên/đuôi theo loại */
 KP.carveExtract = function (b, r) {
-  var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
+  var ext = r.duoi || { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
   var bytes = U.copy(b.subarray(r.offset, r.offset + r.length)), name = r.ten + '.' + ext;
   if (r.loai === 'jpg' && r.ghep) { var a1 = b.subarray(r.offset, r.offset + r.length), t1 = b.subarray(r.ghep.off, r.ghep.end); bytes = new Uint8Array(a1.length + t1.length); bytes.set(a1, 0); bytes.set(t1, a1.length); name = r.ten + '.ghep-doan.jpg'; }
   if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }

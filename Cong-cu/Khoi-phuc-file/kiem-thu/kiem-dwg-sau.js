@@ -27,7 +27,7 @@ for (var i = 0; i < junk.length; i++) { x = (Math.imul(x, 1664525) + 1013904223)
 
 var files = fs.existsSync(mau) ? walk(mau).filter(function (f) { return /\.dwg$/i.test(f); }).sort() : [];
 if (!files.length) console.log('BỎ QUA phần mẫu thật: không có file .dwg trong ' + mau);
-var viec = [], theoDoi = {};
+var viec = [], theoDoi = {}, theoLoai = {};
 fs.rmSync(ra, { recursive: true, force: true }); fs.mkdirSync(ra, { recursive: true });
 var HONG = {
   'nguyen': function (b) { return b; },
@@ -45,7 +45,7 @@ files.forEach(function (f) {
     return;
   }
   var goc = f.replace(/\.dwg$/i, '.dxf'); if (!fs.existsSync(goc)) goc = null;
-  var lanh = KP.dwgSau.cuu(b), tong = lanh.m.ents.length, tran = 0;
+  var lanh = KP.dwgSau.cuu(b), tong = Object.values(lanh.m.rep.dem).reduce(function (s, n) { return s + n; }, 0), tran = 0;
   lanh.kho.m.forEach(function (o, h) { if (h > tran) tran = h; });
   Object.keys(HONG).forEach(function (kieu) {
     var bad = HONG[kieu](b), id = ten + ' [' + kieu + ']', key = ver + ' ' + kieu;
@@ -72,6 +72,10 @@ if (viec.length) {
     t.ent += r.soRa || 0;
     if (r.bia !== undefined) {
       t.bia += r.bia;
+      Object.keys(r.loai).forEach(function (k) {
+        var x = theoLoai[k] || (theoLoai[k] = { lanh: 0, thieu: 0, biaLanh: 0, hong: 0, biaHong: 0 }), c = r.loai[k];
+        if (m[2] === 'nguyen') { x.lanh += c[0]; x.biaLanh += c[1]; x.thieu += c[2]; } else { x.hong += c[0]; x.biaHong += c[1]; }
+      });
       ok(r.bia === 0, r.nhan + ': ' + r.bia + ' thực thể KHÔNG khớp bản gốc ' + r.viDuBia);
       if (m[2] === 'nguyen') ok(r.thieu === 0, r.nhan + ': thiếu ' + r.thieu + ' ' + r.viDuThieu);
     }
@@ -80,5 +84,10 @@ if (viec.length) {
 console.log('Đối chiếu được với .dxf đi kèm: ' + viec.filter(function (v) { return /\[nguyen\]$/.test(v[0]) && v[2]; }).length + ' file lành');
 console.log('\nđời / kiểu hỏng: file có DXF ra / file; thực thể trong DXF ra / file lành; không khớp bản gốc');
 Object.keys(theoDoi).sort().forEach(function (k) { var t = theoDoi[k]; console.log('  ' + k + ': ' + t.ra + '/' + t.file + '; ' + t.ent + '/' + t.tong + '; ' + t.bia); });
+console.log('\nloại: file lành có .dxf đối chiếu (xuất ra / bịa / thiếu); các bản hỏng (xuất ra / bịa)');
+Object.keys(theoLoai).sort().forEach(function (k) { var x = theoLoai[k]; console.log('  ' + k + ': ' + x.lanh + ' / ' + x.biaLanh + ' / ' + x.thieu + '; ' + x.hong + ' / ' + x.biaHong); });
+if (files.length && Object.keys(theoLoai).length) ['ELLIPSE', 'SPLINE', 'POINT', 'POLYLINE', 'SOLID', 'ATTRIB', 'DIMENSION', 'HATCH'].forEach(function (k) {
+  ok(theoLoai[k] && theoLoai[k].lanh > 0, 'mẫu thật không còn cứu được ' + k);
+});
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);

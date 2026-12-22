@@ -155,7 +155,7 @@ KP.mountUI = function (el, opts) {
       if (rep.dem) L.push('<li><b>' + rep.dem.tong + ' file còn thấy được tên</b> (' + rep.dem.daXoa + ' đã xóa, ' + rep.dem.conGhi + ' còn trong bảng cũ/đã bị format). Tên đầy đủ có thể mất nếu chỉ còn mục tên ngắn.</li>');
       L.push('<li>Sau đó công cụ cắt tìm theo nội dung để lấy thêm file không còn tên (tên sẽ là tim-duoc-xxxxx).</li></ul><p class="note">Format nhanh chỉ xóa danh sách file, dữ liệu thường còn nếu CHƯA ghi gì mới lên ổ. Đã ghi nhiều vào ổ thì khả năng cứu giảm.</p>');
       diskEl.innerHTML = L.join('');
-      rep.ents.slice(0, 20000).forEach(function (e) { st.items.push({ id: st.nid++, name: (e.inuse ? '' : '[đã xóa] ') + e.path, size: e.size, status: 'cho', cat: 'khac', carved: true, dis: true, read: function () { return KP.disk.extract(rd, e); } }); });
+      rep.ents.slice(0, 20000).forEach(function (e) { st.items.push({ id: st.nid++, name: (e.inuse ? '' : '[đã xóa] ') + (e.ghiChu ? '[' + e.ghiChu + '] ' : '') + e.path, size: e.size, status: 'cho', cat: 'khac', carved: true, dis: true, read: function () { return KP.disk.extract(rd, e); } }); });
       st.tong = st.items.length; render(); run(); carveImage(f);
     }, function (err) { diskEl.textContent = 'Không phân tích được hệ tệp (' + err + '); chuyển sang cắt tìm theo nội dung.'; carveImage(f); });
   }
@@ -165,7 +165,8 @@ KP.mountUI = function (el, opts) {
     showProg(0, 'Đang cắt tìm file trong ảnh ổ ' + f.name + '…');
     function addItem(r, go) {
       seen[go] = 1; if (r.length < 512) return; if (go < covered) return; if (!r.uocLuong) covered = Math.max(covered, go + r.length); found++;
-      var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + (r.loai === 'raw' ? (r.cr2 ? 'cr2' : 'tif') : (EXT[r.loai] || 'bin')), L = Math.min(r.length, 2e9);
+      var nm = (r.tenMay || 'tim-duoc-' + ('00000' + found).slice(-5)) + '@' + go.toString(16) + '.' + (r.duoi || (r.loai === 'raw' ? (r.cr2 ? 'cr2' : 'tif') : (EXT[r.loai] || 'bin'))), L = Math.min(r.length, 2e9);
+      if (r.xem) { var x0 = go - r.offset + r.xem.off, x1 = x0 + r.xem.len; found++; st.items.push({ id: st.nid++, name: r.xem.ten + '@' + x0.toString(16) + '.jpg', size: r.xem.len, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(x0, x1).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); } // ảnh JPEG nhúng: xem được ngay, kể cả khi RAW hỏng
       st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } });
       if (r.ghep && r.loai === 'jpg') { var g0 = go - r.offset + r.ghep.off, g1 = go - r.offset + r.ghep.end; st.items.push({ id: st.nid++, name: nm.replace(/\.jpg$/, '') + '.ghep-doan.jpg', size: L + g1 - g0, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all([f.slice(go, go + L).arrayBuffer(), f.slice(g0, g1).arrayBuffer()]).then(function (x) { var o = new Uint8Array(x[0].byteLength + x[1].byteLength); o.set(new Uint8Array(x[0]), 0); o.set(new Uint8Array(x[1]), x[0].byteLength); return o; }); } }); }
     }
