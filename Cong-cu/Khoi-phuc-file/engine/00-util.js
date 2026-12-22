@@ -3,9 +3,9 @@
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.58';
+KP.VERSION = '0.2.59';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '01:45 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '02:32 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 /* Tìm nhiều tên một lúc (cách nhau dấu phẩy): không kể hoa/thường, dấu tiếng Việt, gạch nối. "7950-7965" = khoảng số ảnh.
    Tên máy ảnh khi xóa bị mất chữ đầu nên từ khóa có số (DSC_7347) còn khớp theo số cuối của tên. Trả null nếu không gõ gì. */
 KP.timTen = function (q) {

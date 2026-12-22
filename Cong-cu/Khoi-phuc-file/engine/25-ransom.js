@@ -37,6 +37,9 @@ KP.analyzeRansom = function (b, ctx) {
   if (hits.length && det.id !== 'unknown' && det.id !== 'zero' && det.chacChan && !coId) {
     /* chữ ký file còn nguyên thì không phải file đã bị mã hóa; đuôi lạ (.abc...) thường chỉ là bị đổi tên */
     ctx.add(/\.(abc|xyz)$/i.test(ctx.name) ? 'info' : 'canh-bao', 'ransom-ext', 'Đuôi tên file giống đuôi mã độc hay đặt, nhưng nội dung vẫn đọc được là ' + det.nhan, 'Nhiều khả năng chỉ bị đổi tên. Nếu nhiều file trong máy cùng bị đổi đuôi lạ thì nên quét mã độc.');
+  } else if (hits.length && !coId && (/\.(abc|xyz)$/i.test(ctx.name) || (EXTS.indexOf(U.extOf(ctx.name)) < 0 && !(det.id === 'unknown' && ent > 7.5)))) {
+    /* .abc/.xyz (và "đuôi kép" trên file không giống dữ liệu mã hóa) thường chỉ do đổi tên hoặc hỏng đầu file: không báo động mã độc */
+    ctx.add(det.id === 'unknown' && ent > 7.5 ? 'canh-bao' : 'info', 'ransom-ext', 'Đuôi lạ ".' + U.extOf(ctx.name) + '": nhiều khả năng bị đổi tên hoặc hỏng, chưa đủ dấu hiệu mã độc', 'Chỉ nghi mã độc tống tiền nếu rất nhiều file đột ngột đổi đuôi mà bạn không làm, hoặc có tờ ghi chú đòi tiền.');
   } else if (hits.length) {
     var unknown = det.id === 'unknown' && ent > 7.5;
     ctx.add('loi', 'ransom-ext', 'Nghi ngờ mã độc tống tiền: ' + hits.join('; '), unknown ? 'Nội dung gần như ngẫu nhiên (entropy ' + ent.toFixed(2) + '/8) và không còn chữ ký file: đúng với dữ liệu đã mã hóa.' : 'Nhưng nội dung vẫn nhận ra được là ' + det.nhan + ' nên có thể chỉ bị đổi tên, hoặc mới mã hóa một phần.');
