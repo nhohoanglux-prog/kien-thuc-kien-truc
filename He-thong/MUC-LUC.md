@@ -15,7 +15,7 @@
 - `cong-cu/gioi-han-claude-va-token.md`: giới hạn Claude, tốn token.
 
 ## C. Skill
-- `skills/case-study-do-an-kien-truc`, `skills/nho-slide-phan-tich-do-thi`, `skills/slide-phan-tich-do-thi`, `skills/bo-tool-photoshop`, `skills/so-tay-ielts-speaking`, `skills/in-3d`, `skills/ecc-chon-loc`.
+- `skills/thi-cuoc-kien-truc`, `skills/case-study-do-an-kien-truc`, `skills/nho-slide-phan-tich-do-thi`, `skills/slide-phan-tich-do-thi`, `skills/bo-tool-photoshop`, `skills/so-tay-ielts-speaking`, `skills/in-3d`, `skills/ecc-chon-loc`.
 
 ## D. Bối cảnh, script
 - `context/` (Đà Lạt, prompt đồ án), `scripts/` (dựng thư viện case study).
