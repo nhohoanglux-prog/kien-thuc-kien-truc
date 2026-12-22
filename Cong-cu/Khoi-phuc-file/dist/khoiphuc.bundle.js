@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.24 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.25 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.24';
+KP.VERSION = '0.2.25';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -392,6 +392,7 @@ KP.analyzeRansom = function (b, ctx) {
 'use strict';
 var KP = root.KP;
 /* Bộ kiểm XML nhẹ + đóng thẻ cho XML bị cắt cụt. Không cần DOMParser nên chạy được ở Node. */
+function badNs(inner) { var m, re = /\sxmlns(?::[\w.\-]+)?\s*=\s*("[^"]*"|'[^']*')/g; while ((m = re.exec(inner))) { if (/[\s\x00-\x1f\x7f]/.test(m[1].slice(1, -1))) return true; } return false; }
 function scan(s) {
   var stack = [], i = 0, n = s.length, lastGood = 0, err = null, lastTagEnd = 0;
   while (i < n) {
@@ -411,7 +412,7 @@ function scan(s) {
     for (; k < n; k++) { var c = s.charAt(k); if (q) { if (c === q) q = 0; } else if (c === '"' || c === "'") q = c; else if (c === '>') { end = k; break; } }
     if (end < 0) { err = { pos: lt, msg: 'thẻ bị cắt giữa chừng', cut: true }; break; }
     var inner = s.substring(j, end).replace(/\/$/, '');
-    if (!closing && !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
+    if (!closing && (badNs(inner) || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner))) { err = { pos: lt, msg: 'thẻ <' + name + '> có thuộc tính sai' }; break; }
     selfClose = s.charAt(end - 1) === '/';
     if (closing) {
       if (!stack.length || stack[stack.length - 1] !== name) { err = { pos: lt, msg: 'thẻ đóng </' + name + '> không khớp' + (stack.length ? ' (đang mở <' + stack[stack.length - 1] + '>)' : '') }; break; }
@@ -443,7 +444,7 @@ function repairXml(s, trunc) {
       var idx = stack.lastIndexOf(nm[0]);
       if (idx < 0) { drops++; } else { while (stack.length - 1 > idx) { out.push('</' + stack.pop() + '>'); drops++; } stack.pop(); out.push(tok); }
     } else {
-      if (!/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { drops++; i = end + 1; continue; }
+      if (badNs(inner) || !/^[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?(\s+[A-Za-z_][\w.\-]*(?::[A-Za-z_][\w.\-]*)?\s*=\s*("[^"<]*"|'[^'<]*'))*\s*$/.test(inner)) { drops++; i = end + 1; continue; }
       out.push(tok); if (tok.charAt(tok.length - 2) !== '/') stack.push(nm[0]);
     }
     i = end + 1;
@@ -1332,7 +1333,7 @@ function repairJpeg(b, ctx, out) {
   }
   bytes = new Uint8Array(end + 2); bytes.set(b.subarray(0, end)); bytes[end] = 0xFF; bytes[end + 1] = 0xD9;
   acts.push('Cắt bỏ phần đuôi hỏng/toàn số 0 và thêm dấu kết thúc EOI (FFD9) trên bản sao; giữ ' + U.fmtSize(end) + ' dữ liệu ảnh tốt.');
-  var conf = r.scans ? 60 : 15; out.push({ name: U.stem(ctx.name) + '.khoi-phuc.jpg', bytes: bytes, mota: 'JPEG đã đóng đúng cách (phần dưới có thể xám)', tin: conf });
+  var conf = (r.scans && r.w) ? 60 : r.w ? 15 : 5; out.push({ name: U.stem(ctx.name) + '.khoi-phuc.jpg', bytes: bytes, mota: r.w ? 'JPEG đã đóng đúng cách (phần dưới có thể xám)' : 'JPEG đã đóng dấu kết thúc nhưng phần đầu (bảng/khung ảnh) hỏng nên nhiều khả năng KHÔNG mở được', tin: conf });
   out.actions = (out.actions || []).concat(acts); out.partial = true;
 }
 /* Tìm tất cả JPEG hợp lệ nhúng trong dữ liệu (RAW, ổ đĩa, PSD…). Trả mảng lớn → nhỏ. */
