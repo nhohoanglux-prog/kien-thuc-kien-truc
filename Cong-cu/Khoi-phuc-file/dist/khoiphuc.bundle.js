@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.9 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.10 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.9';
+KP.VERSION = '0.2.10';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -457,6 +457,25 @@ KP.xml = {
   /* Sửa XML hỏng/cụt: bỏ token hỏng, sửa & và ký tự cấm, đóng các thẻ còn mở. */
   close: function (s, trunc) { var r = scan(s); if (r.ok) return { text: s, closed: 0, drops: 0, changed: false }; return repairXml(s, trunc); }
 };
+/* Bỏ phần tử/thuộc tính dùng tiền tố namespace chưa khai báo (tên thẻ bị đổi bit thành tiền tố lạ). Trả {text, drops}. */
+KP.xml.fixPrefix = function (t) {
+  var decl = { xml: 1, xmlns: 1 }, m, re = /xmlns:([A-Za-z_][\w.-]*)\s*=/g, drops = 0, guard = 0;
+  while ((m = re.exec(t))) decl[m[1]] = 1;
+  var attr = /(\s)([A-Za-z_][\w.-]*):([\w.-]+)\s*=\s*("[^"]*"|'[^']*')/g;
+  t = t.replace(/<[A-Za-z_][^<>]*>/g, function (tag) { return tag.replace(attr, function (all, sp, pf) { if (decl[pf]) return all; drops++; return ''; }); });
+  var el = /<([A-Za-z_][\w.-]*):([\w.-]+)/g;
+  while (guard++ < 200) {
+    el.lastIndex = 0; var found = null;
+    while ((m = el.exec(t))) { if (!decl[m[1]]) { found = m; break; } }
+    if (!found) break;
+    var name = found[1] + ':' + found[2], start = found.index, gt = t.indexOf('>', start); if (gt < 0) { t = t.slice(0, start); drops++; break; }
+    var end;
+    if (t[gt - 1] === '/') end = gt + 1;
+    else { var depth = 1, pos = gt + 1, o = '<' + name, c = '</' + name + '>'; while (depth > 0) { var a = t.indexOf(o, pos), b2 = t.indexOf(c, pos); if (b2 < 0) { pos = t.length; break; } if (a >= 0 && a < b2) { depth++; pos = a + o.length; } else { depth--; pos = b2 + c.length; } } end = pos; }
+    t = t.slice(0, start) + t.slice(end); drops++;
+  }
+  return { text: t, drops: drops };
+};
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
@@ -505,7 +524,7 @@ function inspect(b, e, keep) {
   var lh = e.lh, res = { name: e.name, method: e.method, flags: e.flags, time: e.time, date: e.date, hdrCrc: e.crc, status: 'ok', note: '' };
   if (lh + 30 > b.length || U.u32(b, lh) !== 0x04034B50) { res.status = 'mat'; res.note = 'mất tiêu đề dữ liệu'; return res; }
   var nlen = U.u16(b, lh + 26), elen = U.u16(b, lh + 28), d0 = lh + 30 + nlen + elen;
-  res.dataOff = d0;
+  res.dataOff = d0; res.declU = e.usize || 0;
   if (d0 > b.length) { res.status = 'mat'; res.note = 'file cụt trước phần dữ liệu'; return res; }
   var dir = /\/$/.test(e.name);
   if (dir) { res.csize = 0; res.usize = 0; res.crc = 0; res.raw = new Uint8Array(0); res.data = res.raw; res.method = 0; return res; }
@@ -693,7 +712,13 @@ function repairZip(b, ctx, out) {
     if (e.status === 'cut') { partial.push(e.name); p.dirty = true; }
     if (e.status === 'badcrc') { rep.push(e.name); p.dirty = true; }
     if (isXml && (e.status === 'ok' || e.status === 'badcrc' || e.status === 'cut')) {
-      var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
+      var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
+        var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
+        if (bad >= 0) { var rp = txt.lastIndexOf('<row', bad); if (rp > 0) { txt = txt.slice(0, rp); partial.push(e.name + ' (cắt từ hàng có giá trị số hỏng)'); } }
+      }
+      var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
+      if (e.status !== 'ok') { var fpx = KP.xml.fixPrefix(cl.changed ? cl.text : txt); if (fpx.drops) { cl = { changed: true, text: fpx.text, drops: (cl.drops || 0) + fpx.drops }; } }
+      var bodyX = (cl.changed ? cl.text : txt).replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->/g, '').trim(); if (!/^<[A-Za-z_]/.test(bodyX)) { lost.push(e.name + ' (XML hỏng hết, không còn phần tử nào)'); return; }
       if (cl.changed) { p.data = U.utf8(cl.text); p.dirty = true; fixedXml.push(e.name + (cl.drops ? ' (bỏ ' + cl.drops + ' đoạn hỏng)' : '')); }
     }
     if (!(e.name in parts)) order.push(e.name); parts[e.name] = p;
@@ -730,7 +755,7 @@ function repairZip(b, ctx, out) {
   if (enc) acts.push('Có ' + enc + ' mục đặt mật khẩu: giữ nguyên, không giải mã.');
   if (lost.length) acts.push('Không cứu được ' + lost.length + ' mục: ' + lost.slice(0, 6).join(', ') + (lost.length > 6 ? '…' : '') + '.');
   var conf = 92; conf -= Math.min(55, lost.length * 6 + partial.length * 8 + rep.length * 4);
-  var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !q.e.usize) return; totB += q.e.usize; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, q.e.usize - (q.data ? q.data.length : 0)); });
+  var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
@@ -802,6 +827,19 @@ KP.officeFix = function (parts, kind, log) {
       setPart(parts, 'ppt/presentation.xml', U.utf8(px)); setPart(parts, 'ppt/_rels/presentation.xml.rels', U.utf8(pr + '</Relationships>'));
       fixes.dung.push('ppt/presentation.xml (danh sách slide dựng lại; kích thước đặt mặc định 4:3)', 'ppt/_rels/presentation.xml.rels');
     }
+  }
+  // 1b) xlsx: workbook còn danh sách sheet nhưng rels bị cắt/mất -> gán lại sheet theo thứ tự số file, thêm quan hệ styles/theme/sharedStrings còn phần
+  if (kind === 'xlsx' && parts['xl/workbook.xml']) {
+    var wbt = getTxt(parts, 'xl/workbook.xml'), rn0 = 'xl/_rels/workbook.xml.rels', rt0 = parts[rn0] ? getTxt(parts, rn0) : '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+    var have = rels(rt0), haveIds = {}, haveTg = {}, maxId = 0, REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+    have.forEach(function (r) { haveIds[r.id] = 1; if (r.target) haveTg[resolve('xl/', r.target)] = 1; var n = /^rId(\d+)$/.exec(r.id || ''); if (n && +n[1] > maxId) maxId = +n[1]; });
+    var refs = [], rm, rre = /<sheet\b[^>]*\br:id="([^"]+)"/g; while ((rm = rre.exec(wbt))) refs.push(rm[1]);
+    var wsFree = names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n) && !haveTg[n]; }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
+    var add = '';
+    refs.forEach(function (id) { if (haveIds[id] || !wsFree.length) return; var w = wsFree.shift(); add += '<Relationship Id="' + id + '" Type="' + REL + 'worksheet" Target="/' + w + '"/>'; haveIds[id] = 1; });
+    [['xl/styles.xml', 'styles'], ['xl/sharedStrings.xml', 'sharedStrings']].forEach(function (x) { if (parts[x[0]] && !haveTg[x[0]]) { add += '<Relationship Id="rId' + (++maxId + 100) + '" Type="' + REL + x[1] + '" Target="/' + x[0] + '"/>'; } });
+    names().filter(function (n) { return /^xl\/theme\/theme\d+\.xml$/.test(n) && !haveTg[n]; }).forEach(function (n) { add += '<Relationship Id="rId' + (++maxId + 200) + '" Type="' + REL + 'theme" Target="/' + n + '"/>'; });
+    if (add) { rt0 = rt0.indexOf('</Relationships>') >= 0 ? rt0.replace('</Relationships>', add + '</Relationships>') : rt0.replace(/<Relationships([^>]*)\/>/, '<Relationships$1>' + add + '</Relationships>'); setPart(parts, rn0, U.utf8(rt0)); fixes.dung.push('quan hệ sheet/styles/theme trong xl/_rels/workbook.xml.rels (gán lại theo thứ tự file)'); }
   }
   // 2) rels trỏ phần mất
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
@@ -1460,6 +1498,7 @@ KP.formats.bmp = {
     if (!w || !ah || w > 60000 || ah > 60000 || [1, 4, 8, 16, 24, 32].indexOf(bpp) < 0) { ctx.add('loi', 'bmp-hdr', 'Thông số BMP vô lý (' + w + '×' + h + ', ' + bpp + ' bit)'); return; }
     ctx.add('ok', 'bmp-hdr', w + '×' + ah + ' px, ' + bpp + ' bit' + (comp ? ', nén kiểu ' + comp : ''));
     var fs = U.u32(b, 2); if (fs !== b.length) ctx.add('canh-bao', 'bmp-size', 'Kích thước khai trong header (' + fs + ') khác thực tế (' + b.length + ')');
+    if (!comp && b.length > exp) { ctx.bmp.thua = b.length - exp; if (fs !== b.length) ctx.add('canh-bao', 'bmp-thua', 'Dư ' + (b.length - exp) + ' byte so với kích thước ảnh', 'Nếu file gốc không có dữ liệu thừa, có thể đã bị chèn byte giữa ảnh: các hàng phía sau sẽ lệch/xiên màu. Công cụ không định vị được chỗ chèn.'); }
     if (!comp && b.length < exp) ctx.add('loi', 'bmp-cut', 'Thiếu dữ liệu điểm ảnh: còn ' + Math.floor((b.length - off) / stride) + '/' + ah + ' hàng', 'File bị cắt. BMP lưu từ dưới lên nên phần còn lại là phần dưới của ảnh.');
   },
   repair: function (b, ctx, out) {
@@ -1467,7 +1506,7 @@ KP.formats.bmp = {
     if (rows >= ah && U.u32(b, 2) === b.length) return;
     var keep = Math.min(rows, ah); if (keep < 1) return; var bytes = U.copy(b.subarray(0, m.off + keep * m.stride)); U.w32(bytes, 2, bytes.length);
     if (keep < ah) U.w32(bytes, 22, m.h < 0 ? (-keep) >>> 0 : keep);
-    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.bmp', bytes: bytes, mota: keep < ah ? 'BMP còn ' + keep + '/' + ah + ' hàng' : 'BMP sửa kích thước header', tin: keep < ah ? Math.round(30 + 60 * keep / ah) : 90 });
+    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.bmp', bytes: bytes, mota: keep < ah ? 'BMP còn ' + keep + '/' + ah + ' hàng' : 'BMP sửa kích thước header', tin: keep < ah ? Math.round(30 + 60 * keep / ah) : (m.thua > 0 ? 45 : 90) });
     out.actions = (out.actions || []).concat(['Sửa header BMP khớp dữ liệu còn lại' + (keep < ah ? ' (giữ ' + keep + '/' + ah + ' hàng, hạ chiều cao)' : '') + '.']); out.partial = keep < ah;
   }
 };

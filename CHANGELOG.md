@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.10: fuzz 840 ca, sửa XML/rels Office, BMP (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.9: sửa giao diện điện thoại, fuzz nội dung, sửa PNG/GIF/độ tin (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file: nhật ký tiến độ 0.2.8, đo ảnh ổ 1 GB (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.8: thêm mẫu WebP/JPEG progressive/CMYK (đồng bộ từ kho riêng).

@@ -240,6 +240,7 @@ KP.formats.bmp = {
     if (!w || !ah || w > 60000 || ah > 60000 || [1, 4, 8, 16, 24, 32].indexOf(bpp) < 0) { ctx.add('loi', 'bmp-hdr', 'Thông số BMP vô lý (' + w + '×' + h + ', ' + bpp + ' bit)'); return; }
     ctx.add('ok', 'bmp-hdr', w + '×' + ah + ' px, ' + bpp + ' bit' + (comp ? ', nén kiểu ' + comp : ''));
     var fs = U.u32(b, 2); if (fs !== b.length) ctx.add('canh-bao', 'bmp-size', 'Kích thước khai trong header (' + fs + ') khác thực tế (' + b.length + ')');
+    if (!comp && b.length > exp) { ctx.bmp.thua = b.length - exp; if (fs !== b.length) ctx.add('canh-bao', 'bmp-thua', 'Dư ' + (b.length - exp) + ' byte so với kích thước ảnh', 'Nếu file gốc không có dữ liệu thừa, có thể đã bị chèn byte giữa ảnh: các hàng phía sau sẽ lệch/xiên màu. Công cụ không định vị được chỗ chèn.'); }
     if (!comp && b.length < exp) ctx.add('loi', 'bmp-cut', 'Thiếu dữ liệu điểm ảnh: còn ' + Math.floor((b.length - off) / stride) + '/' + ah + ' hàng', 'File bị cắt. BMP lưu từ dưới lên nên phần còn lại là phần dưới của ảnh.');
   },
   repair: function (b, ctx, out) {
@@ -247,7 +248,7 @@ KP.formats.bmp = {
     if (rows >= ah && U.u32(b, 2) === b.length) return;
     var keep = Math.min(rows, ah); if (keep < 1) return; var bytes = U.copy(b.subarray(0, m.off + keep * m.stride)); U.w32(bytes, 2, bytes.length);
     if (keep < ah) U.w32(bytes, 22, m.h < 0 ? (-keep) >>> 0 : keep);
-    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.bmp', bytes: bytes, mota: keep < ah ? 'BMP còn ' + keep + '/' + ah + ' hàng' : 'BMP sửa kích thước header', tin: keep < ah ? Math.round(30 + 60 * keep / ah) : 90 });
+    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.bmp', bytes: bytes, mota: keep < ah ? 'BMP còn ' + keep + '/' + ah + ' hàng' : 'BMP sửa kích thước header', tin: keep < ah ? Math.round(30 + 60 * keep / ah) : (m.thua > 0 ? 45 : 90) });
     out.actions = (out.actions || []).concat(['Sửa header BMP khớp dữ liệu còn lại' + (keep < ah ? ' (giữ ' + keep + '/' + ah + ' hàng, hạ chiều cao)' : '') + '.']); out.partial = keep < ah;
   }
 };

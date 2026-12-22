@@ -56,6 +56,19 @@ KP.officeFix = function (parts, kind, log) {
       fixes.dung.push('ppt/presentation.xml (danh sách slide dựng lại; kích thước đặt mặc định 4:3)', 'ppt/_rels/presentation.xml.rels');
     }
   }
+  // 1b) xlsx: workbook còn danh sách sheet nhưng rels bị cắt/mất -> gán lại sheet theo thứ tự số file, thêm quan hệ styles/theme/sharedStrings còn phần
+  if (kind === 'xlsx' && parts['xl/workbook.xml']) {
+    var wbt = getTxt(parts, 'xl/workbook.xml'), rn0 = 'xl/_rels/workbook.xml.rels', rt0 = parts[rn0] ? getTxt(parts, rn0) : '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+    var have = rels(rt0), haveIds = {}, haveTg = {}, maxId = 0, REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
+    have.forEach(function (r) { haveIds[r.id] = 1; if (r.target) haveTg[resolve('xl/', r.target)] = 1; var n = /^rId(\d+)$/.exec(r.id || ''); if (n && +n[1] > maxId) maxId = +n[1]; });
+    var refs = [], rm, rre = /<sheet\b[^>]*\br:id="([^"]+)"/g; while ((rm = rre.exec(wbt))) refs.push(rm[1]);
+    var wsFree = names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n) && !haveTg[n]; }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
+    var add = '';
+    refs.forEach(function (id) { if (haveIds[id] || !wsFree.length) return; var w = wsFree.shift(); add += '<Relationship Id="' + id + '" Type="' + REL + 'worksheet" Target="/' + w + '"/>'; haveIds[id] = 1; });
+    [['xl/styles.xml', 'styles'], ['xl/sharedStrings.xml', 'sharedStrings']].forEach(function (x) { if (parts[x[0]] && !haveTg[x[0]]) { add += '<Relationship Id="rId' + (++maxId + 100) + '" Type="' + REL + x[1] + '" Target="/' + x[0] + '"/>'; } });
+    names().filter(function (n) { return /^xl\/theme\/theme\d+\.xml$/.test(n) && !haveTg[n]; }).forEach(function (n) { add += '<Relationship Id="rId' + (++maxId + 200) + '" Type="' + REL + 'theme" Target="/' + n + '"/>'; });
+    if (add) { rt0 = rt0.indexOf('</Relationships>') >= 0 ? rt0.replace('</Relationships>', add + '</Relationships>') : rt0.replace(/<Relationships([^>]*)\/>/, '<Relationships$1>' + add + '</Relationships>'); setPart(parts, rn0, U.utf8(rt0)); fixes.dung.push('quan hệ sheet/styles/theme trong xl/_rels/workbook.xml.rels (gán lại theo thứ tự file)'); }
+  }
   // 2) rels trỏ phần mất
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
