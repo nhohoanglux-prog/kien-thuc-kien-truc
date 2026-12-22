@@ -30,6 +30,6 @@ with sync_playwright() as p:
     pg.wait_for_function('document.querySelectorAll(".kp .it").length>0', timeout=120000)
     pg.wait_for_function('document.querySelector(".kp .prog").style.display=="none"', timeout=600000); pg.wait_for_timeout(2000)
     n = pg.evaluate('document.querySelectorAll(".kp .it").length'); st = pg.inner_text('.kp .status') if pg.query_selector('.kp .status') else ''
-    print('mục trong danh sách:', n, '| số lần đọc', calls['n'], 'lớn nhất', calls['max'], 'bị từ chối', calls['bad'], '| lỗi trang', errs[:2]); print(st[:200])
+    print('các mục:', pg.evaluate('[...document.querySelectorAll(".kp .it")].map(e=>e.innerText.replace(/\\n/g," ").slice(0,90))')); print('mục trong danh sách:', n, '| số lần đọc', calls['n'], 'lớn nhất', calls['max'], 'bị từ chối', calls['bad'], '| lỗi trang', errs[:2]); print(st[:200])
     b.close()
 ok = n >= want and calls['bad'] == 0 and not errs; print('ĐẠT' if ok else 'LỖI'); sys.exit(0 if ok else 1)
