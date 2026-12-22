@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: thêm Cong-cu/Khoi-phuc-file (bản lọc từ kho riêng; để nút Cập nhật của app tải được capnhat.json).
 - 19.12.2026: thêm `Cong-cu/SketchUp/khung-go-chuan.md` (hệ khung gỗ chuẩn, bảng so sánh, tool KhungGan v1.5.0 mỗi khung là Component) + 5 bài học vào lam-theo-ref.md và SKILL.
 - 17.12.2026: thêm quy tắc và skill "Làm theo ảnh ref".
 - 2026-12-14: Thêm He-thong/quy-tac/phan-viec-claude-gemini.md.
