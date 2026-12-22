@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.46 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.47 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.46';
+KP.VERSION = '0.2.47';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -1678,13 +1678,13 @@ function cfbOpen(b) {
   var nsect = Math.floor((b.length - 512) / ss), difat = [], i;
   ndif = Math.min(ndif, Math.ceil(nsect / (ss / 4)) + 2); // header hỏng: không cho vòng DIFAT chạy vô hạn
   for (i = 0; i < 109; i++) { var v = U.u32(b, 76 + 4 * i); if (v !== FREE) difat.push(v); }
-  var d = dif0, g = 0; while (d !== ENDC && d !== FREE && g++ < ndif + 2) { var o = 512 + d * ss; if (o + ss > b.length) break; for (i = 0; i < ss / 4 - 1; i++) { var vv = U.u32(b, o + 4 * i); if (vv !== FREE) difat.push(vv); } d = U.u32(b, o + ss - 4); }
+  var d = dif0, g = 0; while (d !== ENDC && d !== FREE && g++ < ndif + 2) { var o = (d + 1) * ss; if (o + ss > b.length) break; for (i = 0; i < ss / 4 - 1; i++) { var vv = U.u32(b, o + 4 * i); if (vv !== FREE) difat.push(vv); } d = U.u32(b, o + ss - 4); }
   var fat = [], badFat = 0;
-  difat.forEach(function (s) { var o = 512 + s * ss; if (o + ss > b.length) { badFat++; return; } for (var k = 0; k < ss / 4; k++) fat.push(U.u32(b, o + 4 * k)); });
+  difat.forEach(function (s) { var o = (s + 1) * ss; if (o + ss > b.length) { badFat++; return; } for (var k = 0; k < ss / 4; k++) fat.push(U.u32(b, o + 4 * k)); });
   var cf = { b: b, ss: ss, ms: ms, fat: fat, nsect: nsect, cutoff: cutoff, badFat: badFat, nfat: nfat, entries: [], errs: [] };
   function chain(start) { var out = [], s = start, n = 0; while (s !== ENDC && s !== FREE && n++ < fat.length + 5) { if (s >= fat.length) { out.broken = true; break; } out.push(s); s = fat[s]; } if (s !== ENDC && !out.broken && n >= fat.length) out.broken = true; return out; }
   cf.chain = chain;
-  function readSectors(list, size) { var parts = [], got = 0; for (var k = 0; k < list.length; k++) { var o = 512 + list[k] * ss; if (o >= b.length) { parts.__cut = true; break; } var e = Math.min(b.length, o + ss); parts.push(b.subarray(o, e)); got += e - o; if (e - o < ss) { parts.__cut = true; break; } } var all = U.concat(parts); all.cut = parts.__cut; return size !== undefined ? all.subarray(0, Math.min(size, all.length)) : all; }
+  function readSectors(list, size) { var parts = [], got = 0; for (var k = 0; k < list.length; k++) { var o = (list[k] + 1) * ss; if (o >= b.length) { parts.__cut = true; break; } var e = Math.min(b.length, o + ss); parts.push(b.subarray(o, e)); got += e - o; if (e - o < ss) { parts.__cut = true; break; } } var all = U.concat(parts); all.cut = parts.__cut; return size !== undefined ? all.subarray(0, Math.min(size, all.length)) : all; }
   cf.readSectors = readSectors;
   // thư mục
   var dch = chain(dir0); if (dch.broken) cf.errs.push('chuỗi sector thư mục bị đứt');
@@ -3184,7 +3184,7 @@ function moOle(b) {
       var d = null; if (cf && !sot) { try { d = cf.read(e); } catch (x) { d = null; } }
       var cut = !d || !!d.cut || d.length < e.size;
       if (cut && e.size >= 4096 && e.start < 0x1000000) { // chuỗi FAT đứt: giả định luồng nằm liền nhau
-        var at = 512 + e.start * ss, lt = at < b.length ? b.subarray(at, Math.min(b.length, at + e.size)) : null;
+        var at = (e.start + 1) * ss, lt = at < b.length ? b.subarray(at, Math.min(b.length, at + e.size)) : null;
         if (lt && (!d || lt.length > d.length)) return { b: lt, size: e.size, cut: lt.length < e.size, doan: true };
       }
       return d && d.length ? { b: d, size: e.size, cut: cut } : null;
@@ -4328,6 +4328,912 @@ Object.defineProperty(KP, 'analyze', { configurable: true, enumerable: true, get
 (function (root) {
 'use strict';
 var KP = root.KP, U = KP.util;
+/* CỨU HÌNH HỌC từ DWG hỏng → DXF MỚI (AC1021, UTF-8). Chỉ ĐỌC đầu vào. Không ghi lại DWG.
+   Đời làm được: AC1015 (R2000), AC1018 (R2004), AC1024, AC1027, AC1032. KHÔNG làm AC1021 (R2007) và R14 trở xuống.
+   Cấu trúc theo tài liệu công khai "OpenDesign Specification for .dwg files"
+   (https://opendesign.com/files/guestdownloads/OpenDesign_Specification_for_.dwg_files.pdf), tự viết, không chép mã GPL;
+   đã đối chiếu với file mẫu thật (kiem-thu/kiem-dwg-sau.js).
+   Luật chống bịa: một đối tượng chỉ được nhận khi (1) CRC đúng VÀ (2) giải các trường xong dừng ĐÚNG ranh giới
+   dữ liệu / luồng chữ của đối tượng. Sai một trong hai thì bỏ, không đoán. */
+
+var TEN = { 1: 'TEXT', 7: 'INSERT', 17: 'ARC', 18: 'CIRCLE', 19: 'LINE', 44: 'MTEXT', 77: 'LWPOLYLINE', 49: 'BLOCK_HEADER', 51: 'LAYER' };
+var KHAC = { 2: 'ATTRIB', 3: 'ATTDEF', 8: 'MINSERT', 15: 'POLYLINE', 16: 'POLYLINE 3D', 27: 'POINT', 28: '3DFACE', 29: 'PFACE', 30: 'MESH', 31: 'SOLID', 32: 'TRACE', 34: 'VIEWPORT', 35: 'ELLIPSE', 36: 'SPLINE', 37: 'REGION', 38: '3DSOLID', 39: 'BODY', 40: 'RAY', 41: 'XLINE', 45: 'LEADER', 46: 'TOLERANCE', 47: 'MLINE', 78: 'HATCH' };
+[20, 21, 22, 23, 24, 25, 26].forEach(function (t) { KHAC[t] = 'DIMENSION'; });
+var VER = { AC1015: 2000, AC1018: 2004, AC1024: 2010, AC1027: 2013, AC1032: 2018 };
+
+var CRCT = null;
+function crc16(b, from, to) {
+  if (!CRCT) { CRCT = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xA001 : c >>> 1; CRCT.push(c); } }
+  var cc = 0xC0C1; for (var i = from; i < to; i++) cc = (cc >>> 8) ^ CRCT[(cc ^ b[i]) & 255];
+  return cc;
+}
+
+/* ---- đọc bit ---- */
+var F64 = new DataView(new ArrayBuffer(8));
+function Bits(d, pos) { this.d = d; this.p = pos || 0; this.end = d.length * 8; }
+var P = Bits.prototype;
+P.B = function () { if (this.p >= this.end) throw new Error('het'); var v = (this.d[this.p >> 3] >> (7 - (this.p & 7))) & 1; this.p++; return v; };
+P.BB = function () { var a = this.B(); return (a << 1) | this.B(); };
+P.RC = function () { if (this.p + 8 > this.end) throw new Error('het'); var i = this.p >> 3, s = this.p & 7; this.p += 8; return s ? ((this.d[i] << s) | (this.d[i + 1] >> (8 - s))) & 255 : this.d[i]; };
+P.RS = function () { var a = this.RC(); return a | (this.RC() << 8); };
+P.RL = function () { var a = this.RS(); return (a | (this.RS() << 16)) >>> 0; };
+P.RD = function () { for (var i = 0; i < 8; i++) F64.setUint8(i, this.RC()); return F64.getFloat64(0, true); };
+P.BS = function () { var c = this.BB(); return c === 0 ? this.RS() : c === 1 ? this.RC() : c === 2 ? 0 : 256; };
+P.BL = function () { var c = this.BB(); if (c === 0) return this.RL(); if (c === 1) return this.RC(); if (c === 2) return 0; throw new Error('BL'); };
+P.BD = function () { var c = this.BB(); if (c === 0) return this.RD(); if (c === 1) return 1; if (c === 2) return 0; throw new Error('BD'); };
+P.DD = function (def) {
+  var c = this.BB(), i; if (c === 0) return def; if (c === 3) return this.RD();
+  F64.setFloat64(0, def, true);
+  if (c === 2) { F64.setUint8(4, this.RC()); F64.setUint8(5, this.RC()); }
+  for (i = 0; i < 4; i++) F64.setUint8(i, this.RC());
+  return F64.getFloat64(0, true);
+};
+P.d3 = function () { var x = this.BD(), y = this.BD(); return [x, y, this.BD()]; };
+P.r2 = function () { var x = this.RD(); return [x, this.RD()]; };
+P.BT = function (v) { return this.B() ? 0 : this.BD(); };
+P.BE = function () { return this.B() ? [0, 0, 1] : this.d3(); };
+P.H = function () { var c = this.RC(), n = c & 15, v = 0; if (n > 6) throw new Error('H'); for (var i = 0; i < n; i++) v = v * 256 + this.RC(); return { code: c >> 4, v: v }; };
+P.skip = function (n) { if (n < 0 || this.p + n > this.end) throw new Error('het'); this.p += n; };
+function refOf(h, self) { var c = h.code; return c === 6 ? self + 1 : c === 8 ? self - 1 : c === 10 ? self + h.v : c === 12 ? self - h.v : h.v; }
+
+/* ---- bảng mã chữ đời R2000/R2004 ---- */
+var CP = { 28: 'windows-1250', 29: 'windows-1251', 30: 'windows-1252', 31: 'windows-1253', 32: 'windows-1254', 33: 'windows-1255', 34: 'windows-1256', 35: 'windows-1257', 36: 'windows-874' };
+function decode8(a, cp) {
+  for (var i = 0; i < a.length && a[i] < 128; i++);
+  if (i === a.length) return U.latin1(a);
+  try { return new TextDecoder(CP[cp] || 'windows-1252').decode(a); } catch (e) { return U.latin1(a); }
+}
+
+/* ---- giải một đối tượng (d = bytes dữ liệu của đối tượng) ----
+   v: 2000/2004/2010/2013/2018; hbits: số bit luồng handle (R2010+). Ném lỗi nếu không khớp. */
+function readObject(d, v, hbits, cp, only) {
+  var r = new Bits(d), o = {};
+  if (v >= 2010) { var oc = r.BB(); o.type = oc === 0 ? r.RC() : oc === 1 ? r.RC() + 0x1F0 : r.RS(); } else o.type = r.BS();
+  if (only && !TEN[o.type]) return null;
+  var bitsize = v >= 2010 ? d.length * 8 - hbits : r.RL();
+  if (bitsize > d.length * 8 || bitsize < r.p) throw new Error('bitsize');
+  var h = r.H(); if (h.code !== 0 || !h.v) throw new Error('handle'); o.h = h.v;
+  if (!TEN[o.type]) return o;
+  var isEnt = o.type !== 49 && o.type !== 51;
+  for (var es = r.BS(), g = 0; es; es = r.BS()) { if (g++ > 200) throw new Error('eed'); r.H(); r.skip(es * 8); }
+  var mode = 0, nre = 0, xmiss = 0, nolinks = 1, cflag = 0;
+  if (isEnt) {
+    if (r.B()) {
+      var gs; if (v >= 2010) { var nb = (r.BB() << 1) | r.B(); gs = 0; for (var k = 0; k < nb; k++) gs += r.RC() * Math.pow(256, k); } else gs = r.RL();
+      r.skip(gs * 8);
+    }
+    mode = r.BB(); nre = r.BL();
+    if (v >= 2004) xmiss = r.B();
+    if (v >= 2013) r.B();
+    if (v < 2004) nolinks = r.B();
+    var col = r.BS();
+    if (v >= 2004) {
+      cflag = col & 0xFF00; o.color = col & 0x1FF;
+      if (cflag & 0x8000) { var rgb = r.RL === undefined ? 0 : r.BL(); if ((rgb >>> 24) === 0xC2) o.rgb = rgb & 0xFFFFFF; }
+      if (cflag & 0x2000) r.BL();
+    } else o.color = col;
+    o.ltscale = r.BD();
+    var lt = r.BB(), ps = r.BB(), mat = 0;
+    if (v >= 2010) { mat = r.BB(); r.RC(); r.B(); r.B(); r.B(); }
+    o.invisible = r.BS() & 1; r.RC();
+  } else {
+    nre = r.BL();
+    if (v >= 2004) xmiss = r.B();
+    if (v >= 2013) r.B();
+  }
+  if (nre > 5000) throw new Error('reactors');
+  // luồng chữ riêng (R2007+)
+  var dataEnd = bitsize, str = null, strEnd = 0;
+  if (v >= 2007) {
+    var s = new Bits(d, bitsize - 1); dataEnd = bitsize - 1;
+    if (s.B()) {
+      var p = bitsize - 17; s.p = p; var len = s.RS();
+      if (len & 0x8000) { p -= 16; s.p = p; len = (len & 0x7FFF) | (s.RS() << 15); }
+      if (p - len < r.p) throw new Error('chuoi');
+      str = new Bits(d, p - len); strEnd = p; dataEnd = p - len;
+    }
+  }
+  function TV() {
+    if (v >= 2007) {
+      if (!str) return '';
+      var n = str.BS(), t = ''; if (str.p + n * 16 > strEnd) throw new Error('chuoi');
+      for (var i = 0; i < n; i++) { var c = str.RS(); if (c) t += String.fromCharCode(c); }
+      return t;
+    }
+    var m = r.BS(); if (r.p + m * 8 > bitsize) throw new Error('chuoi');
+    var a = new Uint8Array(m), z = m; for (var j = 0; j < m; j++) a[j] = r.RC();
+    while (z && !a[z - 1]) z--;
+    return decode8(a.subarray(0, z), cp);
+  }
+  function CMC() {
+    var idx = r.BS(); if (v < 2004) return { color: idx };
+    var rgb = r.BL(), fl = r.RC(); if (fl & 1) TV(); if (fl & 2) TV();
+    var mt = rgb >>> 24;
+    return mt === 0xC2 ? { color: 7, rgb: rgb & 0xFFFFFF } : mt === 0xC0 ? { color: 7 } : { color: rgb & 0xFF };
+  }
+  var t = o.type, f, i, n;
+  if (t === 19) {
+    var zz = r.B(), x1 = r.RD(), x2 = r.DD(x1), y1 = r.RD(), y2 = r.DD(y1), z1 = 0, z2 = 0;
+    if (!zz) { z1 = r.RD(); z2 = r.DD(z1); }
+    o.a = [x1, y1, z1]; o.b = [x2, y2, z2]; o.th = r.BT(); o.ex = r.BE();
+  } else if (t === 18 || t === 17) {
+    o.c = r.d3(); o.r = r.BD(); o.th = r.BT(); o.ex = r.BE();
+    if (t === 17) { o.a0 = r.BD(); o.a1 = r.BD(); }
+    if (!(o.r > 0)) throw new Error('r');
+  } else if (t === 1) {
+    f = r.RC(); o.z = f & 1 ? 0 : r.RD(); o.ins = r.r2();
+    if (!(f & 2)) o.al = [r.DD(o.ins[0]), r.DD(o.ins[1])];
+    o.ex = r.BE(); o.th = r.BT();
+    if (!(f & 4)) o.obl = r.RD();
+    o.rot = f & 8 ? 0 : r.RD(); o.hgt = r.RD(); o.wf = f & 16 ? 1 : r.RD();
+    o.text = TV();
+    o.gen = f & 32 ? 0 : r.BS(); o.ha = f & 64 ? 0 : r.BS(); o.va = f & 128 ? 0 : r.BS();
+  } else if (t === 44) {
+    o.ins = r.d3(); o.ex = r.d3(); o.xd = r.d3(); o.w = r.BD(); if (v >= 2007) r.BD();
+    o.hgt = r.BD(); o.att = r.BS(); r.BS(); r.BD(); r.BD(); o.text = TV(); r.BS(); r.BD(); r.B();
+    if (v >= 2004) {
+      var bg = r.BL();
+      if (bg & (v >= 2018 ? 0x11 : 1)) { r.BD(); CMC(); r.BL(); }
+    }
+    if (v >= 2018 && r.B()) { // không chú thích (not annotative): khối dữ liệu thêm của R2018
+      r.BS(); r.B(); r.BL(); r.d3(); r.d3(); r.BD(); r.BD(); r.BD(); r.BD();
+      var ct = r.BS();
+      if (ct) { n = r.BL(); r.BD(); r.BD(); var auto = r.B(); r.B(); if (!auto && ct === 2) { if (n > 1000) throw new Error('cot'); for (i = 0; i < n; i++) r.BD(); } }
+    }
+  } else if (t === 77) {
+    f = r.BS(); o.closed = !!(f & 512); o.plgen = !!(f & 256);
+    o.cw = f & 4 ? r.BD() : 0; o.z = f & 8 ? r.BD() : 0; o.th = f & 2 ? r.BD() : 0; o.ex = f & 1 ? r.d3() : [0, 0, 1];
+    n = r.BL(); var nbu = f & 16 ? r.BL() : 0, nid = (v >= 2010 && f & 1024) ? r.BL() : 0, nw = f & 32 ? r.BL() : 0;
+    if (n < 1 || n > d.length * 4 || nbu > n || nid > n || nw > n) throw new Error('dinh');
+    o.pts = [r.r2()];
+    for (i = 1; i < n; i++) { var q = o.pts[i - 1]; o.pts.push([r.DD(q[0]), r.DD(q[1])]); }
+    o.bul = []; for (i = 0; i < nbu; i++) o.bul.push(r.BD());
+    for (i = 0; i < nid; i++) r.BL();
+    o.wid = []; for (i = 0; i < nw; i++) { var w0 = r.BD(); o.wid.push([w0, r.BD()]); }
+  } else if (t === 7) {
+    o.ins = r.d3();
+    var sf = r.BB(), sx = 1, sy = 1, sz = 1;
+    if (sf === 0) { sx = r.RD(); sy = r.DD(sx); sz = r.DD(sx); } else if (sf === 1) { sy = r.DD(1); sz = r.DD(1); } else if (sf === 2) { sx = sy = sz = r.RD(); }
+    o.s = [sx, sy, sz]; o.rot = r.BD(); o.ex = r.d3(); o.attr = r.B();
+    if (v >= 2004 && o.attr) r.BL();
+  } else if (t === 51 || t === 49) {
+    o.name = TV();
+    if (v >= 2007) r.BS(); else { r.B(); r.BS(); r.B(); }
+    if (t === 51) { f = r.BS(); o.frozen = f & 1; o.off = f & 2; o.locked = f & 8; var cm = CMC(); o.color = cm.color; o.rgb = cm.rgb; }
+    else {
+      var anon = r.B(); r.B(); var xr = r.B(), ov = r.B(); r.B();
+      if (v >= 2004 && !xr && !ov) r.BL();
+      o.base = r.d3(); o.xref = !!(xr || ov); o.anon = !!anon; TV();
+      for (i = 0; r.RC(); i++) if (i > 100000) throw new Error('ins');
+      TV(); n = r.BL(); if (n > d.length) throw new Error('pv'); r.skip(n * 8);
+      if (v >= 2007) { r.BS(); r.B(); r.RC(); }
+    }
+    if (!o.name) throw new Error('ten');
+  }
+  // ---- kiểm ranh giới: chống bịa ----
+  if (r.p !== dataEnd) throw new Error('lech ' + (r.p - dataEnd));
+  if (str && str.p !== strEnd) throw new Error('lech chuoi');
+  if (!finite(o)) throw new Error('so');
+  // ---- luồng handle ----
+  if (isEnt) {
+    var hs = new Bits(d, bitsize), self = o.h;
+    if (mode === 0) o.owner = refOf(hs.H(), self);
+    o.mode = mode;
+    for (i = 0; i < nre; i++) hs.H();
+    if (!xmiss) hs.H();
+    if (v < 2004 && !nolinks) { hs.H(); hs.H(); }
+    if (cflag & 0x4000) hs.H();
+    o.layer = refOf(hs.H(), self);
+    if (lt === 3) hs.H();
+    if (v >= 2010 && mat === 3) hs.H();
+    if (ps === 3) hs.H();
+    // R2010+: 3 handle visual style chỉ có khi cờ bật (đã đọc 3 bit, mẫu thật đều tắt)
+    if (t === 7) o.block = refOf(hs.H(), self);
+  }
+  return o;
+}
+function finite(x) {
+  if (typeof x === 'number') return x === x && Math.abs(x) < 1e30;
+  if (x && typeof x === 'object') for (var k in x) if (!finite(x[k])) return false;
+  return true;
+}
+
+/* đối tượng tại vị trí `at` của bộ đệm: kiểm CRC rồi trả {d, hbits, end} hoặc null */
+function frame(b, at, v) {
+  var p = at, size = 0, sh = 0, w;
+  do { if (p + 2 > b.length || sh > 15) return null; w = b[p] | (b[p + 1] << 8); p += 2; size += (w & 0x7FFF) * Math.pow(2, sh); sh += 15; } while (w & 0x8000);
+  if (size < 4 || size > 4e6) return null;
+  var hbits = 0, k = 0, c;
+  if (v >= 2010) { do { if (p >= b.length || k > 28) return null; c = b[p++]; hbits += (c & 0x7F) * Math.pow(2, k); k += 7; } while (c & 0x80); if (hbits > size * 8) return null; }
+  if (p + size + 2 > b.length) return null;
+  return { d: b.subarray(p, p + size), hbits: hbits, at: at, crcAt: p + size, end: p + size + 2 };
+}
+function crcOk(b, f) { return crc16(b, f.at, f.crcAt) === (b[f.crcAt] | (b[f.crcAt + 1] << 8)); }
+
+/* ---- bảng handle (object map) ---- */
+function readMap(m) {
+  var p = 0, list = [], bad = 0, done = false;
+  function mc(signed, lim) {
+    var v = 0, sh = 0, c, neg = false;
+    do { if (p >= lim || sh > 42) throw new Error('mc'); c = m[p++]; if (signed && !(c & 0x80)) { neg = !!(c & 0x40); v += (c & 0x3F) * Math.pow(2, sh); } else v += (c & 0x7F) * Math.pow(2, sh); sh += 7; } while (c & 0x80);
+    return neg ? -v : v;
+  }
+  while (p + 2 <= m.length) {
+    var s = p, sz = (m[p] << 8) | m[p + 1];
+    if (sz < 2 || sz > 2040 || s + sz + 2 > m.length) break;
+    if (crc16(m, s, s + sz) !== ((m[s + sz] << 8) | m[s + sz + 1])) { bad++; p = s + sz + 2; continue; }
+    if (sz === 2) { done = true; break; }
+    p = s + 2; var h = 0, o = 0;
+    try { while (p < s + sz) { h += mc(false, s + sz); o += mc(true, s + sz); list.push([h, o]); } } catch (e) { bad++; }
+    p = s + sz + 2;
+  }
+  return { list: list, bad: bad, done: done && !bad };
+}
+
+/* quét tuần tự một bộ đệm tìm đối tượng hợp lệ (CRC + đúng ranh giới) */
+function scanObjects(b, v, cp, emit) {
+  var n = 0;
+  for (var i = 0; i + 8 < b.length; i++) {
+    var f = frame(b, i, v); if (!f) continue;
+    var o;
+    try {
+      // lọc rẻ trước khi tính CRC
+      var r = new Bits(f.d), t; if (v >= 2010) { var oc = r.BB(); if (oc > 1) continue; t = oc === 0 ? r.RC() : -1; } else t = r.BS();
+      if (!TEN[t]) continue;
+      if (!crcOk(b, f)) continue;
+      o = readObject(f.d, v, f.hbits, cp, true);
+    } catch (e) { continue; }
+    if (o) { emit(o); n++; i = f.end - 1; }
+  }
+  return n;
+}
+
+/* ---- R2004+: trang dữ liệu ---- */
+function lz77(src, outMax) {
+  var out = new Uint8Array(outMax), n = 0, p = 0;
+  function rb() { if (p >= src.length) throw 0; return src[p++]; }
+  function long(base) { var t = 0, c = rb(); if (!c) { t = base; while (!(c = rb())) t += 255; } return t + c; }
+  function lits(k) { while (k--) { if (n >= outMax) throw 0; out[n++] = rb(); } }
+  // đọc độ dài đoạn nguyên văn; trả opcode kế tiếp
+  function litRun() { var c = rb(), t = 0; if (c & 0xF0) return c; if (!c) { t = 15; while (!(c = rb())) t += 255; } lits(t + c + 3); return rb(); }
+  var ok = false;
+  try {
+    var op = litRun();
+    for (;;) {
+      var cnt, off, lit, a, c2;
+      if (op >= 0x40) { cnt = ((op & 0xF0) >> 4) - 1; c2 = rb(); off = (c2 << 2) | ((op & 0x0C) >> 2); lit = op & 3; }
+      else if (op >= 0x10) {
+        if (op === 0x11) { ok = true; break; }
+        if (op > 0x20) cnt = op - 0x1E; else if (op === 0x20) cnt = long(255) + 0x21; else if (op === 0x10) cnt = long(255) + 9; else cnt = (op & 0x0F) + 2;
+        a = rb(); off = (a >> 2) | (rb() << 6); lit = a & 3; if (op < 0x20) off += 0x3FFF;
+      } else break;
+      var from = n - off - 1; if (from < 0 || n + cnt > outMax) break;
+      while (cnt--) out[n++] = out[from++];
+      if (lit) { lits(lit); op = rb(); } else op = litRun();
+    }
+  } catch (e) { /* cụt: giữ phần đã giải */ }
+  return { b: out.subarray(0, n), ok: ok };
+}
+var TAG = 0x4163043B, K = 0x4164536B;
+/* quét mọi trang dữ liệu; chịu được việc mất/thừa vài KB ở đầu (mặt nạ suy từ chính trang) */
+function dataPages(b) {
+  var res = [], magic = (TAG ^ K) >>> 0;
+  for (var p = 0; p + 32 <= b.length; p++) {
+    var off = (U.u32(b, p) ^ magic) >>> 0;
+    if ((off & 31) || off < 0x100 || Math.abs(off - p) > 0x10000) continue;
+    var m = (K ^ off) >>> 0, h = []; for (var i = 0; i < 8; i++) h.push((U.u32(b, p + 4 * i) ^ m) >>> 0);
+    var sec = h[1], csize = h[2], psize = h[3], start = h[4];
+    if (!csize || csize > 0x100000 || psize > 0x100000 || start > 0x40000000) continue;
+    res.push({ at: p, off: off, sec: sec, csize: csize, psize: psize, start: start, cut: p + 32 + csize > b.length });
+  }
+  return res;
+}
+function sysPage(b, at, type) {
+  if (at + 20 > b.length || U.u32(b, at) !== type) return null;
+  var dn = U.u32(b, at + 4), cn = U.u32(b, at + 8);
+  if (dn > 0x1000000 || at + 20 + cn > b.length) return null;
+  var r = lz77(b.subarray(at + 20, at + 20 + cn), dn + 64);
+  return r.b.length >= dn ? r.b.subarray(0, dn) : null;
+}
+/* section map chính quy → { tên: {size, pages:[{at,start}], packed} } */
+function sectionMap(b) {
+  var h = KP.dwgDecryptHdr(b); if (!h) return null;
+  var mapAt = U.u32(h, 0x54) + U.u32(h, 0x58) * 4294967296 + 0x100, mapId = U.u32(h, 0x5C);
+  var pm = sysPage(b, mapAt, 0x41630E3B); if (!pm) return null;
+  var addr = {}, a = 0x100;
+  for (var p = 0; p + 8 <= pm.length; p += 8) { var num = U.u32(pm, p) | 0, sz = U.u32(pm, p + 4); if (num > 0) addr[num] = a; else p += 16; a += sz; }
+  var sm = addr[mapId] !== undefined && sysPage(b, addr[mapId], 0x4163003B); if (!sm) return null;
+  var out = {}, n = U.u32(sm, 0); p = 20;
+  for (var i = 0; i < n && p + 96 <= sm.length; i++) {
+    var size = U.u32(sm, p), pc = U.u32(sm, p + 8), max = U.u32(sm, p + 12), comp = U.u32(sm, p + 20), name = U.str(sm, p + 32, 64).replace(/\0[\s\S]*$/, ''), pages = [];
+    p += 96;
+    for (var k = 0; k < pc && p + 16 <= sm.length; k++, p += 16) pages.push({ at: addr[U.u32(sm, p)], size: U.u32(sm, p + 4), start: U.u32(sm, p + 8) });
+    out[name] = { size: size, max: max, comp: comp, pages: pages };
+  }
+  return out;
+}
+function pageData(b, pg, st) {
+  var raw = b.subarray(pg.at + 32, Math.min(b.length, pg.at + 32 + pg.csize));
+  var r = lz77(raw, Math.max(pg.psize, 0x7400));
+  if (!r.ok) st.trangHong++;
+  return r.b;
+}
+/* ghép các trang của một section theo vị trí bắt đầu; chỗ thiếu để 0 */
+function join(parts, size) {
+  var n = size || 0; parts.forEach(function (x) { n = Math.max(n, x.start + x.d.length); });
+  if (n > 0x20000000) return null;
+  var out = new Uint8Array(n); parts.forEach(function (x) { if (x.start < n) out.set(x.d.subarray(0, n - x.start), x.start); });
+  return size ? out.subarray(0, size) : out;
+}
+function namedSection(b, sm, name, st) {
+  var s = sm && sm[name]; if (!s || !s.pages.length || s.size > 0x20000000) return null;
+  var parts = [];
+  s.pages.forEach(function (pg) {
+    if (pg.at === undefined || pg.at + 32 > b.length) { st.trangHong++; return; }
+    var m = (K ^ pg.at) >>> 0; if (((U.u32(b, pg.at) ^ m) >>> 0) !== TAG) { st.trangHong++; return; }
+    var h = { at: pg.at, csize: (U.u32(b, pg.at + 8) ^ m) >>> 0, psize: (U.u32(b, pg.at + 12) ^ m) >>> 0 };
+    parts.push({ start: pg.start, d: s.comp === 2 ? pageData(b, h, st) : b.subarray(pg.at + 32, pg.at + 32 + h.csize) });
+  });
+  return join(parts, s.size);
+}
+
+/* ---- thu thập ---- */
+function Kho() { return { m: new Map(), trung: new Set() }; }
+function them(kho, o) {
+  if (kho.trung.has(o.h)) return;
+  var old = kho.m.get(o.h);
+  if (!old) kho.m.set(o.h, o);
+  else if (JSON.stringify(old) !== JSON.stringify(o)) { kho.m.delete(o.h); kho.trung.add(o.h); } // hai bản khác nhau: không đoán bản nào đúng
+}
+/* đọc theo bảng handle; trả false nếu không có bảng */
+function byMap(buf, map, v, cp, kho, st) {
+  if (!map || !map.list.length) return false;
+  map.list.forEach(function (e) {
+    var f = e[1] >= 0 && e[1] < buf.length ? frame(buf, e[1], v) : null;
+    if (!f || !crcOk(buf, f)) { st.saiCrc++; return; }
+    try {
+      var o = readObject(f.d, v, f.hbits, cp, false);
+      if (o.h !== e[0]) { st.saiCrc++; return; }
+      st.tong++;
+      if (TEN[o.type]) them(kho, o); else if (KHAC[o.type]) st.khac[KHAC[o.type]] = (st.khac[KHAC[o.type]] || 0) + 1; else if (o.type >= 500) st.lop++;
+    } catch (er) { st.khongGiai++; var t = typeOf(f.d, v); st.loiLoai[TEN[t] || t] = (st.loiLoai[TEN[t] || t] || 0) + 1; }
+  });
+  st.mapDu = map.done;
+  return true;
+}
+function typeOf(d, v) { try { var r = new Bits(d); if (v >= 2010) { var c = r.BB(); return c === 0 ? r.RC() : c === 1 ? r.RC() + 0x1F0 : r.RS(); } return r.BS(); } catch (e) { return -1; } }
+function moiSt() { return { saiCrc: 0, khongGiai: 0, tong: 0, trangHong: 0, khac: {}, lop: 0, loiLoai: {}, mapDu: false }; }
+
+function r2000(b, cp) {
+  var st = moiSt(), kho = Kho(), map = null;
+  if (U.str(b, 0, 6) === 'AC1015' && b.length > 0x19) {
+    var nr = U.u32(b, 0x15);
+    if (nr <= 16) for (var i = 0; i < nr && 0x19 + i * 9 + 9 <= b.length; i++) {
+      var o = 0x19 + i * 9; if (b[o] === 2) { var at = U.u32(b, o + 1), len = U.u32(b, o + 5); if (at < b.length) map = readMap(b.subarray(at, Math.min(b.length, at + len))); }
+    }
+  }
+  var had = byMap(b, map, 2000, cp, kho, st);
+  if (!had || !st.mapDu || st.saiCrc) { // thiếu bảng: quét thêm (có thể thấy cả đối tượng đã xóa)
+    var k2 = Kho(); scanObjects(b, 2000, cp, function (x) { them(k2, x); });
+    var them2 = 0; k2.m.forEach(function (x, h) { if (!kho.m.has(h) && !(map && st.mapDu)) { kho.m.set(h, x); them2++; } });
+    if (them2) st.quet = them2;
+  }
+  return { kho: kho, st: st, v: 2000 };
+}
+function r2004(b, ver, cp) {
+  var st = moiSt(), kho = Kho(), sm = null;
+  try { sm = sectionMap(b); } catch (e) { sm = null; }
+  var objs = sm && namedSection(b, sm, 'AcDb:AcDbObjects', st), hnd = sm && namedSection(b, sm, 'AcDb:Handles', st);
+  var vers = ver ? [ver] : [2004, 2010, 2013, 2018];
+  if (objs && hnd) {
+    var map = readMap(hnd);
+    if (map.list.length) {
+      if (!ver) vers = vers.map(function (v) { var k = Kho(), s = moiSt(); byMap(objs, map, v, cp, k, s); return [k.m.size, v]; }).sort(function (x, y) { return y[0] - x[0]; }).map(function (x) { return x[1]; });
+      byMap(objs, map, vers[0], cp, kho, st);
+      if (st.mapDu && !st.saiCrc) return { kho: kho, st: st, v: vers[0] };
+    }
+  }
+  // quét: không cần header / section map
+  var pages = dataPages(b), groups = new Map(), seen = 0;
+  pages.forEach(function (pg) {
+    var g = groups.get(pg.sec); if (!g) groups.set(pg.sec, g = []);
+    var tmp = { trangHong: 0 }, d = pageData(b, pg, tmp); st.trangHong += tmp.trangHong;
+    if (d.length) g.push({ start: pg.start, d: d });
+  });
+  var bufs = [];
+  if (objs) bufs.push(objs);
+  groups.forEach(function (g) {
+    // cùng section cùng vị trí có thể có bản cũ: tách thành nhiều lớp, quét từng lớp
+    while (g.length) { var layer = [], rest = [], used = new Set(); g.forEach(function (x) { if (used.has(x.start)) rest.push(x); else { used.add(x.start); layer.push(x); } }); var j = join(layer); if (j) bufs.push(j); g = rest; }
+  });
+  var best = null;
+  vers.forEach(function (v) {
+    var k = Kho(); bufs.forEach(function (x) { seen += scanObjects(x, v, cp, function (o) { them(k, o); }); });
+    if (!best || k.m.size > best.k.m.size) best = { k: k, v: v };
+  });
+  var add = 0; best.k.m.forEach(function (x, h) { if (!kho.m.has(h) && !kho.trung.has(h)) { kho.m.set(h, x); add++; } });
+  best.k.trung.forEach(function (h) { kho.trung.add(h); kho.m.delete(h); });
+  if (add) st.quet = add;
+  st.trang = pages.length;
+  return { kho: kho, st: st, v: best.v };
+}
+function cuu(b) {
+  var ver = U.str(b, 0, 6), cp = ver.slice(0, 2) === 'AC' && b.length > 0x15 ? U.u16(b, 0x13) : 30;
+  if (ver === 'AC1015') return r2000(b, cp);
+  if (VER[ver]) return r2004(b, VER[ver], cp);
+  if (/^(AC|MC)\d/.test(ver)) return null; // đời không hỗ trợ
+  var a = r2004(b, 0, 30);
+  if (a.kho.m.size) return a;
+  return r2000(b, 30);
+}
+
+/* ---- dựng mô hình và ghi DXF ---- */
+function hex(n) { return n.toString(16).toUpperCase(); }
+function model(res) {
+  var layers = new Map(), blocks = new Map(), ents = [], rep = { dem: {}, boLoi: {}, lopMat: 0 };
+  function bo(why) { rep.boLoi[why] = (rep.boLoi[why] || 0) + 1; }
+  res.kho.m.forEach(function (o) { if (o.type === 51) layers.set(o.h, o); else if (o.type === 49) blocks.set(o.h, o); });
+  var names = new Set(), lnames = new Set(['0']);
+  function sach(s) { return s.replace(/[\x00-\x1F<>\/\\":;?*|,=`]/g, '_'); }
+  layers.forEach(function (l) { l.ten = sach(l.name) || '_'; lnames.add(l.ten); });
+  var sorted = Array.from(blocks.values()).sort(function (a, b) { return a.h - b.h; });
+  sorted.forEach(function (bk) {
+    var u = bk.name.toUpperCase();
+    if (u === '*MODEL_SPACE') { bk.space = 2; return; }
+    if (u === '*PAPER_SPACE') { bk.space = 1; return; }
+    if (/^\*PAPER_SPACE/.test(u)) { bk.space = -1; return; }
+    var nm = (bk.name.charAt(0) === '*' ? '*' : '') + sach(bk.name.replace(/^\*/, ''));
+    if (nm.charAt(0) === '*' && (/^\*[A-Z]$/i.test(nm) || names.has(nm.toUpperCase()))) nm += hex(bk.h);
+    while (names.has(nm.toUpperCase())) nm += '_' + hex(bk.h);
+    names.add(nm.toUpperCase()); bk.ten = nm; bk.ents = [];
+  });
+  var list = Array.from(res.kho.m.values()).filter(function (o) { return o.type !== 49 && o.type !== 51; }).sort(function (a, b) { return a.h - b.h; });
+  list.forEach(function (e) {
+    var l = layers.get(e.layer);
+    if (l) e.lay = l.ten; else { e.lay = 'MAT_LOP_' + hex(e.layer); lnames.add(e.lay); rep.lopMat++; }
+    var dest = null;
+    if (e.mode === 2) e.space = 0; else if (e.mode === 1) e.space = 1;
+    else if (e.mode === 0) {
+      var ow = blocks.get(e.owner);
+      if (!ow) return bo('không rõ thuộc block nào (mất định nghĩa block, hoặc là thuộc tính của INSERT)');
+      if (ow.space === 2) e.space = 0; else if (ow.space === 1) e.space = 1; else if (ow.space) return bo('nằm ở layout giấy phụ'); else if (ow.xref) return bo('thuộc xref'); else dest = ow;
+    } else return bo('chế độ lạ');
+    if (e.type === 7) { var tg = blocks.get(e.block); if (!tg || !tg.ten) return bo('INSERT mất định nghĩa block'); e.ref = tg; }
+    e.dest = dest; ents.push(e);
+  });
+  // chống vòng lặp block tự chèn chính nó
+  var state = new Map();
+  function cyc(bk) {
+    if (state.get(bk) === 1) return true; if (state.get(bk) === 2) return false;
+    state.set(bk, 1);
+    ents.forEach(function (e) { if (e.dest === bk && e.type === 7 && !e.bo && cyc(e.ref)) { e.bo = true; bo('INSERT vòng lặp'); } });
+    state.set(bk, 2); return false;
+  }
+  sorted.forEach(function (bk) { if (bk.ten) cyc(bk); });
+  ents = ents.filter(function (e) { return !e.bo; });
+  ents.forEach(function (e) { rep.dem[TEN[e.type]] = (rep.dem[TEN[e.type]] || 0) + 1; });
+  return { layers: layers, lnames: Array.from(lnames), blocks: sorted.filter(function (b) { return b.ten; }), ents: ents, rep: rep };
+}
+function writeDxf(m) {
+  var L = [], seed = 0x100;
+  function g(c, v) { L.push(c, v); }
+  function nh() { return hex(seed++); }
+  function pt(c, p) { g(c, p[0]); g(c + 10, p[1]); if (p.length > 2) g(c + 20, p[2]); }
+  function ex(e) { if (e.ex && (e.ex[0] || e.ex[1] || e.ex[2] !== 1)) pt(210, e.ex); }
+  function esc(s) { return String(s).replace(/\r\n|\r|\n/g, '^J').replace(/[\x00-\x1F]/g, ' '); }
+  function table(name, n, body) { var h = nh(); g(0, 'TABLE'); g(2, name); g(5, h); g(330, '0'); g(100, 'AcDbSymbolTable'); g(70, n); if (name === 'DIMSTYLE') g(100, 'AcDbDimStyleTable'); body(h); g(0, 'ENDTAB'); }
+  function rec(type, owner, sub, h) { g(0, type); g(type === 'DIMSTYLE' ? 105 : 5, h || nh()); g(330, owner); g(100, 'AcDbSymbolTableRecord'); g(100, sub); }
+  var rootD = nh(), groupD = nh(), recH = new Map(), msRec = nh(), psRec = nh();
+  m.blocks.forEach(function (b) { recH.set(b, nh()); });
+  g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1021'); g(9, '$HANDSEED'); var seedAt = L.length + 1; g(5, '0'); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'CLASSES'); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'TABLES');
+  table('VPORT', 0, function () {});
+  table('LTYPE', 3, function (o) { ['ByBlock', 'ByLayer', 'Continuous'].forEach(function (n) { rec('LTYPE', o, 'AcDbLinetypeTableRecord'); g(2, n); g(70, 0); g(3, ''); g(72, 65); g(73, 0); g(40, 0); }); });
+  var byName = {}; m.layers.forEach(function (l) { byName[l.ten] = l; });
+  table('LAYER', m.lnames.length, function (o) {
+    m.lnames.forEach(function (n) {
+      var l = byName[n] || { color: 7 }, c = l.color > 0 && l.color < 256 ? l.color : 7;
+      rec('LAYER', o, 'AcDbLayerTableRecord'); g(2, n); g(70, (l.frozen ? 1 : 0) | (l.locked ? 4 : 0)); g(62, l.off ? -c : c); if (l.rgb !== undefined) g(420, l.rgb); g(6, 'Continuous');
+    });
+  });
+  table('STYLE', 1, function (o) { rec('STYLE', o, 'AcDbTextStyleTableRecord'); g(2, 'Standard'); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 2.5); g(3, 'arial.ttf'); g(4, ''); });
+  table('VIEW', 0, function () {}); table('UCS', 0, function () {});
+  table('APPID', 1, function (o) { rec('APPID', o, 'AcDbRegAppTableRecord'); g(2, 'ACAD'); g(70, 0); });
+  table('DIMSTYLE', 1, function (o) { rec('DIMSTYLE', o, 'AcDbDimStyleTableRecord'); g(2, 'Standard'); g(70, 0); });
+  table('BLOCK_RECORD', m.blocks.length + 2, function (o) {
+    rec('BLOCK_RECORD', o, 'AcDbBlockTableRecord', msRec); g(2, '*Model_Space');
+    rec('BLOCK_RECORD', o, 'AcDbBlockTableRecord', psRec); g(2, '*Paper_Space');
+    m.blocks.forEach(function (b) { rec('BLOCK_RECORD', o, 'AcDbBlockTableRecord', recH.get(b)); g(2, b.ten); });
+  });
+  g(0, 'ENDSEC');
+  function ent(e, owner) {
+    var type = TEN[e.type];
+    g(0, type); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (e.space === 1) g(67, 1); g(8, e.lay);
+    if (e.color !== 256) g(62, e.color > 255 ? 256 : e.color); if (e.rgb !== undefined) g(420, e.rgb); if (e.invisible) g(60, 1);
+    if (e.type === 19) { g(100, 'AcDbLine'); if (e.th) g(39, e.th); pt(10, e.a); pt(11, e.b); ex(e); }
+    else if (e.type === 18 || e.type === 17) { g(100, 'AcDbCircle'); if (e.th) g(39, e.th); pt(10, e.c); g(40, e.r); ex(e); if (e.type === 17) { g(100, 'AcDbArc'); g(50, e.a0 * 180 / Math.PI); g(51, e.a1 * 180 / Math.PI); } }
+    else if (e.type === 77) {
+      g(100, 'AcDbPolyline'); g(90, e.pts.length); g(70, (e.closed ? 1 : 0) | (e.plgen ? 128 : 0)); if (e.cw) g(43, e.cw); if (e.z) g(38, e.z); if (e.th) g(39, e.th);
+      e.pts.forEach(function (p, i) { pt(10, p); if (e.wid[i]) { g(40, e.wid[i][0]); g(41, e.wid[i][1]); } if (e.bul[i]) g(42, e.bul[i]); }); ex(e);
+    } else if (e.type === 1) {
+      g(100, 'AcDbText'); if (e.th) g(39, e.th); pt(10, [e.ins[0], e.ins[1], e.z]); g(40, e.hgt); g(1, esc(e.text)); if (e.rot) g(50, e.rot * 180 / Math.PI); if (e.wf !== 1) g(41, e.wf); if (e.obl) g(51, e.obl * 180 / Math.PI); g(7, 'Standard');
+      if (e.gen) g(71, e.gen); if (e.ha) g(72, e.ha); if (e.al && (e.ha || e.va)) pt(11, [e.al[0], e.al[1], e.z]); ex(e); g(100, 'AcDbText'); if (e.va) g(73, e.va);
+    } else if (e.type === 44) {
+      g(100, 'AcDbMText'); pt(10, e.ins); g(40, e.hgt); g(41, e.w); g(71, e.att >= 1 && e.att <= 9 ? e.att : 1); g(72, 5);
+      var s = esc(e.text); while (s.length > 250) { g(3, s.slice(0, 250)); s = s.slice(250); } g(1, s); g(7, 'Standard'); ex(e); pt(11, e.xd);
+    } else if (e.type === 7) { g(100, 'AcDbBlockReference'); g(2, e.ref.ten); pt(10, e.ins); g(41, e.s[0]); g(42, e.s[1]); g(43, e.s[2]); g(50, e.rot * 180 / Math.PI); ex(e); }
+  }
+  function blk(name, owner, base, space, list) {
+    g(0, 'BLOCK'); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (space) g(67, 1); g(8, '0'); g(100, 'AcDbBlockBegin'); g(2, name); g(70, name.charAt(0) === '*' && !space && !/_Space$/.test(name) ? 1 : 0); pt(10, base); g(3, name); g(1, '');
+    list.forEach(function (e) { ent(e, owner); });
+    g(0, 'ENDBLK'); g(5, nh()); g(330, owner); g(100, 'AcDbEntity'); if (space) g(67, 1); g(8, '0'); g(100, 'AcDbBlockEnd');
+  }
+  var inBlock = new Map(); m.ents.forEach(function (e) { if (e.dest) { if (!inBlock.has(e.dest)) inBlock.set(e.dest, []); inBlock.get(e.dest).push(e); } });
+  g(0, 'SECTION'); g(2, 'BLOCKS');
+  blk('*Model_Space', msRec, [0, 0, 0], 0, []); blk('*Paper_Space', psRec, [0, 0, 0], 1, []);
+  m.blocks.forEach(function (b) { blk(b.ten, recH.get(b), b.base, 0, inBlock.get(b) || []); });
+  g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'ENTITIES'); m.ents.forEach(function (e) { if (!e.dest) ent(e, e.space === 1 ? psRec : msRec); }); g(0, 'ENDSEC');
+  g(0, 'SECTION'); g(2, 'OBJECTS'); g(0, 'DICTIONARY'); g(5, rootD); g(330, '0'); g(100, 'AcDbDictionary'); g(281, 1); g(3, 'ACAD_GROUP'); g(350, groupD); g(0, 'DICTIONARY'); g(5, groupD); g(330, rootD); g(100, 'AcDbDictionary'); g(281, 1); g(0, 'ENDSEC');
+  g(0, 'EOF');
+  L[seedAt] = hex(seed);
+  return U.utf8(L.join('\r\n') + '\r\n');
+}
+
+function phanTich(b) {
+  var res = cuu(b); if (!res) return null;
+  res.m = model(res);
+  return res;
+}
+KP.dwgSau = { cuu: phanTich, dxf: function (res) { return writeDxf(res.m); } };
+
+function moTa(dem) { return Object.keys(dem).map(function (k) { return dem[k] + ' ' + k; }).join(', '); }
+function laDwg(b, ctx) { return ctx.ext === 'dwg' || ctx.ext === 'sv$' || /^AC10/.test(U.str(b, 0, 4)); }
+function soi(b, ctx) {
+  if (b.length < 512 || b.length > 300e6 || !laDwg(b, ctx)) return;
+  var ver = U.str(b, 0, 6), coDau = /^(AC|MC)\d/.test(ver);
+  if (coDau && !VER[ver]) { ctx.add('info', 'dwg-sau-doi', 'Chưa cứu được hình học cho đời ' + ver + ' (chỉ làm AC1015, AC1018, AC1024, AC1027, AC1032)'); return; }
+  var res;
+  try { res = phanTich(b); } catch (e) { ctx.add('info', 'dwg-sau-loi', 'Bộ cứu hình học gặp lỗi: ' + e.message); return; }
+  var st = res.st, m = res.m, n = m.ents.length;
+  // không đọc được đối tượng nào thì không có bằng chứng mới: để chẩn đoán cũ (file 70) quyết định
+  if (!res.kho.m.size && !st.tong) return;
+  var hong = !coDau || st.saiCrc > 0 || st.trangHong > 0 || !st.mapDu;
+  ctx.dwgSau = res;
+  if (hong) ctx.add('loi', 'dwg-sau-hong', 'Cấu trúc bên trong DWG bị hỏng' + (st.saiCrc ? ': ' + st.saiCrc + ' đối tượng sai CRC/mất' : '') + (st.trangHong ? ', ' + st.trangHong + ' trang dữ liệu hỏng' : '') + (!st.mapDu ? ', bảng vị trí đối tượng mất hoặc không đủ' : ''));
+  if (n) ctx.add('info', 'dwg-sau', (hong ? 'Cứu được hình học: ' : 'Đọc kiểm được hình học: ') + moTa(m.rep.dem), hong ? 'Bấm sửa để xuất DXF mới.' : '');
+  else if (hong) ctx.add('info', 'dwg-sau-0', 'Không cứu được thực thể hình học nào');
+}
+function ghi(b, ctx, out) {
+  var res = ctx.dwgSau; if (!res || !res.m.ents.length) return;
+  var st = res.st, m = res.m, khac = moTa(st.khac), loi = moTa(st.loiLoai), boq = m.rep.boLoi;
+  out.push({ name: U.stem(ctx.name) + '.cuu-hinh-hoc.dxf', bytes: writeDxf(m), mota: 'Hình học cứu từ DWG (' + moTa(m.rep.dem) + ') – DXF mới, mở bằng AutoCAD rồi Save As DWG', tin: st.saiCrc || st.quet || st.trangHong ? 55 : 75 });
+  var a = ['Xuất DXF mới: ' + moTa(m.rep.dem) + '. Mỗi đối tượng đã qua kiểm CRC và khớp độ dài.',
+    'KHÔNG có trong DXF: kiểu nét, độ dày nét, kiểu chữ (font), thuộc tính block (ATTRIB), dim, hatch, spline, ellipse, polyline đời cũ, 3D, layout giấy phụ.' + (khac ? ' Trong bản vẽ có: ' + khac + '.' : '') + (st.lop ? ' Đối tượng lớp riêng/proxy: ' + st.lop + '.' : '')];
+  if (st.saiCrc) a.push('Bỏ ' + st.saiCrc + ' đối tượng sai CRC hoặc ngoài file (không đoán).');
+  if (loi) a.push('Không giải được (bỏ): ' + loi + '.');
+  if (res.kho.trung.size) a.push('Bỏ ' + res.kho.trung.size + ' đối tượng có hai bản khác nhau.');
+  Object.keys(boq).forEach(function (k) { a.push('Bỏ ' + boq[k] + ' thực thể: ' + k + '.'); });
+  if (m.rep.lopMat) a.push(m.rep.lopMat + ' thực thể mất tên layer, đặt vào layer "MAT_LOP_…".');
+  if (st.quet) a.push('CHÚ Ý: ' + st.quet + ' đối tượng tìm bằng cách quét (mất bảng vị trí): có thể lẫn đối tượng đã bị xóa trước khi lưu. Hãy kiểm tra bằng mắt.');
+  out.actions = (out.actions || []).concat(a); out.partial = true;
+}
+['dwg', 'unknown'].forEach(function (id) { // 'unknown': DWG mất đầu file
+  var cu = KP.formats[id];
+  KP.formats[id] = {
+    analyze: function (b, ctx) { if (cu && cu.analyze) cu.analyze(b, ctx); soi(b, ctx); },
+    repair: function (b, ctx, out, opts) { if (cu && cu.repair) cu.repair(b, ctx, out, opts); ghi(b, ctx, out); }
+  };
+});
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* Dựng lại 512 byte header của file OLE/CFB (DOC, XLS, PPT cũ, RVT/RFA, MAX) khi header bị xóa/ghi rác mà THÂN còn.
+   Theo [MS-CFB]: sector n nằm ở (n+1)*ss; FAT tự đánh dấu sector của mình bằng FFFFFFFD (DIFAT: FFFFFFFC).
+   Chỉ xuất file khi mọi chuỗi luồng nhất quán; KHÔNG kiểm được nội dung bên trong (OLE không có tổng kiểm). */
+var ENDC = 0xFFFFFFFE, FREE = 0xFFFFFFFF, FATS = 0xFFFFFFFD, DIFS = 0xFFFFFFFC, CUTOFF = 4096;
+var SIG = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+var ROOTNAME = (function () { var a = []; 'Root Entry'.split('').forEach(function (c) { a.push(c.charCodeAt(0), 0); }); a.push(0, 0); return a; })();
+
+function thu(b, ss) {
+  var E = ss / 4, nsect = Math.floor(b.length / ss) - 1, s, p, i;
+  if (nsect < 2) return null;
+  var roots = [];
+  for (s = 0; s < nsect; s++) { var o = (s + 1) * ss; if (U.startsWith(b, ROOTNAME, o) && b[o + 66] === 5) roots.push(s); }
+  if (!roots.length) return null;
+  function ent(s, p) { return U.u32(b, (s + 1) * ss + 4 * p); }
+  // sector "trông như FAT/DIFAT/miniFAT": mọi giá trị hợp lệ và không trùng nhau
+  var cand = new Uint8Array(nsect), stamp = new Int32Array(nsect), markers = [];
+  for (s = 0; s < nsect; s++) {
+    var co = false, ok = true, thuc = 0;
+    for (p = 0; p < E; p++) {
+      var v = ent(s, p);
+      if (v === FREE) continue;
+      thuc++;
+      if (v === ENDC || v === DIFS) continue;
+      if (v === FATS) { co = true; continue; }
+      if (v >= nsect || stamp[v] === s + 1) { ok = false; break; }
+      stamp[v] = s + 1;
+    }
+    if (ok && thuc) { cand[s] = 1; if (co) markers.push(s); }
+  }
+  if (!markers.length) return { loi: 'thấy thư mục "Root Entry" nhưng không còn sector bảng FAT nào' };
+  function vote(s) { // FAT thứ k: mục p thường trỏ tới sector kế tiếp kE+p+1
+    var c = {}, best = -1, n = 0;
+    for (var p = 0; p < E; p++) { var v = ent(s, p); if (v < nsect && (v - p - 1) >= 0 && (v - p - 1) % E === 0) { var k = (v - p - 1) / E; c[k] = (c[k] || 0) + 1; if (c[k] > n) { n = c[k]; best = k; } } }
+    return best;
+  }
+  var F = {}, D = {}, q = markers.slice(), seen = {};
+  function hopLe(m, k) { for (var p = 0; p < E; p++) { var v = ent(m, p); if ((v === FATS || v === DIFS) && !(k * E + p < nsect && cand[k * E + p])) return false; } return true; }
+  while (q.length) {
+    var m = q.shift(); if (seen[m]) continue; seen[m] = 1;
+    var ks = [vote(m)]; if (ent(m, m % E) === FATS) ks.push(Math.floor(m / E));
+    for (i = 0; i * E < nsect; i++) ks.push(i);
+    var k = -1; for (i = 0; i < ks.length; i++) if (ks[i] >= 0 && hopLe(m, ks[i])) { k = ks[i]; break; }
+    if (k < 0) continue;
+    for (p = 0; p < E; p++) { var w = ent(m, p); if (w === FATS) { F[k * E + p] = 1; q.push(k * E + p); } else if (w === DIFS) D[k * E + p] = 1; }
+  }
+  var fats = Object.keys(F).map(Number).sort(function (a, c) { return a - c; }), difs = Object.keys(D).map(Number);
+  if (!fats.length) return { loi: 'không xác định được sector bảng FAT' };
+  // DIFAT mở rộng còn nguyên trong thân: cho đúng thứ tự FAT từ số 109 trở đi
+  var known = {}, dif0 = ENDC;
+  if (difs.length) {
+    var tro = {}; difs.forEach(function (d) { var nx = ent(d, E - 1); if (nx !== ENDC && nx !== FREE) tro[nx] = 1; });
+    var heads = difs.filter(function (d) { return !tro[d]; });
+    if (heads.length !== 1) return { loi: 'chuỗi DIFAT không còn liền mạch' };
+    dif0 = heads[0];
+    var idx = 109, d = dif0, g = {};
+    while (D[d] && !g[d]) { g[d] = 1; for (p = 0; p < E - 1; p++) { var x = ent(d, p); if (x !== FREE && x < nsect) known[idx + p] = x; } idx += E - 1; d = ent(d, E - 1); }
+  }
+  var n = fats.length, daBiet = {}; Object.keys(known).forEach(function (k) { daBiet[known[k]] = 1; });
+  function xep(theoVote) {
+    var a = new Array(n), used = {}, i;
+    for (i in known) { if (+i >= n || !F[known[i]]) return null; a[i] = known[i]; used[known[i]] = 1; }
+    if (theoVote) fats.forEach(function (s) { var k = vote(s); if (!used[s] && k >= 0 && k < n && a[k] === undefined) { a[k] = s; used[s] = 1; } });
+    var rest = fats.filter(function (s) { return !used[s]; }), j = 0;
+    for (i = 0; i < n; i++) if (a[i] === undefined) a[i] = rest[j++];
+    return a;
+  }
+  var lyDo = 'chuỗi luồng không nhất quán';
+  for (var way = 0; way < 2; way++) {
+    var order = xep(way === 1); if (!order) continue;
+    var fat = new Uint32Array(n * E), bad = false, nF = 0, nD = 0;
+    for (i = 0; i < n; i++) for (p = 0; p < E; p++) fat[i * E + p] = ent(order[i], p);
+    for (i = 0; i < fat.length; i++) { if (fat[i] === FATS) { nF++; if (!F[i]) bad = true; } else if (fat[i] === DIFS) { nD++; if (!D[i]) bad = true; } }
+    if (bad || nF !== n || nD !== difs.length) { lyDo = 'bảng FAT ghép lại không tự khớp (mất sector FAT hoặc file bị cắt)'; continue; }
+    for (var r = 0; r < roots.length; r++) {
+      var res = kiem(b, ss, nsect, fat, roots[r], order, difs);
+      if (res.ok) { res.ss = ss; res.fats = order; res.dif0 = dif0; res.ndif = difs.length; res.dir0 = roots[r]; return res; }
+      lyDo = res.loi;
+    }
+  }
+  return { loi: lyDo };
+}
+
+function kiem(b, ss, nsect, fat, dir0, fats, difs) {
+  var E = ss / 4, used = new Uint8Array(nsect), i;
+  fats.concat(difs).forEach(function (s) { used[s] = 1; });
+  function chain(start, mark) {
+    var out = [], s = start, local = {};
+    while (s !== ENDC) { if (s >= nsect || s >= fat.length || used[s] || local[s]) return null; local[s] = 1; out.push(s); s = fat[s]; }
+    if (mark) out.forEach(function (x) { used[x] = 1; });
+    return out;
+  }
+  var dch = chain(dir0, true); if (!dch) return { loi: 'chuỗi thư mục bị đứt' };
+  var dd = U.concat(dch.map(function (s) { return b.subarray((s + 1) * ss, (s + 2) * ss); })), ne = dd.length / 128;
+  function e(id) { var o = id * 128; return { type: dd[o + 66], nl: U.u16(dd, o + 64), name: U.utf16le(dd, o, Math.max(0, U.u16(dd, o + 64) - 2)), l: U.u32(dd, o + 68), r: U.u32(dd, o + 72), c: U.u32(dd, o + 76), start: U.u32(dd, o + 116), size: U.u32(dd, o + 120) }; }
+  var rt = e(0), streams = [], vis = {}, st = [rt.c];
+  while (st.length) {
+    var id = st.pop(); if (id === FREE) continue;
+    if (id >= ne || vis[id] || !id) return { loi: 'cây thư mục hỏng' }; vis[id] = 1;
+    var x = e(id); if ((x.type !== 1 && x.type !== 2) || x.nl < 2 || x.nl > 64) return { loi: 'mục thư mục hỏng' };
+    st.push(x.l, x.r); if (x.type === 1) st.push(x.c); else streams.push(x);
+  }
+  if (!streams.length) return { loi: 'thư mục không có luồng dữ liệu nào' };
+  if (rt.size) { var mc = chain(rt.start, true); if (!mc || mc.length !== Math.ceil(rt.size / ss)) return { loi: 'chuỗi miniStream không khớp độ dài' }; }
+  var small = [];
+  for (i = 0; i < streams.length; i++) {
+    var t = streams[i]; if (!t.size) continue;
+    if (t.size < CUTOFF) { small.push(t); continue; }
+    var c = chain(t.start, true); if (!c || c.length !== Math.ceil(t.size / ss)) return { loi: 'luồng "' + t.name + '" đứt hoặc sai độ dài' };
+  }
+  var mf0 = ENDC, nmf = 0, dapAn = 0;
+  if (small.length) {
+    var nmini = Math.floor(rt.size / 64), pointed = new Uint8Array(nsect);
+    for (i = 0; i < nsect && i < fat.length; i++) if (!used[i] && fat[i] < nsect) pointed[fat[i]] = 1;
+    for (i = 0; i < nsect && i < fat.length; i++) {
+      if (used[i] || pointed[i] || fat[i] === FREE) continue;
+      var h = chain(i, false); if (!h || h.length * E < nmini) continue;
+      var mfat = []; h.forEach(function (s) { for (var p = 0; p < E; p++) mfat.push(U.u32(b, (s + 1) * ss + 4 * p)); });
+      var mu = {}, good = small.every(function (t) {
+        var s = t.start, need = Math.ceil(t.size / 64);
+        for (var k = 0; k < need; k++) { if (s >= nmini || mu[s]) return false; mu[s] = 1; s = mfat[s]; }
+        return s === ENDC;
+      });
+      if (good) { if (!dapAn) { mf0 = i; nmf = h.length; } dapAn++; }
+    }
+    if (!dapAn) return { loi: 'không tìm được miniFAT khớp các luồng nhỏ' };
+  }
+  return { ok: true, mf0: mf0, nmf: nmf, ndir: dch.length, ten: streams.map(function (s) { return s.name; }), nhieuMiniFat: dapAn > 1 };
+}
+
+/* Trả {ok, bytes, ss, ten, tin} | {ok:false, loi} | null (không có dấu hiệu thân OLE). KHÔNG sửa b. */
+function dungLai(b) {
+  if (b.length < 1536) return null;
+  var fail = null;
+  var sizes = [512, 4096];
+  for (var i = 0; i < 2; i++) {
+    var r = thu(b, sizes[i]);
+    if (!r) continue;
+    if (!r.ok) { fail = fail || { ok: false, loi: r.loi }; continue; }
+    var out = U.copy(b), ss = r.ss, k;
+    out.fill(0, 0, ss === 4096 ? 4096 : 512); // v4: header chiếm trọn sector đầu, phần dư là số 0
+    out.set(SIG, 0); U.w16(out, 24, 0x3E); U.w16(out, 26, ss === 512 ? 3 : 4); U.w16(out, 28, 0xFFFE); U.w16(out, 30, ss === 512 ? 9 : 12); U.w16(out, 32, 6);
+    U.w32(out, 40, ss === 512 ? 0 : r.ndir); U.w32(out, 44, r.fats.length); U.w32(out, 48, r.dir0); U.w32(out, 56, CUTOFF);
+    U.w32(out, 60, r.mf0); U.w32(out, 64, r.nmf); U.w32(out, 68, r.dif0); U.w32(out, 72, r.ndif);
+    for (k = 0; k < 109; k++) U.w32(out, 76 + 4 * k, k < r.fats.length ? r.fats[k] : FREE);
+    return { ok: true, bytes: out, ss: ss, ten: r.ten, nFat: r.fats.length, ndif: r.ndif, tin: r.nhieuMiniFat ? 55 : 85 };
+  }
+  return fail;
+}
+KP.oleDau = { dungLai: dungLai };
+
+function headerDung(b) {
+  if (!U.startsWith(b, SIG)) return false;
+  if (U.u16(b, 30) === 12) { // v4: KP.cfbOpen (70) tính sai vị trí sector 4096, nên tự kiểm header ở đây
+    if (!U.startsWith(b, ROOTNAME, (U.u32(b, 48) + 1) * 4096)) return false;
+    var nf = U.u32(b, 44); if (!nf) return false;
+    for (var i = 0; i < Math.min(nf, 109); i++) { var f = U.u32(b, 76 + 4 * i), mk = Math.floor(f / 1024); if (mk < Math.min(nf, 109) && U.u32(b, (U.u32(b, 76 + 4 * mk) + 1) * 4096 + 4 * (f % 1024)) !== FATS) return false; } // FAT số 109+ nằm trong DIFAT: không kiểm ở đây
+    return true;
+  }
+  var cf = KP.cfbOpen(b); if (!cf || !cf.root || cf.badFat || cf.errs.length) return false;
+  return cf.entries.every(function (e) { return e.type !== 2 || !cf.read(e).cut; });
+}
+var BO = { 'ole-hdr': 1, 'dau-hong': 1, 'khong-nhan': 1, 'sai-duoi': 1, 'duoi-la': 1, 'duoi': 1, 'ole-dir': 1, 'ole-stream': 1, 'ole-cau-truc': 1, 'ole-cut': 1, 'ole-fat': 1, 'rvt-info': 1, 'loi-phan-tich': 1 };
+function tinhLai(res) {
+  var n = { loi: 0, 'canh-bao': 0, ok: 0, info: 0 };
+  res.findings.forEach(function (f) { n[f.nivel] = (n[f.nivel] || 0) + 1; });
+  res.dem = n;
+  res.suckhoe = n.loi ? (res.meta.coHuongKhac || res.meta.ransomware ? 'khong-cuu' : 'hong') : n['canh-bao'] ? 'nhe' : 'tot';
+}
+function bocA(cu) {
+  return function (b, name, opts) {
+    var res = cu(b, name, opts);
+    try {
+      var goc = U.u8(b);
+      if (!/^(unknown|zero|txt|ole|rvt)$/.test(res.loai) || res.meta.ransomware || headerDung(goc)) return res;
+      var r = dungLai(goc); if (!r) return res;
+      var ctx = res.ctx, coSig = U.startsWith(goc, SIG);
+      if (!r.ok) {
+        if (!coSig) { ctx.add('loi', 'ole-dau-khong', 'Thân file còn dấu vết OLE nhưng KHÔNG dựng lại được header', 'Lý do: ' + r.loi + '. Không tạo file để tránh đưa ra bản sai.'); tinhLai(res); }
+        return res;
+      }
+      var det = KP.detect(r.bytes, name);
+      res.findings = ctx.findings = res.findings.filter(function (f) { return !BO[f.ma]; });
+      ctx.add('loi', 'ole-dau-mat', 'Phần đầu OLE (header) bị mất hoặc ghi rác: phần mềm không mở được', 'Thân file còn đủ để dựng lại header.');
+      ctx.add('info', 'ole-dau-dung-lai', 'Dựng lại được header (sector ' + r.ss + ' byte, ' + r.nFat + ' sector FAT): ' + r.ten.length + ' luồng có chuỗi nhất quán', 'Luồng: ' + r.ten.slice(0, 40).join(', ') + (r.ten.length > 40 ? '…' : '') + '. Bấm sửa để lấy bản sao. Độ dài/chuỗi đã kiểm; nội dung bên trong không có tổng kiểm, cần mở bằng phần mềm gốc để xác nhận.');
+      ctx.oleDau = r; res.meta.oleDau = { ss: r.ss, luong: r.ten };
+      res.loai = det.id; res.nhan = det.nhan; res.chiTietLoai = det.chiTiet; res.chacChan = det.chacChan; ctx.det = det;
+      res.cheDo = 'sua-duoc'; tinhLai(res); res.huongKhac = KP.goiY(res, ctx);
+    } catch (e) { res.findings.push({ nivel: 'info', ma: 'ole-dau-loi', tieuDe: 'Bước dựng lại header OLE gặp lỗi', chiTiet: e.message }); }
+    return res;
+  };
+}
+function bocR(cu) {
+  return function (b, name, analysis, opts) {
+    analysis = analysis || KP.analyze(b, name, opts);
+    var r = analysis.ctx.oleDau;
+    if (!r) return cu(b, name, analysis, opts);
+    var det = analysis.ctx.det, ext = U.extOf(name), duoi = /^(rvt|rfa|rte|rft|max|doc|xls|ppt|msg|vsd|pub|mpp|dot|xlt|pps)$/.test(ext) ? ext : (det.hint || KP.duoiDung(det, ext) || 'doc');
+    var out = [{ name: U.stem(name) + '.khoi-phuc.' + duoi, bytes: r.bytes, mota: 'Bản sao đã dựng lại header OLE (' + r.ten.length + ' luồng): mở bằng phần mềm gốc để kiểm tra', tin: r.tin }];
+    out.actions = ['Dựng lại 512 byte header + DIFAT từ bảng FAT còn trong thân file, trên bản sao.'];
+    if (KP.officeCu && det.id === 'ole') { // cho xem ngay chữ/bảng trích được
+      try { var them = KP.officeCu.trich(r.bytes, out[0].name); (them || []).forEach(function (o) { out.push(o); }); if (them && them.actions) out.actions = out.actions.concat(them.actions); } catch (e) { }
+    }
+    return out;
+  };
+}
+/* KP.analyze / KP.repair khai ở 90-core.js (nạp sau): bọc lúc được gán, nối tiếp móc đã có (76) */
+function moc(ten, boc) {
+  var d = Object.getOwnPropertyDescriptor(KP, ten), cur;
+  if (d && d.set) { Object.defineProperty(KP, ten, { configurable: true, enumerable: true, get: d.get, set: function (f) { d.set(boc(f)); } }); return; }
+  cur = KP[ten] && boc(KP[ten]);
+  Object.defineProperty(KP, ten, { configurable: true, enumerable: true, get: function () { return cur; }, set: function (f) { cur = boc(f); } });
+}
+moc('analyze', bocA); moc('repair', bocR);
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* SketchUp 2021+: sau phần đầu là một gói ZIP (model.dat, vật liệu XML, ảnh texture). Cứu từng mục kể cả mất thư mục trung tâm.
+   Nguồn (như 76-phien-ban.js): https://github.com/hew3d/openskp (mới khảo sát bản 26.x; 2021–2025 là SUY LUẬN cùng kiểu),
+   https://dev.to/erechnung-ki/a-skp-file-wont-open-check-the-version-header-before-you-downgrade-or-export-4lb
+   Tên mục ảnh thu nhỏ KHÔNG được nguồn nào nêu: chỉ gọi là thu nhỏ khi tên có "thumb"/"preview". CHỈ ĐỌC. */
+var ANH = /\.(png|jpe?g|bmp|tiff?|gif|webp)$/i, MAX = 60;
+function goi(b) {
+  var dau = KP.zip.scanLocal(b, 1); if (!dau.length) return null;
+  var v = /\{(\d+)\./.exec(U.utf16le(b, 0, 160));
+  if (v && +v[1] < 21) return null;
+  var z = KP.zip.load(b.subarray(dau[0].lh), true);
+  if (!z.entries.some(function (e) { return /(^|\/)model\.dat$|material|\.xml$/i.test(e.name) || ANH.test(e.name); })) return null;
+  var r = { mode: z.mode, start: dau[0].lh, muc: z.entries.filter(function (e) { return !/\/$/.test(e.name); }) };
+  r.hong = r.muc.filter(function (e) { return e.status !== 'ok' && e.status !== 'la'; });
+  r.anh = r.muc.filter(function (e) { return ANH.test(e.name); });
+  r.vatLieu = r.muc.filter(function (e) { return /\.xml$/i.test(e.name) && /material/i.test(e.name); });
+  r.model = r.muc.filter(function (e) { return /(^|\/)model\.dat$/i.test(e.name); })[0];
+  return r;
+}
+KP.skpGoi = goi;
+function sach(n) { return n.split(/[\\\/]+/).filter(function (p) { return p && p !== '.' && p !== '..'; }).join('/').replace(/[\x00-\x1F<>:"|?*]/g, '_') || 'muc'; }
+function tinhLai(res) {
+  var n = { loi: 0, 'canh-bao': 0, ok: 0, info: 0 };
+  res.findings.forEach(function (f) { n[f.nivel] = (n[f.nivel] || 0) + 1; });
+  res.dem = n;
+  res.suckhoe = n.loi ? (res.meta.coHuongKhac || res.meta.ransomware ? 'khong-cuu' : 'hong') : n['canh-bao'] ? 'nhe' : 'tot';
+}
+function bocA(cu) {
+  return function (b, name, opts) {
+    var res = cu(b, name, opts);
+    try {
+      if (!(res.loai === 'skp' || /^(skp|skb)$/.test(U.extOf(name))) || res.meta.ransomware) return res;
+      var g = goi(U.u8(b)); if (!g) return res;
+      var ctx = res.ctx; ctx.skpGoi = g;
+      var ds = g.anh.map(function (e) { return e.name + (e.status === 'ok' ? '' : ' (hỏng/cụt)'); });
+      res.meta.skpGoi = { muc: g.muc.length, anh: g.anh.length, vatLieu: g.vatLieu.length, hong: g.hong.length, cheDo: g.mode, coModel: !!g.model };
+      res.findings = ctx.findings = res.findings.filter(function (f) { return f.ma !== 'skp-dai'; });
+      ctx.add('info', 'skp-goi', 'Gói SketchUp 2021+: đọc được ' + g.muc.length + ' mục, ' + g.anh.length + ' ảnh/texture, ' + g.vatLieu.length + ' file vật liệu', ds.slice(0, 30).join(', ') + (ds.length > 30 ? '…' : ''));
+      if (g.mode !== 'cd') ctx.add('loi', 'skp-goi-cut', 'Gói ZIP bên trong mất/hỏng mục lục cuối file: file bị cắt cụt hoặc ghi dở', 'Đọc lại được bằng cách quét từng mục; các mục nằm sau chỗ cắt đã mất, không biết có bao nhiêu.');
+      if (g.hong.length) ctx.add('loi', 'skp-goi-hong', g.hong.length + ' mục trong gói bị hỏng/cụt: ' + g.hong.slice(0, 6).map(function (e) { return e.name; }).join(', '));
+      if (g.mode === 'cd' && !g.hong.length) ctx.add('ok', 'skp-goi-ok', 'Mọi mục trong gói đọc đủ, CRC khớp (chưa kiểm được cấu trúc mô hình bên trong model.dat)');
+      if (!g.model) ctx.add('canh-bao', 'skp-goi-model', 'Không thấy model.dat (phần hình học): chỉ còn texture/vật liệu');
+      res.cheDo = 'sua-duoc'; tinhLai(res); res.huongKhac = KP.goiY(res, ctx);
+    } catch (e) { res.findings.push({ nivel: 'info', ma: 'skp-goi-loi', tieuDe: 'Đọc gói SKP 2021+ gặp lỗi', chiTiet: e.message }); }
+    return res;
+  };
+}
+function bocR(cu) {
+  return function (b, name, analysis, opts) {
+    analysis = analysis || KP.analyze(b, name, opts);
+    var out = cu(b, name, analysis, opts), g = analysis.ctx.skpGoi;
+    if (!g || analysis.suckhoe === 'tot') return out;
+    var stem = U.stem(name), goiLai = [], moi = [], dem = {}, k = 0, nAnh = 0;
+    g.muc.forEach(function (e) {
+      var d = e.data || e.raw; if (!d || !d.length || e.status === 'mahoa' || e.status === 'la') return;
+      var thumb = ANH.test(e.name) && /thumb|preview/i.test(e.name), anh = ANH.test(e.name), du = e.status === 'ok';
+      if (!anh && !/\.xml$/i.test(e.name)) return;
+      var ten = sach(e.name);
+      goiLai.push({ name: (du ? '' : 'bi-cut/') + ten, method: 0, raw: d, usize: d.length, crc: U.crc32(d) });
+      if (!anh) return;
+      nAnh++; dem[d.length + ':' + e.crc] = 1; dem[d.length + ':' + U.crc32(d)] = 1;
+      if (k >= MAX) return; k++;
+      var goc = ten.split('/').pop(), duoi = goc.slice(goc.lastIndexOf('.'));
+      moi.push({ name: stem + (thumb ? '.thu-nho' : '.texture-' + (k < 10 ? '0' : '') + k) + '.' + (thumb ? duoi.slice(1) : goc), bytes: U.copy(d), mota: (thumb ? 'Ảnh thu nhỏ' : 'Texture') + ' "' + e.name + '" trong gói SKP' + (du ? ', đọc đủ' : ', BỊ CỤT/HỎNG'), tin: du ? (thumb ? 70 : 90) : 25 });
+    });
+    if (!goiLai.length) return out;
+    moi.push({ name: stem + '.vat-lieu-texture.zip', bytes: KP.zip.writeZip(goiLai), mota: nAnh + ' ảnh và ' + (goiLai.length - nAnh) + ' file XML cứu từ gói SKP, giữ đường dẫn gốc (mục cụt nằm trong bi-cut/). Không phải mô hình.', tin: 60 });
+    // bỏ ảnh cắt thô trùng với mục đã lấy có tên
+    var kq = moi.concat(out.filter(function (o) { return !(/\.(anh-nhung-\d+|xem-truoc)\./.test(o.name) && dem[o.bytes.length + ':' + U.crc32(o.bytes)]); }));
+    kq.actions = (out.actions || []).concat(['Mở gói ZIP bên trong SKP 2021+: lấy ' + nAnh + ' ảnh/texture và vật liệu XML (không ghi lại SKP).']);
+    kq.partial = true; kq.khongVaDuoc = out.khongVaDuoc;
+    return kq;
+  };
+}
+function moc(ten, boc) {
+  var d = Object.getOwnPropertyDescriptor(KP, ten), cur;
+  if (d && d.set) { Object.defineProperty(KP, ten, { configurable: true, enumerable: true, get: d.get, set: function (f) { d.set(boc(f)); } }); return; }
+  cur = KP[ten] && boc(KP[ten]);
+  Object.defineProperty(KP, ten, { configurable: true, enumerable: true, get: function () { return cur; }, set: function (f) { cur = boc(f); } });
+}
+moc('analyze', bocA); moc('repair', bocR);
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
 /* Cắt tìm file bên trong dữ liệu thô (ảnh ổ đĩa .img/.dd, file hỏng đầu, dump). Chỉ đọc.
    Trả mảng { loai, offset, length, uocLuong, ten }. Với uocLuong=true độ dài là ước lượng (tới chữ ký kế). */
 /* Ước độ dài file RAW/TIFF tại vị trí i: đi theo chuỗi IFD (và SubIFD), lấy điểm cuối lớn nhất của dải/ô dữ liệu và ảnh JPEG nhúng. Trả null nếu không giống TIFF/RAW thật. */
@@ -4413,6 +5319,277 @@ KP.carveExtract = function (b, r) {
   var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
   var bytes = U.copy(b.subarray(r.offset, r.offset + r.length)), name = r.ten + '.' + ext;
   if (r.loai === 'jpg' && r.ghep) { var a1 = b.subarray(r.offset, r.offset + r.length), t1 = b.subarray(r.ghep.off, r.ghep.end); bytes = new Uint8Array(a1.length + t1.length); bytes.set(a1, 0); bytes.set(t1, a1.length); name = r.ten + '.ghep-doan.jpg'; }
+  if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }
+  return { name: name, bytes: bytes };
+};
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* Ghép file PHÂN MẢNH trong ảnh ổ. CHỈ trả kết quả khi tổng kiểm đúng (PNG: CRC mọi chunk + adler32;
+   ZIP/DOCX/XLSX/PPTX/3MF/SKP mới: CRC32 mọi mục + tiêu đề khớp thư mục trung tâm). Chỉ đọc mảng vào.
+   Giả định: các mảnh nằm đúng thứ tự, đi tới (khoảng hở dương), khoảng hở là bội của cluster tính từ đầu file.
+   Chưa làm 3DM (CRC chunk của openNURBS không phủ hình học) và DWG (chưa có file thật để kiểm tổng kiểm trang). */
+
+/* ---- ghép CRC32 (cách của zlib) ---- */
+function mul(a, b) { var m = 0x80000000, p = 0; for (;;) { if (a & m) { p ^= b; if (!(a & (m - 1))) break; } m >>>= 1; b = b & 1 ? (b >>> 1) ^ 0xEDB88320 : b >>> 1; } return p >>> 0; }
+var X2N = [0x40000000]; for (var q = 1; q < 32; q++) X2N[q] = mul(X2N[q - 1], X2N[q - 1]);
+function crcNoi(c1, c2, len2) { var p = 0x80000000, k = 3, n = len2; while (n) { if (n % 2) p = mul(X2N[k & 31], p); n = Math.floor(n / 2); k++; } return (mul(p, c1) ^ c2) >>> 0; }
+
+/* cắt đoạn logic [a, a+len) thành các mảnh vật lý, cuts = [[vị trí logic bắt đầu áp dụng, độ dịch]] tăng dần; độ dịch = vật lý - logic */
+function manh(a, len, cuts) {
+  var out = [], end = a + len, p = a;
+  for (var i = 0; i < cuts.length && p < end; i++) {
+    var hi = i + 1 < cuts.length ? Math.min(cuts[i + 1][0], end) : end;
+    if (hi <= p) continue;
+    out.push([p + cuts[i][1], hi - p]); p = hi;
+  }
+  return out;
+}
+function lay(b, parts) { // nối các mảnh thành bản sao; null nếu vượt mảng
+  var n = 0, i; for (i = 0; i < parts.length; i++) { if (parts[i][0] < 0 || parts[i][0] + parts[i][1] > b.length) return null; n += parts[i][1]; }
+  var o = new Uint8Array(n), k = 0; for (i = 0; i < parts.length; i++) { o.set(b.subarray(parts[i][0], parts[i][0] + parts[i][1]), k); k += parts[i][1]; } return o;
+}
+function gop(parts) { var o = []; parts.forEach(function (x) { var l = o[o.length - 1]; if (l && l[0] + l[1] === x[0]) l[1] += x[1]; else if (x[1]) o.push([x[0], x[1]]); }); return o; }
+/* các ranh giới cluster (tính từ đầu file, toạ độ logic) trong (lo, hi] */
+function ranhGioi(f0, lo, hi, c) { var a = []; for (var s = f0 + (Math.floor((lo - f0) / c) + 1) * c; s <= hi; s += c) a.push(s); return a; }
+
+/* ================= PNG ================= */
+var PNGSIG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+function chu(x) { return (x >= 65 && x <= 90) || (x >= 97 && x <= 122); }
+function dauChunk(h) { return h && U.be32(h, 0) < 0x4000000 && chu(h[4]) && chu(h[5]) && chu(h[6]) && chu(h[7]); }
+function* giaiPng(b, i, o, stat) {
+  var c = o.cluster, P = i + 8, g0 = 0, cuts = [[i, 0]], idat = [], nGap = 0, tick = 0, cache = new Map();
+  if (i + 33 > b.length || U.str(b, i + 12, 4) !== 'IHDR') return null;
+  function crcKhoi(phys, len) { // CRC khối đúng một cluster được nhớ lại giữa các độ hở
+    if (len !== c) return U.crc32(b, phys, phys + len);
+    var v = cache.get(phys); if (v === undefined) { v = U.crc32(b, phys, phys + len); cache.set(phys, v); } return v;
+  }
+  function thu(Pl, cs) { // chunk tại logic Pl với bảng dịch cs: trả {len, type} nếu CRC đúng
+    var h = lay(b, manh(Pl, 8, cs)); if (!dauChunk(h)) return null;
+    var L = U.be32(h, 0), d = lay(b, manh(Pl + 4, L + 8, cs)); if (!d) return null;
+    return U.crc32(d, 0, L + 4) === U.be32(d, L + 4) ? { len: L, type: U.str(h, 4, 4), data: d } : null;
+  }
+  while (true) {
+    var cur = [[i, 0]].concat(cuts.slice(1));
+    var r = thu(P, cur), tiep = null;
+    if (r) tiep = r;
+    else {
+      if (nGap >= o.toiDaKhoang) return null;
+      var G = Math.min(o.hoToiDa - g0, b.length), hdr = lay(b, manh(P, 8, cur));
+      // A) điểm cắt nằm trong 8 byte đầu chunk (hoặc ngay trước chunk)
+      var sA = ranhGioi(i, P - 1, P + 7, c);
+      for (var a = 0; a < sA.length && !tiep; a++) for (var g = c; g <= G && !tiep; g += c) {
+        var cs = cur.concat([[sA[a], g0 + g]]), rr = thu(P, cs);
+        if (rr) { tiep = rr; cuts.push([sA[a], g0 + g]); g0 += g; nGap++; }
+        if (++tick % 256 === 0) yield;
+      }
+      // B) tiêu đề còn nguyên, điểm cắt nằm trong dữ liệu/CRC của chunk
+      if (!tiep && dauChunk(hdr)) {
+        var L = U.be32(hdr, 0), type = U.str(hdr, 4, 4), end = P + 12 + L, B = ranhGioi(i, P + 7, end - 1, c), d0 = P + 4, dE = end - 4;
+        if (B.length && end + g0 <= b.length + o.hoToiDa) {
+          var pre = [], acc = 0, last = d0;
+          for (var k = 0; k < B.length && B[k] <= dE; k++) { acc = U.crc32(b, last + g0, B[k] + g0, acc); pre.push(acc); last = B[k]; if (++tick % 64 === 0) yield; }
+          for (g = c; g <= G && !tiep; g += c) {
+            var D = g0 + g; if (end + D > b.length) break;
+            if (type !== 'IEND') { // lọc nhanh: ngay sau chunk phải là tiêu đề chunk kế (trừ khi tiêu đề đó lại bị cắt ngang)
+              var off = (end - i) % c;
+              if (off <= c - 8 && !(end + D + 8 <= b.length && dauChunk(b.subarray(end + D, end + D + 8)))) continue;
+            }
+            var suf = 0, sufLen = 0, hi = dE;
+            for (k = B.length - 1; k >= 0 && !tiep; k--) {
+              var s = B[k];
+              if (s > dE) { // cắt ngang 4 byte CRC
+                var t = thu(P, cur.concat([[s, D]])); if (t) { tiep = t; cuts.push([s, D]); }
+                continue;
+              }
+              var n = hi - s; if (n) { suf = crcNoi(crcKhoi(s + D, n), suf, sufLen); sufLen += n; } hi = s;
+              var want = U.be32(b, dE + D);
+              if (crcNoi(pre[k], suf, sufLen) === want) { t = thu(P, cur.concat([[s, D]])); if (t) { tiep = t; cuts.push([s, D]); } }
+              if (++tick % 512 === 0) yield;
+            }
+            if (tiep) { g0 = D; nGap++; }
+            yield;
+          }
+        }
+        // C) hai khoảng hở trong cùng một chunk (chỉ khi chunk nhỏ đủ để thử hết)
+        if (!tiep && nGap + 2 <= o.toiDaKhoang && B.length >= 2 && B.length <= 24) {
+          var cost = 0;
+          for (var g2 = 2 * c; g2 <= G && !tiep; g2 += c) {
+            var e2 = end + g0 + g2; if (e2 > b.length) break;
+            if (type !== 'IEND' && !(e2 + 8 <= b.length && dauChunk(b.subarray(e2, e2 + 8)))) continue;
+            for (var x = 0; x < B.length && !tiep; x++) for (var y = x + 1; y < B.length && !tiep; y++) for (var g1 = c; g1 < g2 && !tiep; g1 += c) {
+              cost += L; if (cost > 3e8) { x = y = B.length; break; }
+              cs = cur.concat([[B[x], g0 + g1], [B[y], g0 + g2]]); t = thu(P, cs);
+              if (t) { tiep = t; cuts.push([B[x], g0 + g1], [B[y], g0 + g2]); g0 += g2; nGap += 2; }
+              if (++tick % 16 === 0) yield;
+            }
+          }
+        }
+      }
+    }
+    if (!tiep) return null;
+    if (tiep.type === 'IDAT') idat.push(tiep.data.subarray(4, 4 + tiep.len));
+    P += 12 + tiep.len;
+    if (tiep.type === 'IEND') break;
+    if (++tick % 8 === 0) yield;
+  }
+  if (!nGap) return null; // liền mạch: để bộ cắt thường lo
+  var z = KP.inflateZlib(U.concat(idat)); if (!z.complete || z.adlerBad) return null;
+  return { loai: 'png', offset: i, length: P - i, parts: gop(manh(i, P - i, cuts)) };
+}
+
+/* ================= ZIP ================= */
+function docCD(b, E) { // thư mục trung tâm liền ngay trước EOCD
+  var n = U.u16(b, E + 10), size = U.u32(b, E + 12), off = U.u32(b, E + 16), p = E - size, list = [];
+  if (!n || n === 0xFFFF || off === 0xFFFFFFFF || p < 0) return null;
+  var cd = p;
+  for (var k = 0; k < n; k++) {
+    if (p + 46 > E || U.u32(b, p) !== 0x02014B50) return null;
+    var nl = U.u16(b, p + 28), e = { flags: U.u16(b, p + 8), method: U.u16(b, p + 10), crc: U.u32(b, p + 16), csize: U.u32(b, p + 20), usize: U.u32(b, p + 24), lh: U.u32(b, p + 42), name: b.subarray(p + 46, p + 46 + nl) };
+    if ((e.flags & 1) || (e.method !== 0 && e.method !== 8) || e.csize === 0xFFFFFFFF || e.usize > 512e6) return null; // không kiểm được thì không ghép
+    list.push(e); p += 46 + nl + U.u16(b, p + 30) + U.u16(b, p + 32);
+  }
+  if (p !== E) return null;
+  list.sort(function (x, y) { return x.lh - y.lh; });
+  return { list: list, cd: cd, off: off };
+}
+function bang(a, b) { if (!a || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+function kiemMuc(u, e, stat) { // u = đoạn logic [lh, lh kế) đã ghép
+  if (!u || u.length < 30 || U.u32(u, 0) !== 0x04034B50 || U.u16(u, 8) !== e.method) return false;
+  var nl = U.u16(u, 26), d0 = 30 + nl + U.u16(u, 28), dE = d0 + e.csize;
+  if (dE > u.length || !bang(u.subarray(30, 30 + nl), e.name)) return false;
+  if (e.flags & 8) { var p = dE; if (p + 12 > u.length) return false; if (U.u32(u, p) === 0x08074B50) p += 4; if (p + 12 > u.length || U.u32(u, p) !== e.crc || U.u32(u, p + 4) !== e.csize || U.u32(u, p + 8) !== e.usize) return false; }
+  else if (U.u32(u, 14) !== e.crc || U.u32(u, 18) !== e.csize || U.u32(u, 22) !== e.usize) return false;
+  if (e.method === 0) return e.csize === e.usize && U.crc32(u, d0, dE) === e.crc;
+  var r = KP.inflateRaw(u.subarray(0, dE), d0, e.usize + 1);
+  stat.loiTai = r.end;
+  return r.complete && r.end === dE && r.out.length === e.usize && U.crc32(r.out) === e.crc;
+}
+function* giaiZip(b, f0, z, E, cd, o) {
+  var c = o.cluster, ents = cd.list, base = z - ents[0].lh, G = cd.cd - base - cd.off, cuts = [[f0, 0]], g0 = 0, nGap = 0, tick = 0, stat = {};
+  for (var k = 0; k < ents.length; k++) {
+    var e = ents[k], nx = ents[k + 1], a = base + e.lh, end = nx ? base + nx.lh : base + cd.off, len = end - a;
+    if (len <= 0 || len > 600e6) return null;
+    var neo = function (D) { // đầu mục kế (hoặc thư mục trung tâm) phải nằm đúng chỗ với độ dịch D
+      if (!nx) return D === G;
+      var p = end + D; if ((end - f0) % c > c - 30 - nx.name.length) return true;
+      return U.u32(b, p) === 0x04034B50 && bang(b.subarray(p + 30, p + 30 + nx.name.length), nx.name);
+    };
+    var ok = false;
+    stat.loiTai = 0;
+    if (kiemMuc(lay(b, manh(a, len, cuts)), e, stat) && neo(g0)) ok = true;
+    if (!ok) {
+      if (nGap >= o.toiDaKhoang || g0 >= G) return null;
+      var S = ranhGioi(f0, a - 1, end, c);
+      // thử trước các điểm cắt gần chỗ giải nén bị lỗi
+      var hong = a + (stat.loiTai || len);
+      S.sort(function (x, y) { return (x > hong) - (y > hong) || (x > hong ? x - y : y - x); });
+      for (var g = c; g0 + g <= G && !ok; g += c) {
+        if (!neo(g0 + g)) continue;
+        for (var j = 0; j < S.length && !ok; j++) {
+          var cs = cuts.concat([[S[j], g0 + g]]);
+          if (kiemMuc(lay(b, manh(a, len, cs)), e, stat)) { ok = true; cuts = cs; g0 += g; nGap++; }
+          if (len > 65536 || ++tick % 16 === 0) yield;
+        }
+        yield;
+      }
+      if (!ok && nGap + 2 <= o.toiDaKhoang && S.length >= 2 && S.length <= 24) {
+        S.sort(function (x, y) { return x - y; });
+        var cost = 0;
+        for (var g2 = 2 * c; g0 + g2 <= G && !ok; g2 += c) {
+          if (!neo(g0 + g2)) continue;
+          for (var x = 0; x < S.length && !ok; x++) for (var y = x + 1; y < S.length && !ok; y++) for (var g1 = c; g1 < g2 && !ok; g1 += c) {
+            cost += len; if (cost > 3e8) { x = y = S.length; break; }
+            cs = cuts.concat([[S[x], g0 + g1], [S[y], g0 + g2]]);
+            if (kiemMuc(lay(b, manh(a, len, cs)), e, stat)) { ok = true; cuts = cs; g0 += g2; nGap += 2; }
+            if (++tick % 8 === 0) yield;
+          }
+        }
+      }
+      if (!ok) return null;
+    }
+    if (++tick % 8 === 0) yield;
+  }
+  if (g0 !== G) return null;
+  var fin = E + 22 + U.u16(b, E + 20) - G; // độ dài logic tính từ f0 (cả phần đầu SKP nếu có)
+  if (E + 22 + U.u16(b, E + 20) > b.length) return null;
+  var parts = gop(manh(f0, fin - f0, cuts));
+  return parts.length > 1 ? { loai: 'zip', offset: f0, length: fin - f0, parts: parts } : null;
+}
+
+/* ================= điều phối ================= */
+function* timTat(b, sig, loc) { // quét theo khúc 16 MB để trang không bị đứng
+  var out = [], CH = 16 * 1048576;
+  for (var s = 0; s < b.length; s += CH) { var v = b.subarray(s, s + CH), p = 0; while ((p = v.indexOf(sig[0], p)) >= 0) { var at = s + p; if ((!loc || loc(at)) && U.startsWith(b, sig, at)) out.push(at); p++; } yield; }
+  return out;
+}
+var SKP = [0xFF, 0xFE, 0xFF, 0x0E, 0x53, 0x00, 0x6B, 0x00, 0x65, 0x00];
+function* chay(b, o, viec) {
+  var le = function (p) { return p % o.canLe === 0; };
+  var png = yield* timTat(b, PNGSIG, le);
+  var dau = [];
+  (yield* timTat(b, [0x50, 0x4B, 3, 4], le)).forEach(function (z) { dau.push({ f: z, z: z }); });
+  (yield* timTat(b, SKP, le)).forEach(function (f) { var z = U.indexOf(b, [0x50, 0x4B, 3, 4], f, f + 4096); if (z > f) dau.push({ f: f, z: z }); });
+  dau.sort(function (x, y) { return x.f - y.f; }); yield;
+  var eocd = yield* timTat(b, [0x50, 0x4B, 5, 6]);
+  function* mot(gen, lim) { var t = 0; while (true) { var t0 = Date.now(), r = gen.next(); t += Date.now() - t0; if (r.done) return r.value; if (t > lim) { viec.hetGio++; return null; } yield; } }
+  function them(r) {
+    r.ghepManh = r.parts; delete r.parts; r.uocLuong = false;
+    r.ten = 'ghep-manh-' + ('000' + viec.ketQua.length).slice(-4) + '-' + r.offset.toString(16);
+    viec.ketQua.push(r);
+  }
+  for (var i = 0; i < png.length; i++) {
+    var r = yield* mot(giaiPng(b, png[i], o), o.moiFile); if (r) them(r);
+    yield;
+  }
+  var xong = {};
+  for (var j = 0; j < eocd.length; j++) {
+    var E = eocd[j]; if (E + 22 > b.length) continue;
+    var cd = docCD(b, E); if (!cd) continue;
+    for (var k = 0; k < dau.length && dau[k].z < E; k++) {
+      var d = dau[k]; if (xong[d.f]) continue;
+      var G = cd.cd - (d.z - cd.list[0].lh) - cd.off;
+      if (G < o.cluster || G > o.hoToiDa || G % o.cluster || d.z - cd.list[0].lh > d.f + 4096 || d.z - cd.list[0].lh < d.f) continue;
+      var nm = cd.list[0].name; if (!bang(b.subarray(d.z + 30, d.z + 30 + nm.length), nm)) continue;
+      var rz = yield* mot(giaiZip(b, d.f, d.z, E, cd, o), o.moiFile);
+      if (rz) { if (d.f !== d.z) rz.loai = 'skp'; them(rz); xong[d.f] = 1; break; }
+      yield;
+    }
+    yield;
+  }
+}
+KP.ghepManh = {
+  /* Trả việc chạy từng phần: gọi buoc(ms) lặp lại tới khi trả true; kết quả trong .ketQua */
+  taoViec: function (b, opt) {
+    opt = opt || {};
+    var o = { cluster: opt.cluster || 4096, hoToiDa: opt.hoToiDa || 16 * 1048576, toiDaKhoang: opt.toiDaKhoang || 8, thoiGian: opt.thoiGian || 60000, moiFile: opt.moiFile || 15000, canLe: opt.canLe || 512 };
+    var viec = { ketQua: [], hetGio: 0, xong: false }, gen = chay(b, o, viec), dung = 0;
+    viec.buoc = function (ms) {
+      if (viec.xong) return true;
+      var t0 = Date.now();
+      do {
+        if (gen.next().done) { viec.xong = true; break; }
+        if (dung + (Date.now() - t0) > o.thoiGian) { viec.xong = true; viec.hetGio++; break; }
+      } while (Date.now() - t0 < (ms || 50));
+      dung += Date.now() - t0; return viec.xong;
+    };
+    return viec;
+  },
+  lay: lay
+};
+
+var carveGoc = KP.carve, extractGoc = KP.carveExtract;
+/* opt.ghepManh = true | {cluster, hoToiDa, thoiGian…}: chạy đồng bộ, thêm kết quả ghép vào cuối. Không đặt thì như cũ. */
+KP.carve = function (b, opt) {
+  var res = carveGoc(b, opt);
+  if (opt && opt.ghepManh) { var v = KP.ghepManh.taoViec(b, opt.ghepManh === true ? {} : opt.ghepManh); while (!v.buoc(1000)) { } res = res.concat(v.ketQua); }
+  return res;
+};
+KP.carveExtract = function (b, r) {
+  if (!r.ghepManh) return extractGoc(b, r);
+  var bytes = lay(b, r.ghepManh), name = r.ten + '.' + r.loai;
   if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }
   return { name: name, bytes: bytes };
 };
@@ -5266,6 +6443,17 @@ KP.mountUI = function (el, opts) {
           p = p.then(function () { // file chạm mép cửa sổ đọc: đọc lại từ đầu file với cửa sổ lớn hơn để biết độ dài thật
             if (more && r.cut && r.offset + r.length >= b.length - 8) return f.slice(go, Math.min(f.size, go + 192 * 1048576)).arrayBuffer().then(function (x2) { var r2 = KP.carve(new Uint8Array(x2), { minKB: 1, max: 4 }).filter(function (q) { return q.offset === 0; })[0]; if (r2) r = r2; });
           }).then(function () { addItem(r, go); });
+        });
+        if (KP.ghepManh) p = p.then(function () { // ghép file phân mảnh (chỉ nhận khi tổng kiểm đúng), chạy từng phần 50 ms
+          var v = KP.ghepManh.taoViec(b);
+          status.textContent = 'Đang thử ghép file bị phân mảnh…';
+          return new Promise(function (xong) { (function lat() { if (st.stop || v.buoc(50)) return xong(); setTimeout(lat, 0); })(); }).then(function () {
+            v.ketQua.forEach(function (r) {
+              if (r.offset >= CH && off + CH < f.size) return; // cửa sổ sau sẽ lo
+              var manh = r.ghepManh.map(function (m) { return [off + m[0], off + m[0] + m[1]]; }), x = KP.carveExtract(b, r); found++;
+              st.items.push({ id: st.nid++, name: 'ghep-manh-' + ('00000' + found).slice(-5) + '@' + (off + r.offset).toString(16) + '.' + x.name.split('.').pop(), size: r.length, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all(manh.map(function (m) { return f.slice(m[0], m[1]).arrayBuffer(); })).then(function (a) { return U.concat(a.map(function (y) { return new Uint8Array(y); })); }); } });
+            });
+          });
         });
         return p;
       }).then(function () {
