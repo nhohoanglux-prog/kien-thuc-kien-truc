@@ -138,13 +138,26 @@ KP.mountUI = function (el, opts) {
     }, function (err) { diskEl.textContent = 'Không phân tích được hệ tệp (' + err + '); chuyển sang cắt tìm theo nội dung.'; carveImage(f); });
   }
   function carveImage(f) {
-    st.busy = true; st.stop = false; var CH = 96 * 1048576, OV = 64 * 1048576, off = 0, found = 0, seen = {};
+    st.busy = true; st.stop = false; var CH = 128 * 1048576, OV = 24 * 1048576, off = 0, found = 0, seen = {}, covered = 0;
+    var EXT = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' };
     showProg(0, 'Đang cắt tìm file trong ảnh ổ ' + f.name + '…');
+    function addItem(r, go) {
+      seen[go] = 1; if (r.length < 512) return; if (go < covered) return; if (!r.uocLuong) covered = Math.max(covered, go + r.length); found++;
+      var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + (r.loai === 'raw' ? (r.cr2 ? 'cr2' : 'tif') : (EXT[r.loai] || 'bin')), L = Math.min(r.length, 2e9);
+      st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } });
+    }
     (function step() {
       if (st.stop || off >= f.size) { st.busy = false; showProg(null); status.textContent = (st.stop ? 'Đã dừng. ' : 'Xong. ') + 'Tìm thấy ' + found + ' file trong ảnh ổ (mục "Tìm thấy theo chữ ký").'; render(); run(); return; }
       f.slice(off, Math.min(f.size, off + CH + OV)).arrayBuffer().then(function (ab) {
-        var b = new Uint8Array(ab), res = KP.carve(b, { minKB: 1, max: 20000 });
-        res.forEach(function (r) { var go = off + r.offset; if (seen[go] || (off > 0 && r.offset >= CH + 1 && false)) return; if (r.offset >= CH && off + CH < f.size) return; seen[go] = 1; if (r.length < 512) return; found++; var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + ({ jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai] || 'bin'); var L = Math.min(r.length, 2e9); st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); });
+        var b = new Uint8Array(ab), res = KP.carve(b, { minKB: 1, max: 20000 }), more = off + CH + OV < f.size, p = Promise.resolve();
+        res.forEach(function (r) {
+          var go = off + r.offset; if (seen[go]) return; if (r.offset >= CH && off + CH < f.size) return;
+          p = p.then(function () { // file chạm mép cửa sổ đọc: đọc lại từ đầu file với cửa sổ lớn hơn để biết độ dài thật
+            if (more && r.cut && r.offset + r.length >= b.length - 8) return f.slice(go, Math.min(f.size, go + 192 * 1048576)).arrayBuffer().then(function (x2) { var r2 = KP.carve(new Uint8Array(x2), { minKB: 1, max: 4 }).filter(function (q) { return q.offset === 0; })[0]; if (r2) r = r2; });
+          }).then(function () { addItem(r, go); });
+        });
+        return p;
+      }).then(function () {
         off += CH; showProg(Math.min(1, off / f.size), 'Đã quét ' + U.fmtSize(Math.min(off, f.size)) + ' / ' + U.fmtSize(f.size) + ' – tìm thấy ' + found + ' file'); st.tong = st.items.length; setTimeout(step, 0);
       });
     })();

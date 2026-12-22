@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.21: quét thẻ lớn nhanh hơn, RAW vắt cửa sổ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.20: app Windows chạy quyền Quản trị, báo lỗi dễ hiểu (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.19: sửa quét ổ thật trong app Windows (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.18: video MP4/MOV và cắt tìm HEIC/MP4 (đồng bộ từ kho riêng).
