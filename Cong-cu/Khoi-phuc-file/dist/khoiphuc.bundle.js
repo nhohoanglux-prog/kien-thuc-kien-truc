@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.34 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.35 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.34';
+KP.VERSION = '0.2.35';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -2414,7 +2414,7 @@ KP.report = function (a, rep, extra) {
   else L.push('- Chưa có thao tác sửa (' + (a.cheDo === 'chi-chan-doan' ? 'định dạng này hiện chỉ chẩn đoán' : 'file không cần sửa hoặc không có gì để sửa') + ').');
   L.push('');
   L.push('## 3. Kết quả');
-  if (rep && rep.length) rep.forEach(function (o) { L.push('- `' + o.name + '` (' + U.fmtSize(o.bytes.length) + ') – ' + o.mota + ' – độ tin cậy ' + o.tin + '%' + (o.sha256 ? ', SHA-256 `' + o.sha256 + '`' : '')); });
+  if (rep && rep.length) rep.forEach(function (o) { L.push('- **[' + KP.nhanKetQua(o) + ']** `' + o.name + '` (' + U.fmtSize(o.bytes.length) + ') – ' + o.mota + ' – độ tin cậy ' + o.tin + '%' + (o.sha256 ? ', SHA-256 `' + o.sha256 + '`' : '')); });
   else L.push('- Không tạo file mới.');
   if (rep && rep.partial) L.push('- Lưu ý: kết quả là KHÔI PHỤC MỘT PHẦN; hãy mở kiểm tra bằng mắt trước khi dùng thay file gốc.');
   if (a.huongKhac && a.huongKhac.length) { L.push(''); L.push('## 4. Nơi khác có thể còn bản tốt'); a.huongKhac.forEach(function (s) { L.push('- ' + s); }); }
@@ -2422,6 +2422,11 @@ KP.report = function (a, rep, extra) {
   L.push('---');
   L.push('Độ tin cậy là ước lượng của công cụ (suy luận), không phải bảo đảm. Giữ file gốc cho đến khi đã kiểm tra bản khôi phục.');
   return L.join('\n');
+};
+/* Nhãn dễ hiểu cho từng file kết quả theo độ tin cậy (suy luận của công cụ) */
+KP.nhanKetQua = function (o) {
+  if (/\.(xem-truoc|thu-nho|anh-nhung)/.test(o.name || '')) return 'Chỉ ảnh xem trước';
+  var t = o.tin || 0; return t >= 85 ? 'Gần như nguyên vẹn' : t >= 60 ? 'Dùng được, nên kiểm tra' : t >= 30 ? 'Chỉ một phần' : 'Rất ít, chỉ để tham khảo';
 };
 /* Tóm tắt bằng lời thường cho người không rành kỹ thuật: tình trạng, kết quả, việc nên làm tiếp */
 KP.tomTatDeHieu = function (a, rep) {

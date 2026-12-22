@@ -113,7 +113,7 @@ KP.report = function (a, rep, extra) {
   else L.push('- Chưa có thao tác sửa (' + (a.cheDo === 'chi-chan-doan' ? 'định dạng này hiện chỉ chẩn đoán' : 'file không cần sửa hoặc không có gì để sửa') + ').');
   L.push('');
   L.push('## 3. Kết quả');
-  if (rep && rep.length) rep.forEach(function (o) { L.push('- `' + o.name + '` (' + U.fmtSize(o.bytes.length) + ') – ' + o.mota + ' – độ tin cậy ' + o.tin + '%' + (o.sha256 ? ', SHA-256 `' + o.sha256 + '`' : '')); });
+  if (rep && rep.length) rep.forEach(function (o) { L.push('- **[' + KP.nhanKetQua(o) + ']** `' + o.name + '` (' + U.fmtSize(o.bytes.length) + ') – ' + o.mota + ' – độ tin cậy ' + o.tin + '%' + (o.sha256 ? ', SHA-256 `' + o.sha256 + '`' : '')); });
   else L.push('- Không tạo file mới.');
   if (rep && rep.partial) L.push('- Lưu ý: kết quả là KHÔI PHỤC MỘT PHẦN; hãy mở kiểm tra bằng mắt trước khi dùng thay file gốc.');
   if (a.huongKhac && a.huongKhac.length) { L.push(''); L.push('## 4. Nơi khác có thể còn bản tốt'); a.huongKhac.forEach(function (s) { L.push('- ' + s); }); }
@@ -121,6 +121,11 @@ KP.report = function (a, rep, extra) {
   L.push('---');
   L.push('Độ tin cậy là ước lượng của công cụ (suy luận), không phải bảo đảm. Giữ file gốc cho đến khi đã kiểm tra bản khôi phục.');
   return L.join('\n');
+};
+/* Nhãn dễ hiểu cho từng file kết quả theo độ tin cậy (suy luận của công cụ) */
+KP.nhanKetQua = function (o) {
+  if (/\.(xem-truoc|thu-nho|anh-nhung)/.test(o.name || '')) return 'Chỉ ảnh xem trước';
+  var t = o.tin || 0; return t >= 85 ? 'Gần như nguyên vẹn' : t >= 60 ? 'Dùng được, nên kiểm tra' : t >= 30 ? 'Chỉ một phần' : 'Rất ít, chỉ để tham khảo';
 };
 /* Tóm tắt bằng lời thường cho người không rành kỹ thuật: tình trạng, kết quả, việc nên làm tiếp */
 KP.tomTatDeHieu = function (a, rep) {
