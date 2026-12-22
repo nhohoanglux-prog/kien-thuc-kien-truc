@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.2 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.3 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.2';
+KP.VERSION = '0.2.3';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -226,6 +226,7 @@ var TYPES = KP.types = {
   dwg:  { nhan: 'AutoCAD (DWG)', ext: ['dwg'], nhom: 'cad' },
   dxf:  { nhan: 'AutoCAD (DXF)', ext: ['dxf'], nhom: 'cad' },
   skp:  { nhan: 'SketchUp (SKP)', ext: ['skp', 'skb'], nhom: 'skp' },
+  r3dm: { nhan: 'Rhino (3DM)', ext: ['3dm'], nhom: 'cad' },
   rtf:  { nhan: 'RTF', ext: ['rtf'], nhom: 'text' },
   z7:   { nhan: '7-Zip', ext: ['7z'], nhom: 'nen' },
   rar:  { nhan: 'RAR', ext: ['rar'], nhom: 'nen' },
@@ -276,6 +277,7 @@ KP.detect = function (b, name) {
   if (U.startsWith(h, [0x50, 0x4B, 3, 4]) || U.startsWith(h, [0x50, 0x4B, 5, 6]) || U.startsWith(h, [0x50, 0x4B, 7, 8])) return KP.zipKind ? KP.zipKind(b, name, r) : r('zip');
   if (U.startsWith(h, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1])) return KP.oleKind ? KP.oleKind(b, name, r) : r('ole');
   if (U.startsWith(h, [0xFF, 0xFE, 0xFF, 0x0E]) || (U.startsWith(h, [0xFF, 0xFE]) && U.utf16le(h, 0, 40).indexOf('SketchUp') >= 0)) return r('skp');
+  if (U.str(h, 0, 24) === '3D Geometry File Format ') return r('r3dm', 'phiên bản ' + U.str(h, 24, 8).trim());
   if (U.str(h, 0, 2) === 'AC' && /^AC10\d\d$/.test(U.str(h, 0, 6))) return r('dwg', KP.dwgVersion ? KP.dwgVersion(U.str(h, 0, 6)) : U.str(h, 0, 6));
   if (U.startsWith(h, U.ascii('AutoCAD Binary DXF'))) return r('dxf', 'DXF nhị phân');
   if (U.startsWith(h, U.ascii('{\\rtf'))) return r('rtf');
@@ -309,6 +311,7 @@ KP.extKhop = function (ext, det) {
   var e = KP.extNhom(ext); if (!e) return null; // đuôi lạ: xử riêng
   if (det.id === 'unknown' || det.id === 'zero') return null;
   if (e.id === det.id) return true;
+  if (e.nhom === 'cad' && det.nhom === 'cad') return e.id === det.id;
   if (e.nhom === det.nhom && ['zip', 'text', 'ole', 'anh'].indexOf(det.nhom) < 0) return true;
   if (e.nhom === 'zip' && det.nhom === 'zip' && det.id === 'zip' && ['docx', 'xlsx', 'pptx'].indexOf(e.id) >= 0) return false;
   if (e.nhom === 'zip' && det.nhom === 'zip') return !(['docx', 'xlsx', 'pptx'].indexOf(e.id) >= 0 && ['docx', 'xlsx', 'pptx'].indexOf(det.id) >= 0 && e.id !== det.id);
@@ -1492,6 +1495,11 @@ KP.formats.dwg = {
 };
 
 
+/* ===== Rhino 3DM: chỉ nhận diện + kiểm đuôi số 0 (cấu trúc chunk kín, không xác nhận được bên trong) ===== */
+KP.formats.r3dm = { analyze: function (b, ctx) {
+  ctx.add('ok', 'r3dm-ver', 'Rhino 3DM ' + U.str(b, 24, 8).trim()); var tz = U.zeroRun(b, true);
+  if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
+  ctx.add('info', 'r3dm-kt', 'Công cụ chưa kiểm được từng đối tượng trong 3DM', 'Chỉ Rhino (hoặc openNURBS) xác nhận được toàn vẹn. Tìm bản .3dm.bak cạnh file.'); ctx.meta.chiDoc = true; } };
 /* ===== IFC (BIM, STEP text) ===== */
 function ifcParse(b) {
   var txt = U.latin1(b), di = txt.search(/^DATA;/m), head = di >= 0 ? txt.slice(0, di) : txt, body = di >= 0 ? txt.slice(di + 5) : '';
@@ -2063,7 +2071,7 @@ var KP = root.KP, U = KP.util;
 KP.CATS = [
   { id: 'anh', ten: 'Ảnh', loai: ['jpg', 'png', 'gif', 'bmp', 'tif', 'webp', 'heic', 'raw'] },
   { id: 'tailieu', ten: 'Tài liệu (PDF, Office)', loai: ['pdf', 'docx', 'xlsx', 'pptx', 'ole', 'rtf', 'txt', 'xml', 'ifc'] },
-  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp'] },
+  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp', 'r3dm', 'ifc'] },
   { id: 'thietke', ten: 'Thiết kế (Photoshop)', loai: ['psd'] },
   { id: 'luutru', ten: 'Lưu trữ, nén', loai: ['zip', 'z7', 'rar', 'gz'] },
   { id: 'media', ten: 'Video, âm thanh', loai: ['mp4', 'mp3'] },
@@ -2351,7 +2359,7 @@ KP.mountUI = function (el, opts) {
           it.status = 'xong';
         } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); }
         st.xong++; if (st.xong % 5 === 0) render(); setTimeout(next, 0);
-      }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + ')'; st.xong++; setTimeout(next, 0); });
+      }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + '). Thường do file OneDrive/Google Drive/Dropbox chỉ-trên-mạng (chưa tải về máy): chuột phải file > "Always keep on this device" (hoặc tải về) rồi nạp lại; nếu không phải thì ổ có thể đang lỗi đọc: ngừng dùng ổ và tạo ảnh ổ.'; st.xong++; setTimeout(next, 0); });
     })();
   }
   function surveyWarn() {

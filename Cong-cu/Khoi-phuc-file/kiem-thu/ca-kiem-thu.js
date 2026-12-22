@@ -146,5 +146,8 @@ module.exports = function (KP) {
   [30, 60, 90].forEach(function (pc) { add('pdf30-cut-' + pc, 'ho-so-30-trang.pdf', 'PDF 30 trang cắt còn ' + pc + '%', cut(pc / 100), 'pdf', { loai: 'pdf', suckhoe: 'hong', coFile: true }); });
   add('pdf30-giua-0', 'ho-so-30-trang.pdf', 'PDF 30 trang: 3 KB giữa file ghi 0', zeroRange(40000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
   add('pdf30-rac-sau', 'ho-so-30-trang.pdf', 'PDF 30 trang: thêm 2000 byte rác phía sau %%EOF', function (b) { var o = new Uint8Array(b.length + 2000); o.set(b); for (var i = 0; i < 2000; i++) o[b.length + i] = (i * 7) & 255; return o; }, 'pdf', { loai: 'pdf', coFile: true });
+  add('3dm-lanh', 'mo-hinh.3dm', 'Rhino 3DM (giả) lành', function (b) { return b; }, null, { loai: 'r3dm', coFile: false });
+  add('3dm-duoi-0', 'mo-hinh.3dm', 'Rhino 3DM đuôi số 0', zeroTail(0.5), null, { loai: 'r3dm', suckhoe: 'hong' });
+  add('3dm-sai-duoi', 'mo-hinh.3dm', 'Rhino 3DM đổi đuôi .dwg', function (b) { return b; }, null, { loai: 'r3dm' }, 'mo-hinh.dwg');
   return K;
 };

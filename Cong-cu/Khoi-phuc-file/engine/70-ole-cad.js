@@ -124,6 +124,11 @@ KP.formats.dwg = {
 };
 
 
+/* ===== Rhino 3DM: chỉ nhận diện + kiểm đuôi số 0 (cấu trúc chunk kín, không xác nhận được bên trong) ===== */
+KP.formats.r3dm = { analyze: function (b, ctx) {
+  ctx.add('ok', 'r3dm-ver', 'Rhino 3DM ' + U.str(b, 24, 8).trim()); var tz = U.zeroRun(b, true);
+  if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
+  ctx.add('info', 'r3dm-kt', 'Công cụ chưa kiểm được từng đối tượng trong 3DM', 'Chỉ Rhino (hoặc openNURBS) xác nhận được toàn vẹn. Tìm bản .3dm.bak cạnh file.'); ctx.meta.chiDoc = true; } };
 /* ===== IFC (BIM, STEP text) ===== */
 function ifcParse(b) {
   var txt = U.latin1(b), di = txt.search(/^DATA;/m), head = di >= 0 ? txt.slice(0, di) : txt, body = di >= 0 ? txt.slice(di + 5) : '';
