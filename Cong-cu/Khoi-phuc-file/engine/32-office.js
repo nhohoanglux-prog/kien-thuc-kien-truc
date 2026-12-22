@@ -70,6 +70,15 @@ KP.officeFix = function (parts, kind, log) {
     names().filter(function (n) { return /^xl\/theme\/theme\d+\.xml$/.test(n) && !haveTg[n]; }).forEach(function (n) { add += '<Relationship Id="rId' + (++maxId + 200) + '" Type="' + REL + 'theme" Target="/' + n + '"/>'; });
     if (add) { rt0 = rt0.indexOf('</Relationships>') >= 0 ? rt0.replace('</Relationships>', add + '</Relationships>') : rt0.replace(/<Relationships([^>]*)\/>/, '<Relationships$1>' + add + '</Relationships>'); setPart(parts, rn0, U.utf8(rt0)); fixes.dung.push('quan hệ sheet/styles/theme trong xl/_rels/workbook.xml.rels (gán lại theo thứ tự file)'); }
   }
+  // 1c) xlsx: styles.xml cụt (thiếu cellXfs/đóng dở, có <fill></fill> rỗng) -> dùng bảng kiểu tối thiểu và bỏ tham chiếu kiểu ô (mất định dạng, giữ dữ liệu)
+  if (kind === 'xlsx' && parts['xl/styles.xml']) {
+    var stx = getTxt(parts, 'xl/styles.xml') || '';
+    if (stx.indexOf('</cellXfs>') < 0 || /<(fill|font|border)><\/\1>/.test(stx) || stx.indexOf('<cellXfs') < 0) {
+      setPart(parts, 'xl/styles.xml', U.utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'));
+      names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).forEach(function (n) { var x = getTxt(parts, n); if (x === null) return; var x2 = x.replace(/(<(?:c|row|col)\b[^>]*?)\s(?:s|style)="\d+"/g, '$1'); if (x2 !== x) setPart(parts, n, U.utf8(x2)); });
+      fixes.dung.push('xl/styles.xml (bảng kiểu ô bị cụt nên đặt lại kiểu mặc định; mất định dạng màu/viền/cỡ chữ, dữ liệu giữ nguyên)');
+    }
+  }
   // 2) rels trỏ phần mất
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
     var txt = getTxt(parts, rn), src = relsSource(rn); if (txt === null || src === null) return;
@@ -98,6 +107,12 @@ KP.officeFix = function (parts, kind, log) {
     var rt = getTxt(parts, rn); (rt ? rels(rt) : []).forEach(function (r) { ids[r.id] = 1; });
     var x0 = x;
     x = x.replace(/<[\w:]+\b[^<>]*\br:[A-Za-z]+="(rId\d+)"[^<>]*\/>/g, function (all, id) { if (ids[id]) return all; fixes.thamChieuBo++; return ''; });
+    if (x !== x0) setPart(parts, n, U.utf8(x));
+  });
+  // 3b) pptx: run chữ rỗng (cụt giữa chừng) làm PowerPoint/python-pptx báo hỏng -> bỏ
+  if (kind === 'pptx') names().filter(function (n) { return /^ppt\/(slides|slideLayouts|slideMasters|notesSlides)\/[^\/]+\.xml$/.test(n); }).forEach(function (n) {
+    var x = getTxt(parts, n), x0 = x; if (x === null || x.indexOf('<a:r>') < 0) return;
+    x = x.replace(/<a:r>(?:<a:rPr\b[^>]*\/>|<a:rPr\b[^>]*>(?:(?!<\/a:rPr>)[\s\S])*<\/a:rPr>)?<\/a:r>/g, function () { fixes.thamChieuBo++; return ''; });
     if (x !== x0) setPart(parts, n, U.utf8(x));
   });
   // 4) Content_Types
