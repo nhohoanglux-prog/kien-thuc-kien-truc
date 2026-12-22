@@ -152,6 +152,21 @@ var PART_TYPES = [
   [/^\/ppt\/slides\/slide\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml'],
   [/^\/ppt\/slideMasters\/slideMaster\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml'],
   [/^\/ppt\/slideLayouts\/slideLayout\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml'],
+  [/^\/ppt\/theme\/theme\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.theme+xml'],
+  [/^\/ppt\/notesSlides\/notesSlide\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml'],
+  [/^\/ppt\/notesMasters\/notesMaster\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml'],
+  [/^\/ppt\/handoutMasters\/handoutMaster\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.handoutMaster+xml'],
+  [/^\/ppt\/presProps\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.presProps+xml'],
+  [/^\/ppt\/viewProps\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml'],
+  [/^\/ppt\/tableStyles\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml'],
+  [/^\/ppt\/comments\/comment\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.presentationml.comments+xml'],
+  [/^\/word\/endnotes\.xml$/, 'application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml'],
+  [/^\/word\/webSettings\.xml$/, 'application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml'],
+  [/^\/word\/comments\.xml$/, 'application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml'],
+  [/^\/xl\/calcChain\.xml$/, 'application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml'],
+  [/^\/xl\/drawings\/drawing\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.drawing+xml'],
+  [/^\/xl\/charts\/chart\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'],
+  [/^\/xl\/tables\/table\d+\.xml$/, 'application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml'],
   [/^\/docProps\/core\.xml$/, 'application/vnd.openxmlformats-package.core-properties+xml'],
   [/^\/docProps\/app\.xml$/, 'application/vnd.openxmlformats-officedocument.extended-properties+xml']
 ];
@@ -232,7 +247,7 @@ function repairZip(b, ctx, out) {
     if (e.status === 'cut') { partial.push(e.name); p.dirty = true; }
     if (e.status === 'badcrc') { rep.push(e.name); p.dirty = true; }
     if (isXml && (e.status === 'ok' || e.status === 'badcrc' || e.status === 'cut')) {
-      var txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
+      var cutG = false, txt = U.fromUtf8(e.data); if (e.status !== 'ok') { var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) { var gl = txt.lastIndexOf('>', gi); txt = txt.slice(0, gl > 0 ? gl + 1 : 0); cutG = true; partial.push(e.name + ' (cắt tại chỗ dữ liệu bắt đầu rác)'); } } if (e.status !== 'ok' && /^xl\/worksheets\/sheet\d+\.xml$/.test(e.name)) { // ô số có giá trị không phải số = dữ liệu nén đã ra rác: cắt từ hàng đó
         var bad = -1, cre = /<c\b([^>]*)>([\s\S]*?)(?:<\/c>|$)/g, cm; while ((cm = cre.exec(txt))) { var cr2 = /\br="([^"]*)"/.exec(cm[1]); if (cr2 && (!/^[A-Z]{1,3}[1-9]\d*$/.test(cr2[1]) || +cr2[1].replace(/^[A-Z]+/, '') > 1048576)) { bad = cm.index; break; } if (/\bt="(s|str|inlineStr|b|e|d)"/.test(cm[1])) continue; var vm = /<v>([^<]*)(<\/v>)?/.exec(cm[2]); if (vm && (vm[1] !== '' || vm[2]) && (!vm[2] && cm[2].length > vm.index + 3 + vm[1].length || vm[1] !== '' && !/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(vm[1]))) { bad = cm.index; break; } }
         var rrx = /<row\b[^>]*\br="([^"]*)"/g, rrm; while ((rrm = rrx.exec(txt))) { if ((!/^[1-9]\d*$/.test(rrm[1]) || +rrm[1] > 1048576) && (bad < 0 || rrm.index < bad)) { bad = rrm.index; break; } }
         if (bad >= 0) { var rp = txt.lastIndexOf('<row', bad); if (rp > 0) { txt = txt.slice(0, rp); partial.push(e.name + ' (cắt từ hàng có giá trị số hỏng)'); } }
@@ -240,6 +255,7 @@ function repairZip(b, ctx, out) {
       var cl = KP.xml.close(txt, e.status === 'badcrc' && e.method === 8);
       if (e.status !== 'ok') { var fpx = KP.xml.fixPrefix(cl.changed ? cl.text : txt); if (fpx.drops) { cl = { changed: true, text: fpx.text, drops: (cl.drops || 0) + fpx.drops }; } }
       var bodyX = (cl.changed ? cl.text : txt).replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->/g, '').trim(); if (!/^<[A-Za-z_]/.test(bodyX)) { lost.push(e.name + ' (XML hỏng hết, không còn phần tử nào)'); return; }
+      if (!cl.changed && cutG) { cl = { changed: true, text: txt, drops: 0 }; }
       if (cl.changed) { p.data = U.utf8(cl.text); p.dirty = true; fixedXml.push(e.name + (cl.drops ? ' (bỏ ' + cl.drops + ' đoạn hỏng)' : '')); }
     }
     if (!(e.name in parts)) order.push(e.name); parts[e.name] = p;
@@ -257,6 +273,8 @@ function repairZip(b, ctx, out) {
       var ctp = parts['[Content_Types].xml']; if (ctp && ctp.data && (ctp.dirty || (fx && fx.ctBo))) {
         var cur = U.fromUtf8(ctp.data), syn = synthContentTypes(kind, Object.keys(parts)), re2 = /<Override PartName="([^"]+)" ContentType="([^"]+)"\/>/g, m3, addX = '';
         while ((m3 = re2.exec(syn))) if (cur.indexOf('PartName="' + m3[1] + '"') < 0) addX += '<Override PartName="' + m3[1] + '" ContentType="' + m3[2] + '"/>';
+        var DEFX = { rels: 'application/vnd.openxmlformats-package.relationships+xml', xml: 'application/xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', tif: 'image/tiff', tiff: 'image/tiff', emf: 'image/x-emf', wmf: 'image/x-wmf', bin: 'application/vnd.openxmlformats-officedocument.presentationml.printerSettings', svg: 'image/svg+xml', mp4: 'video/mp4', wav: 'audio/x-wav', mp3: 'audio/mpeg' };
+        Object.keys(parts).forEach(function (pn) { var ex = (/\.([A-Za-z0-9]+)$/.exec(pn) || [])[1]; if (!ex || pn === '[Content_Types].xml') return; ex = ex.toLowerCase(); if (!DEFX[ex]) return; if (new RegExp('<Default\\s+Extension="' + ex + '"', 'i').test(cur + addX) || cur.indexOf('PartName="/' + pn + '"') >= 0 || addX.indexOf('PartName="/' + pn + '"') >= 0) return; addX = '<Default Extension="' + ex + '" ContentType="' + DEFX[ex] + '"/>' + addX; });
         if (addX && cur.indexOf('</Types>') >= 0) { ctp.data = U.utf8(cur.replace('</Types>', addX + '</Types>')); ctp.dirty = true; log.push('Bổ sung lại khai báo loại nội dung cho các phần chính bị mất dòng khai báo trong [Content_Types].xml.'); }
       }
     } catch (e3) { }

@@ -69,7 +69,8 @@ KP.repair = function (b, name, analysis, opts) {
   if (!hasFix && ctx.head && b.length && det.id !== 'unknown') { var dd = KP.duoiDung(det, ctx.ext) || ctx.ext; out.push({ name: U.stem(ctx.name) + '.khoi-phuc.' + dd, bytes: U.copy(b), mota: 'Bản sao đã vá đầu file', tin: 85 }); out.actions.push(ctx.head.ghiChu); }
   if (!hasFix && ctx.meta.saiDuoi && b.length && det.id !== 'unknown') {
     var d = KP.duoiDung(det, ctx.ext);
-    if (d) { out.push({ name: U.stem(ctx.name) + '.khoi-phuc.' + d, bytes: U.copy(b), mota: 'Bản sao đổi đúng đuôi', tin: 85 }); out.actions.push('Sao chép nguyên nội dung sang đuôi đúng .' + d + '.'); }
+    var otherLoi = (analysis.findings || []).filter(function (f) { return f.nivel === 'loi' && !/Sai đuôi/.test(f.tieuDe || ''); }).length;
+    if (d) { out.push({ name: U.stem(ctx.name) + '.khoi-phuc.' + d, bytes: U.copy(b), mota: otherLoi ? 'Bản sao đổi đúng đuôi (nội dung vẫn còn lỗi khác, nhiều khả năng chưa mở được)' : 'Bản sao đổi đúng đuôi', tin: otherLoi ? 10 : 85 }); out.actions.push('Sao chép nguyên nội dung sang đuôi đúng .' + d + '.'); }
   } else if (hasFix && ctx.meta.saiDuoi) out.actions.push('Đã đặt đuôi đúng cho bản khôi phục.');
   return out;
 };
