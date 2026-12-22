@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.14: đọc ổ ext4 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.13: danh sách trên điện thoại (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.12: fuzz định dạng đóng và ảnh ổ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.11: tăng cỡ, sửa PDF nhiều trang có trang hỏng (đồng bộ từ kho riêng).
