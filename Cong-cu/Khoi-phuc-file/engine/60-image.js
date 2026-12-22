@@ -216,11 +216,12 @@ KP.formats.bmp = {
 /* ================= WebP / HEIC (kiểm cơ bản) ================= */
 KP.formats.webp = {
   analyze: function (b, ctx) {
+    var wz = midZero(b, 30, Math.max(30, b.length - 64), 1500); if (wz > 0) ctx.add('canh-bao', 'webp-0-giua', 'Có ít nhất 1500 byte liền toàn số 0 giữa dữ liệu ảnh (từ byte ' + wz + ')', 'WebP không có mã kiểm lỗi từng khối: vùng số 0 làm ảnh sai màu/xám ở phần tương ứng. Công cụ không dựng lại được; dùng bản gốc/ảnh sao lưu.');
     var sz = U.u32(b, 4) + 8; if (sz === b.length) ctx.add('ok', 'webp-size', 'Kích thước RIFF khớp'); else ctx.add('loi', 'webp-size', 'Kích thước RIFF khai ' + sz + ' ≠ thực tế ' + b.length, sz > b.length ? 'File bị cắt cụt.' : 'Có dữ liệu thừa phía sau.');
   },
   repair: function (b, ctx, out) {
     var sz = U.u32(b, 4) + 8; if (sz === b.length) return; var c = U.copy(sz > b.length ? b : b.subarray(0, sz)); U.w32(c, 4, c.length - 8);
-    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.webp', bytes: c, mota: 'WebP đã sửa kích thước RIFF', tin: sz > b.length ? 35 : 90 }); out.actions = (out.actions || []).concat(['Sửa kích thước RIFF cho khớp file.']); out.partial = sz > b.length;
+    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.webp', bytes: c, mota: sz > b.length ? 'WebP đã sửa kích thước RIFF nhưng dữ liệu ảnh bị cắt: phần lớn trình xem sẽ KHÔNG mở được (WebP cắt cụt không dựng lại được ảnh)' : 'WebP đã sửa kích thước RIFF', tin: sz > b.length ? 10 : 90 }); out.actions = (out.actions || []).concat(['Sửa kích thước RIFF cho khớp file.']); out.partial = sz > b.length;
   }
 };
 KP.formats.heic = {

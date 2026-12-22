@@ -21,7 +21,10 @@ im.save(f'{out}/anh.png')
 im.convert('P').save(f'{out}/anh.gif')
 im.save(f'{out}/anh.bmp')
 im.save(f'{out}/anh.tif')
-im.save(f'{out}/anh.webp') if False else None
+im.save(f'{out}/anh.webp', quality=85)
+im.save(f'{out}/anh-tien-trinh.jpg', quality=85, progressive=True)
+im.convert('CMYK').save(f'{out}/anh-cmyk.jpg', quality=85)
+im.convert('L').save(f'{out}/anh-xam.png')
 # docx
 import docx
 d = docx.Document(); d.add_heading('Báo cáo thử nghiệm khôi phục', 1)
