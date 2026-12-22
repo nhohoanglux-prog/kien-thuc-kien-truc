@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file: nhật ký tiến độ 0.2.8, đo ảnh ổ 1 GB (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.8: thêm mẫu WebP/JPEG progressive/CMYK (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.7: ToUnicode PDF + kiểm adler32 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.6: trích bảng Excel hỏng + kiểm trích chữ (đồng bộ từ kho riêng).
