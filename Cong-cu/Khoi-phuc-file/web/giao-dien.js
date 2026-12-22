@@ -28,6 +28,7 @@ var CSS = '.kp{--kbg:var(--bg,#eef0ee);--kcard:var(--card,#fff);--kink:var(--ink
 + '.kp{-webkit-text-size-adjust:100%;text-size-adjust:100%}'
 + '.kp .cuu{margin-bottom:14px;padding:10px;border:2px solid var(--kacc);border-radius:12px}.kp .cuu h4{margin:0 0 8px}.kp .cuu .it{cursor:pointer}.kp .th .dong{font:9px/1.3 ui-monospace,Consolas,monospace;padding:6px;white-space:pre-wrap;word-break:break-all;overflow:hidden;align-self:stretch;width:100%}'
 + '.kp .xem>img,.kp .xem>video{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:6px}.kp .xem>embed{width:100%;height:60vh}.kp .xem>audio{width:100%}.kp .xem .van{white-space:pre-wrap;word-break:break-word}'
++ '.kp .the .khoi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.kp .the .o{background:var(--kbg);border-radius:10px;padding:10px;text-align:center}.kp .the .o b{display:block;font-size:24px;color:var(--kacc)}.kp .the .o span{font-size:12px;color:var(--kmut)}.kp .the .dong1{border-left:3px solid var(--kacc);padding:4px 10px;margin:8px 0;word-break:break-word}.kp .the .tbl td:first-child{white-space:normal}'
 + '.kp .tbl{overflow:auto;max-height:360px}.kp .tbl table{border-collapse:collapse;font-size:12.5px}.kp .tbl td{border:1px solid var(--kline);padding:2px 8px;white-space:nowrap}'
 + '.kp .modal{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}.kp .modal .khung{background:var(--kcard);border-radius:12px;padding:14px;width:min(900px,100%);max-height:90vh;overflow:auto}.kp .modal .dau{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kp .modal .dau b{flex:1;min-width:0;word-break:break-all}'
 + '@media(max-width:760px){.kp .bar,.kp .foot,.kp .app.on,.kp .drop{display:block}.kp .bar>*,.kp .foot>*,.kp .app.on>*,.kp .drop>*{display:inline-block;vertical-align:middle;margin:0 8px 8px 0;max-width:100%;box-sizing:border-box}.kp .bar>.seg{display:inline-flex}.kp .bar input[type=search]{display:block;width:100%;margin-right:0}.kp .secbar .note,.kp .foot .note,.kp .drop p{display:block;width:100%;margin-right:0}.kp .foot .sp{display:none}.kp .foot{position:static}.kp .drop{text-align:center}.kp .drop p{margin:6px 0 0}.kp .grid.list .it{flex-wrap:wrap}.kp .grid.list .nm{flex:1 1 calc(100% - 110px);min-width:0;white-space:normal;word-break:break-all}.kp .grid.list .meta{flex:1 1 100%}.kp .grid.list .th{width:48px}}';
@@ -38,6 +39,21 @@ function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&'
 function readFile(f) { return f.arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
 function ty(it) { var e = (it.a && it.a.loai && it.a.loai !== 'unknown' && it.a.loai !== 'zero') ? (KP.types[it.a.loai].ext[0] || it.a.loai) : (U.extOf(it.name) || '?'); return e.toUpperCase().slice(0, 5); }
 
+/* Ổ/USB/thẻ có đoạn hỏng: đọc cả file sẽ lỗi. Đọc từng đoạn, đoạn lỗi chia nhỏ dần rồi lấp 0, giữ phần còn đọc được. Chỉ đọc.
+   Trả về {b, mat (số byte mất)}; không đọc được byte nào thì báo lỗi như thường. */
+KP.docTungDoan = function (f) {
+  var out = new Uint8Array(f.size), mat = 0, loiLien = 0, q = [];
+  for (var o = 0; o < f.size; o += 1048576) q.push([o, Math.min(f.size, o + 1048576)]);
+  function mot() {
+    var d = q.shift(); if (!d) return mat >= f.size ? Promise.reject(new Error('không đọc được byte nào')) : Promise.resolve({ b: out, mat: mat });
+    return f.slice(d[0], d[1]).arrayBuffer().then(function (x) { out.set(new Uint8Array(x), d[0]); loiLien = 0; }, function () {
+      var n = d[1] - d[0];
+      if (n > 4096 && loiLien < 24) { loiLien++; var k = Math.max(4096, Math.ceil(n / 16 / 4096) * 4096), c = []; for (var p = d[0]; p < d[1]; p += k) c.push([p, Math.min(d[1], p + k)]); q = c.concat(q); }
+      else mat += n; // lỗi liên tiếp quá nhiều: thôi chia nhỏ, tránh ép ổ hỏng đọc lại mãi
+    }).then(mot);
+  }
+  return mot();
+};
 KP.mountUI = function (el, opts) {
   opts = opts || {};
   var st = { items: [], cat: 'all', health: 'all', q: '', sort: 'cuu', view: 'grid', thumb: true, cur: null, tab: 'chan-doan', busy: false, stop: false, nid: 1, sel: {}, tong: 0, xong: 0, repaired: 0 };
@@ -197,13 +213,18 @@ KP.mountUI = function (el, opts) {
       if (!it || st.stop) { running = false; showProg(null); ghepDuPhong().then(function () { updateStatus(); render(); autoSave(); }); return; }
       it.status = 'dang'; showProg(st.xong / Math.max(1, st.items.length), 'Đang phân tích ' + (st.xong + 1) + '/' + st.items.length + ': ' + it.name);
       var big = it.size > 700 * 1048576;
-      (big ? it.file.slice(0, 64 * 1048576).arrayBuffer().then(function (x) { return new Uint8Array(x); }) : it.read()).then(function (b) {
+      (big ? it.file.slice(0, 64 * 1048576).arrayBuffer().then(function (x) { return new Uint8Array(x); }) : it.read()).catch(function (loiDoc) {
+        if (big || !it.file) throw loiDoc;
+        return KP.docTungDoan(it.file).then(function (r) { it.matByte = r.mat; it.read = function () { return Promise.resolve(U.copy(r.b)); }; return r.b; }, function () { throw loiDoc; });
+      }).then(function (b) {
         try {
           var a = KP.analyze(b, it.name.replace(/^.*[\\\/]/, ''), { boQuaHash: it.size > 200 * 1048576 || big });
           if (big) a.findings.push({ nivel: 'info', ma: 'qua-lon', tieuDe: 'File rất lớn (' + U.fmtSize(it.size) + '): chỉ kiểm 64 MB đầu', chiTiet: 'Phân tích đầy đủ cần chạy app Windows/dòng lệnh.' });
+          if (it.matByte !== undefined) { a.findings.unshift({ nivel: 'loi', ma: 'doc-loi', tieuDe: it.matByte ? 'Thiết bị có đoạn hỏng: mất ' + U.fmtSize(it.matByte) + ' không đọc được' : 'Đọc lần đầu bị lỗi, đọc lại từng đoạn thì đủ', chiTiet: 'Đoạn mất được lấp bằng số 0. Hãy chép dữ liệu quan trọng ra khỏi ổ/USB này ngay, hoặc tạo ảnh ổ bằng ddrescue rồi nạp ảnh; đừng quét đi quét lại ổ đang hỏng.' }); if (it.matByte && a.suckhoe !== 'khong-cuu') a.suckhoe = 'hong'; }
           it.a = a; it.cat = KP.catOf(a.loai); it.score = a.suckhoe === 'tot' ? 100 : a.suckhoe === 'nhe' ? 90 : a.suckhoe === 'hong' ? (a.cheDo === 'sua-duoc' ? 60 : 30) : 5;
           if ((a.suckhoe === 'hong' || a.suckhoe === 'nhe' || (a.ctx.meta.saiDuoi)) && !big) { var rep = KP.repair(b, it.name, a); it.rep = rep.map(function (o) { return { name: o.name, bytes: o.bytes, mota: o.mota, tin: o.tin }; }); it.actions = rep.actions || []; it.partial = rep.partial; it.khongVa = rep.khongVaDuoc; if (rep.length) { var best = Math.max.apply(null, rep.map(function (o) { return o.tin; })); it.score = Math.max(it.score, best); st.repaired++; } }
           else it.rep = [];
+          if (it.matByte && !it.rep.length) it.rep = [{ name: U.baseOf(it.name), bytes: b, tin: 40, mota: 'Phần còn đọc được từ thiết bị hỏng (đoạn mất lấp số 0)' }];
           if (st.thumb || true) { var pv = big ? null : KP.preview(b, a); if (pv) { it.pv = { mime: pv.mime, bytes: pv.bytes.length < 40e6 ? U.copy(pv.bytes) : null, note: pv.ghiChu }; if (pv.mime.indexOf('image/') === 0 && it.pv.bytes) it.url = URL.createObjectURL(new Blob([it.pv.bytes], { type: pv.mime })); } }
           it.status = 'xong';
         } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); }
@@ -302,6 +323,7 @@ KP.mountUI = function (el, opts) {
     var l = []; st.items.forEach(function (it) { (it.rep || []).forEach(function (o) { l.push({ it: it, o: o }); }); });
     cuuEl.innerHTML = ''; cuuEl.style.display = l.length ? 'block' : 'none'; if (!l.length) return;
     cuuEl.appendChild(h('h4', { text: 'Đã cứu được ' + l.length + ' mục – bấm để xem' }));
+    cuuEl.appendChild(h('button', { 'class': 'btn', style: 'margin-bottom:8px', text: 'Thẻ trình chiếu: độ khó và chi phí', onclick: function () { moThe(); } }));
     var g = h('div', { 'class': 'grid' });
     l.slice(0, cuuMax).forEach(function (x) {
       var o = x.o, ext = U.extOf(o.name), m = MIME[ext], th = h('div', { 'class': 'th' });
@@ -315,6 +337,38 @@ KP.mountUI = function (el, opts) {
     });
     cuuEl.appendChild(g);
     if (l.length > cuuMax) cuuEl.appendChild(h('button', { 'class': 'btn', style: 'margin-top:8px', text: 'Hiện thêm (' + (l.length - cuuMax) + ')', onclick: function () { cuuMax += 48; renderCuu(); } }));
+  }
+
+  // ---- thẻ trình chiếu: độ khó, việc đã làm, mô phỏng chi phí ----
+  var theChon = { model: 'sonnet', tyGia: 0, anTen: true };
+  function so(n) { return Math.round(n).toLocaleString('vi-VN'); }
+  function moThe(chiMot) {
+    var ds = st.items.filter(function (i) { return i.a && (chiMot ? i === chiMot : (i.a.suckhoe !== 'tot' || (i.rep && i.rep.length))); });
+    cuaSo.innerHTML = ''; cuaSo.style.display = 'flex';
+    var khung = h('div', { 'class': 'khung the' }); cuaSo.appendChild(khung);
+    khung.appendChild(h('div', { 'class': 'dau' }, [h('b', { text: 'Ca cứu dữ liệu' }), h('button', { 'class': 'btn', text: 'Đóng', onclick: dong })]));
+    if (!ds.length) { khung.appendChild(h('p', { text: 'Chưa có file hỏng hay mục cứu được nào để trình chiếu.' })); return; }
+    var ca = ds.map(function (i) { var lon = 0; (i.rep || []).forEach(function (o) { lon = Math.max(lon, o.bytes.length); }); return { it: i, kho: KP.moPhong.doKho(i.a, { matByte: i.matByte, daXoa: i.carved }), vao: i.size, ra: lon }; });
+    ca.sort(function (a, b) { return b.kho.diem - a.kho.diem; });
+    var cuuDuoc = ca.filter(function (c) { return c.it.rep && c.it.rep.length; }), muc = 0; cuuDuoc.forEach(function (c) { muc += c.it.rep.length; });
+    var p = KP.moPhong.chiPhi(ca, theChon.model, theChon.tyGia), dinh = ca[0].kho;
+    function o(so1, chu1) { return h('div', { 'class': 'o' }, [h('b', { text: so1 }), h('span', { text: chu1 })]); }
+    khung.appendChild(h('div', { 'class': 'khoi' }, [o(String(ca.length), 'file gặp sự cố'), o(cuuDuoc.length + '/' + ca.length, 'file cứu được (ít nhất một phần)'), o(String(muc), 'mục lấy lại được'), o(dinh.ten, 'độ khó cao nhất (' + dinh.diem + '/100)')]));
+    khung.appendChild(h('h4', { text: 'Vì sao không dễ' }));
+    ca.slice(0, 6).forEach(function (c, k) {
+      var ten = theChon.anTen ? 'File ' + (k + 1) + ' (' + (U.extOf(c.it.name) || '?').toUpperCase() + ', ' + U.fmtSize(c.it.size) + ')' : c.it.name;
+      var kq = c.it.rep && c.it.rep.length ? 'Cứu được ' + c.it.rep.length + ' mục, tin cậy cao nhất ' + Math.max.apply(null, c.it.rep.map(function (x) { return x.tin; })) + '%' : 'Chưa cứu được từ chính file này';
+      khung.appendChild(h('div', { 'class': 'dong1' }, [h('b', { text: ten + ' – ' + c.kho.ten }), h('div', { text: c.kho.lyDo.join('; ').replace(/^./, function (x) { return x.toUpperCase(); }) + '.' }), h('div', { 'class': 'note', text: kq })]));
+    });
+    if (ca.length > 6) khung.appendChild(h('p', { 'class': 'note', text: '… và ' + (ca.length - 6) + ' file nữa.' }));
+    khung.appendChild(h('h4', { text: 'Nếu giao cho AI làm, tốn bao nhiêu? (MÔ PHỎNG)' }));
+    var chon = h('select', { onchange: function () { theChon.model = this.value; moThe(chiMot); } }, Object.keys(KP.moPhong.GIA).map(function (k) { var g = KP.moPhong.GIA[k]; return h('option', { value: k, selected: k === theChon.model, text: g.ten + ' ($' + g.vao + ' vào / $' + g.ra + ' ra mỗi triệu token)' }); }));
+    var tg = h('input', { type: 'number', min: 1000, value: p.tyGia, style: 'width:100px', onchange: function () { theChon.tyGia = +this.value || 0; moThe(chiMot); } });
+    var an = h('input', { type: 'checkbox', onchange: function () { theChon.anTen = this.checked; moThe(chiMot); } }); an.checked = theChon.anTen;
+    khung.appendChild(h('div', { 'class': 'bar' }, [chon, h('label', null, [h('span', { text: 'Tỷ giá ' }), tg]), h('label', null, [an, h('span', { text: ' Ẩn tên file' })])]));
+    function hang(ten, x) { return h('tr', null, [h('td', { text: ten }), h('td', { text: so(x.tong) }), h('td', { text: '$' + x.usd.toFixed(2) }), h('td', { text: so(x.vnd) + ' đ' })]); }
+    khung.appendChild(h('div', { 'class': 'tbl' }, [h('table', null, [h('tr', null, [h('td', { text: 'Cách làm' }), h('td', { text: 'Token' }), h('td', { text: 'USD' }), h('td', { text: 'VNĐ' })]), hang('AI tự mày mò, viết mã để cứu', p.vietMa), hang('AI đọc từng byte rồi chép lại file', p.docByte), hang('Công cụ này (chạy trong trình duyệt)', { tong: 0, usd: 0, vnd: 0 })])]));
+    khung.appendChild(h('p', { 'class': 'note', text: 'Đây là ước tính minh họa, không phải hóa đơn. Giả định: mỗi file cần 40.000 đến 400.000 token tùy độ khó (90% đọc vào, 10% viết ra); đọc thẳng file thì khoảng 1 byte bằng 1 token, và trên thực tế AI khó làm đúng theo cách này. Giá token theo trang giá chính thức của Anthropic, tỷ giá bán Vietcombank 22.12.2026. Tham khảo số đo thật khi làm ra công cụ: chỉ hai phần việc về file đời cũ đã dùng 404.119 token. Kết quả cứu có thể thiếu một phần, hãy mở kiểm tra.' }));
   }
 
   // ---- lọc và vẽ ----
@@ -379,7 +433,7 @@ KP.mountUI = function (el, opts) {
       if (it.actions && it.actions.length) { body.appendChild(h('h4', { text: 'Công cụ đã làm gì (trên bản sao)' })); body.appendChild(h('ul', { 'class': 'fd' }, it.actions.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '›' }), h('div', { text: x })]); }))); }
       if (it.khongVa) body.appendChild(h('div', { 'class': 'note', text: it.khongVa }));
       if (a.huongKhac && a.huongKhac.length) { body.appendChild(h('h4', { text: 'Nơi khác có thể còn bản tốt' })); body.appendChild(h('ul', { 'class': 'fd' }, a.huongKhac.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '•' }), h('div', { text: x })]); }))); }
-      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
+      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('button', { 'class': 'btn', text: 'Thẻ trình chiếu ca này', onclick: function () { moThe(it); } })); body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
     } else if (st.tab === 'xem-truoc') {
       if (!st.thumb) { body.appendChild(h('p', { 'class': 'note', text: 'Xem trước đang TẮT. Bật lại ở thanh công cụ phía trên.' })); body.appendChild(h('button', { 'class': 'btn', text: 'Bật xem trước', onclick: function () { st.thumb = true; save(); render(); } })); }
       else {

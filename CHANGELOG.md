@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.45: thẻ trình chiếu độ khó và chi phí; đọc ổ có đoạn hỏng (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.44: chữ VNI/TCVN3 trong docx/xlsx/pptx/pdf sang Unicode (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.43: file đời cũ + hiện mọi thứ cứu được (đồng bộ từ kho riêng).
 - 22.12.2026: thêm skill thi-cuoc-kien-truc (quy trình chuẩn bị, làm, nộp bài thi kiến trúc).
