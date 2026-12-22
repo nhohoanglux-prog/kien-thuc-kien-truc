@@ -26,6 +26,10 @@ var CSS = '.kp{--kbg:var(--bg,#eef0ee);--kcard:var(--card,#fff);--kink:var(--ink
 + '.kp .prog{height:6px;border-radius:99px;background:var(--kbg);overflow:hidden;margin-top:8px}.kp .prog i{display:block;height:100%;background:var(--kacc);width:0;transition:width .15s}.kp .note{font-size:12.5px;color:var(--kmut)}.kp .empty{padding:40px 10px;text-align:center;color:var(--kmut)}'
 + '.kp .lockbox{background:var(--kcard);border:1px solid var(--kline);border-radius:12px;padding:18px;margin-bottom:12px}.kp .lockbox input{border:1px solid var(--kline);border-radius:8px;padding:8px;font:inherit}.kp .secbar{margin-bottom:12px}.kp .app{display:none;margin-bottom:12px}.kp .app.on{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--kcard);border:1px solid var(--kline);border-radius:10px;padding:8px 12px}'
 + '.kp{-webkit-text-size-adjust:100%;text-size-adjust:100%}'
++ '.kp .cuu{margin-bottom:14px;padding:10px;border:2px solid var(--kacc);border-radius:12px}.kp .cuu h4{margin:0 0 8px}.kp .cuu .it{cursor:pointer}.kp .th .dong{font:9px/1.3 ui-monospace,Consolas,monospace;padding:6px;white-space:pre-wrap;word-break:break-all;overflow:hidden;align-self:stretch;width:100%}'
++ '.kp .xem>img,.kp .xem>video{max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:6px}.kp .xem>embed{width:100%;height:60vh}.kp .xem>audio{width:100%}.kp .xem .van{white-space:pre-wrap;word-break:break-word}'
++ '.kp .tbl{overflow:auto;max-height:360px}.kp .tbl table{border-collapse:collapse;font-size:12.5px}.kp .tbl td{border:1px solid var(--kline);padding:2px 8px;white-space:nowrap}'
++ '.kp .modal{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}.kp .modal .khung{background:var(--kcard);border-radius:12px;padding:14px;width:min(900px,100%);max-height:90vh;overflow:auto}.kp .modal .dau{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kp .modal .dau b{flex:1;min-width:0;word-break:break-all}'
 + '@media(max-width:760px){.kp .bar,.kp .foot,.kp .app.on,.kp .drop{display:block}.kp .bar>*,.kp .foot>*,.kp .app.on>*,.kp .drop>*{display:inline-block;vertical-align:middle;margin:0 8px 8px 0;max-width:100%;box-sizing:border-box}.kp .bar>.seg{display:inline-flex}.kp .bar input[type=search]{display:block;width:100%;margin-right:0}.kp .secbar .note,.kp .foot .note,.kp .drop p{display:block;width:100%;margin-right:0}.kp .foot .sp{display:none}.kp .foot{position:static}.kp .drop{text-align:center}.kp .drop p{margin:6px 0 0}.kp .grid.list .it{flex-wrap:wrap}.kp .grid.list .nm{flex:1 1 calc(100% - 110px);min-width:0;white-space:normal;word-break:break-all}.kp .grid.list .meta{flex:1 1 100%}.kp .grid.list .th{width:48px}}';
 function h(tag, at, ch) { var e = document.createElement(tag); if (at) for (var k in at) { if (k === 'text') e.textContent = at[k]; else if (k === 'html') e.innerHTML = at[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), at[k]); else if (at[k] !== false && at[k] !== null && at[k] !== undefined) e.setAttribute(k, at[k] === true ? '' : at[k]); } (ch || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
 var LABEL = { tot: 'Tốt', nhe: 'Lưu ý', hong: 'Hỏng', 'khong-cuu': 'Khó cứu', cho: 'Đang chờ' };
@@ -52,10 +56,11 @@ KP.mountUI = function (el, opts) {
     h('button', { 'class': 'btn', text: 'Ổ đã format / file đã xóa: nạp ảnh ổ (.img .dd .bin)…', onclick: function () { inImg.click(); } }),
     h('p', { text: 'hoặc kéo thả file/thư mục vào đây. Ổ cứng/USB hỏng: tạo ảnh ổ bằng ddrescue hoặc DiskGenius trước, rồi nạp ảnh vào đây (trình duyệt không đọc trực tiếp ổ vật lý).' }), inFile, inDir, inImg]);
   var side = h('div', { 'class': 'side' }), bar = h('div', { 'class': 'bar' }), grid = h('div', { 'class': 'grid' }), progWrap = h('div', { 'class': 'prog', style: 'display:none' }, [h('i')]), status = h('div', { 'class': 'note' });
+  var cuuEl = h('div', { 'class': 'cuu', style: 'display:none' }), cuaSo = h('div');
   var detail = h('div', { 'class': 'detail' }), foot = h('div', { 'class': 'foot' });
-  var warnEl = h('div', { 'class': 'verdict kc', style: 'display:none' }), diskEl = h('div', { 'class': 'verdict nhe', style: 'display:none' }), main = h('div', { 'class': 'main' }, [side, h('div', null, [bar, progWrap, status, warnEl, diskEl, grid, detail])]);
+  var warnEl = h('div', { 'class': 'verdict kc', style: 'display:none' }), diskEl = h('div', { 'class': 'verdict nhe', style: 'display:none' }), main = h('div', { 'class': 'main' }, [side, h('div', null, [bar, progWrap, status, warnEl, diskEl, cuuEl, grid, detail])]);
   var SEC = KP.secure, bodyEl = h('div'), lockEl = h('div', { 'class': 'lockbox', style: 'display:none' }), secBar = h('div', { 'class': 'bar secbar' }), histEl = h('div', { 'class': 'detail' }), idleT = null;
-  [appBar, safe, drop, main, foot].forEach(function (x) { bodyEl.appendChild(x); }); root.appendChild(secBar); root.appendChild(lockEl); root.appendChild(histEl); root.appendChild(bodyEl);
+  [appBar, safe, drop, main, foot].forEach(function (x) { bodyEl.appendChild(x); }); root.appendChild(secBar); root.appendChild(lockEl); root.appendChild(histEl); root.appendChild(bodyEl); bodyEl.appendChild(cuaSo);
 
   // ---- khóa bảo mật + lịch sử (cục bộ, mã hóa) ----
   function fmtT(t) { return new Date(t).toLocaleString('vi-VN'); }
@@ -202,7 +207,7 @@ KP.mountUI = function (el, opts) {
           if (st.thumb || true) { var pv = big ? null : KP.preview(b, a); if (pv) { it.pv = { mime: pv.mime, bytes: pv.bytes.length < 40e6 ? U.copy(pv.bytes) : null, note: pv.ghiChu }; if (pv.mime.indexOf('image/') === 0 && it.pv.bytes) it.url = URL.createObjectURL(new Blob([it.pv.bytes], { type: pv.mime })); } }
           it.status = 'xong';
         } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); }
-        st.xong++; if (st.xong % 5 === 0) render(); setTimeout(next, 0);
+        st.xong++; if (st.xong % 5 === 0 || st.xong <= 30) render(); else if (it.rep && it.rep.length) renderCuu(); setTimeout(next, 0);
       }, function (e) { it.status = 'loi'; it.err = 'không đọc được file (' + e + '). Thường do file OneDrive/Google Drive/Dropbox chỉ-trên-mạng (chưa tải về máy): chuột phải file > "Always keep on this device" (hoặc tải về) rồi nạp lại; nếu không phải thì ổ có thể đang lỗi đọc: ngừng dùng ổ và tạo ảnh ổ.'; st.xong++; setTimeout(next, 0); });
     })();
   }
@@ -217,6 +222,100 @@ KP.mountUI = function (el, opts) {
     realUpdateStatus();
   }
   function realUpdateStatus() { var n = st.items.length, c = { tot: 0, nhe: 0, hong: 0, 'khong-cuu': 0 }; st.items.forEach(function (i) { if (i.a) c[i.a.suckhoe]++; }); status.textContent = n ? 'Xong ' + n + ' file: ' + c.tot + ' tốt, ' + c.nhe + ' lưu ý, ' + c.hong + ' hỏng, ' + c['khong-cuu'] + ' khó cứu. Bấm một file để xem chẩn đoán.' : 'Chưa có file nào. Chọn file hoặc kéo thả vào khung trên.'; }
+
+  // ---- xem nội dung mọi thứ cứu được ----
+  var urls = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', svg: 'image/svg+xml', pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' };
+  var LA_CHU = /^(txt|csv|md|json|xml|html|htm|obj|mtl|gcode|dxf|rtf|ifc|log|ini|asc|ply|stl)$/;
+  function urlCua(bytes, mime) { var u = urls && urls.get(bytes); if (!u) { u = URL.createObjectURL(new Blob([bytes], { type: mime })); if (urls) urls.set(bytes, u); } return u; }
+  function chu(bytes, n) {
+    var b = bytes.subarray(0, n || 20000);
+    if (b.length > 1 && ((b[0] === 0xFF && b[1] === 0xFE) || (b[0] === 0xFE && b[1] === 0xFF))) { var le = b[0] === 0xFF, o = ''; for (var i = 2; i + 1 < b.length; i += 2) o += String.fromCharCode(le ? b[i] | b[i + 1] << 8 : b[i] << 8 | b[i + 1]); return o; }
+    return U.fromUtf8(b).replace(/^\uFEFF/, '');
+  }
+  function laChuTho(b) { var n = Math.min(b.length, 512), x = 0; if (!n) return false; for (var i = 0; i < n; i++) { var c = b[i]; if (c < 32 && c !== 9 && c !== 10 && c !== 13) x++; } return x / n < 0.02; }
+  function bang(t) {
+    var rows = [], r = [], o = '', q = false;
+    for (var i = 0; i < t.length && rows.length < 200; i++) {
+      var c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { o += '"'; i++; } else q = false; } else o += c; }
+      else if (c === '"') q = true; else if (c === ',') { r.push(o); o = ''; } else if (c === '\n') { r.push(o.replace(/\r$/, '')); rows.push(r); r = []; o = ''; } else o += c;
+    }
+    if ((o || r.length) && rows.length < 200) { r.push(o); rows.push(r); }
+    var tb = h('table'); rows.forEach(function (x) { tb.appendChild(h('tr', null, x.slice(0, 40).map(function (v) { return h('td', { text: v }); }))); });
+    return h('div', { 'class': 'tbl' }, [tb]);
+  }
+  function chuXml(x) { return x.replace(/<\/(w:p|a:p|row|si|text:p)>/g, '\n').replace(/<(w:tab|w:br)[^>]*>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim(); }
+  function xemZip(bytes, box) {
+    var es = KP.zip.load(bytes, true).entries, doc = [], anh = [];
+    es.forEach(function (e) {
+      if (!e.data || !e.data.length) return;
+      if (/^(word\/document|ppt\/slides\/slide\d+|xl\/sharedStrings|content)\.xml$/i.test(e.name)) { var t = chuXml(chu(e.data, 200000)); if (t) doc.push(t); }
+      else if (anh.length < 24 && /\.(jpe?g|png|gif|bmp|webp)$/i.test(e.name)) anh.push(e);
+    });
+    if (doc.length) { box.appendChild(h('h4', { text: 'Chữ bên trong' })); box.appendChild(h('pre', { 'class': 'van', text: doc.join('\n\n').slice(0, 20000) })); }
+    if (anh.length) { box.appendChild(h('h4', { text: 'Ảnh bên trong' })); box.appendChild(h('div', { 'class': 'pv' }, anh.map(function (e) { return h('figure', null, [h('img', { src: urlCua(e.data, MIME[U.extOf(e.name)]), alt: e.name, loading: 'lazy' }), h('figcaption', { text: e.name })]); }))); }
+    box.appendChild(h('h4', { text: es.length + ' file bên trong' }));
+    box.appendChild(h('pre', { 'class': 'van', text: es.slice(0, 500).map(function (e) { return (e.data ? '✓ ' : '✕ ') + e.name + (e.data ? '  (' + U.fmtSize(e.data.length) + ')' : '  – ' + (e.note || 'không đọc được')); }).join('\n') }));
+  }
+  /* Trả về khối hiển thị nội dung của một file (bản khôi phục hoặc bản gốc) theo loại */
+  function xemNoiDung(name, bytes) {
+    var box = h('div', { 'class': 'xem' }), ext = U.extOf(name), m = MIME[ext];
+    try {
+      if (!bytes || !bytes.length) { box.appendChild(h('p', { 'class': 'note', text: 'File rỗng (0 byte), không có gì để xem.' })); return box; }
+      if (m && m.indexOf('image/') === 0) box.appendChild(h('img', { src: urlCua(bytes, m), alt: name, onerror: function () { this.replaceWith(h('p', { 'class': 'note', text: 'Trình duyệt không vẽ được ảnh này (còn hỏng nặng hoặc kiểu ảnh ít gặp). Hãy Tải về và thử phần mềm xem ảnh khác.' })); } }));
+      else if (m && m.indexOf('video/') === 0) box.appendChild(h('video', { src: urlCua(bytes, m), controls: true }));
+      else if (m && m.indexOf('audio/') === 0) box.appendChild(h('audio', { src: urlCua(bytes, m), controls: true }));
+      else if (ext === 'pdf') {
+        box.appendChild(h('embed', { src: urlCua(bytes, m), type: m }));
+        box.appendChild(h('p', { 'class': 'note' }, [h('a', { href: urlCua(bytes, m), target: '_blank', text: 'Mở PDF trong thẻ mới' }), h('span', { text: ' (nếu khung trên trống, hãy bấm Tải về rồi mở).' })]));
+        var j = KP.carveJpegs(bytes, 12, 3); if (j.length) box.appendChild(h('div', { 'class': 'pv' }, j.map(function (x, i) { return h('figure', null, [h('img', { src: urlCua(x.bytes, 'image/jpeg'), alt: 'ảnh ' + (i + 1) }), h('figcaption', { text: 'Ảnh trong PDF ' + (i + 1) })]); })));
+      }
+      else if (ext === 'csv') box.appendChild(bang(chu(bytes, 200000)));
+      else if (LA_CHU.test(ext) && laChuTho(bytes)) box.appendChild(h('pre', { 'class': 'van', text: chu(bytes) }));
+      else {
+        var a = KP.analyze(bytes, name, { boQuaHash: true }), pv = KP.preview(bytes, a), co = false;
+        if (pv && pv.bytes && pv.mime.indexOf('image/') === 0) { box.appendChild(h('img', { src: urlCua(U.copy(pv.bytes), pv.mime), alt: name })); if (pv.ghiChu) box.appendChild(h('p', { 'class': 'note', text: pv.ghiChu })); co = true; }
+        if (bytes[0] === 0x50 && bytes[1] === 0x4B) { xemZip(bytes, box); co = true; }
+        else if (a.loai === 'ole' && KP.officeCu) KP.officeCu.trich(bytes, name).forEach(function (o) { box.appendChild(h('h4', { text: o.name })); box.appendChild(xemNoiDung(o.name, o.bytes)); co = true; });
+        if (!co && laChuTho(bytes)) { box.appendChild(h('pre', { 'class': 'van', text: chu(bytes) })); co = true; }
+        if (!co) { box.appendChild(h('p', { 'class': 'note', text: 'Trình duyệt không vẽ được loại file này. Dưới đây là chữ đọc được bên trong; bấm Tải về để mở bằng phần mềm gốc.' })); box.appendChild(h('pre', { 'class': 'van', text: (U.latin1(bytes.subarray(0, 2e6)).match(/[\x20-\x7E]{6,}/g) || ['(không thấy chữ đọc được)']).slice(0, 80).join('\n') })); }
+      }
+    } catch (e) { box.appendChild(h('p', { 'class': 'note', text: 'Không hiển thị được (' + (e && e.message || e) + '). File vẫn tải về được.' })); }
+    return box;
+  }
+  cuaSo.className = 'modal'; cuaSo.style.display = 'none'; cuaSo.addEventListener('click', function (e) { if (e.target === cuaSo) dong(); });
+  function dong() { cuaSo.style.display = 'none'; cuaSo.innerHTML = ''; }
+  function moXem(name, bytes, mota) {
+    cuaSo.innerHTML = ''; cuaSo.style.display = 'flex';
+    cuaSo.appendChild(h('div', { 'class': 'khung' }, [h('div', { 'class': 'dau' }, [h('b', { text: name }), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(name, bytes); } }), h('button', { 'class': 'btn', text: 'Đóng', onclick: dong })]), mota ? h('p', { 'class': 'note', text: mota + ' · ' + U.fmtSize(bytes.length) }) : null, xemNoiDung(name, bytes)]));
+  }
+  var cuuMax = 24;
+  function dauVan(o) {
+    if (o.dauVan === undefined) {
+      o.dauVan = '';
+      try { KP.zip.load(o.bytes, true).entries.some(function (e) { if (e.data && /^(word\/document|ppt\/slides\/slide1|xl\/sharedStrings|content)\.xml$/i.test(e.name)) o.dauVan = chuXml(chu(e.data, 20000)).slice(0, 300); return !!o.dauVan; }); } catch (x) { }
+    }
+    return o.dauVan;
+  }
+  function renderCuu() {
+    var l = []; st.items.forEach(function (it) { (it.rep || []).forEach(function (o) { l.push({ it: it, o: o }); }); });
+    cuuEl.innerHTML = ''; cuuEl.style.display = l.length ? 'block' : 'none'; if (!l.length) return;
+    cuuEl.appendChild(h('h4', { text: 'Đã cứu được ' + l.length + ' mục – bấm để xem' }));
+    var g = h('div', { 'class': 'grid' });
+    l.slice(0, cuuMax).forEach(function (x) {
+      var o = x.o, ext = U.extOf(o.name), m = MIME[ext], th = h('div', { 'class': 'th' });
+      if (st.thumb && m && m.indexOf('image/') === 0) th.appendChild(h('img', { src: urlCua(o.bytes, m), alt: '', loading: 'lazy', onerror: function () { th.innerHTML = ''; th.appendChild(h('span', { 'class': 'ty', text: ext.toUpperCase() + ' – không vẽ được' })); } }));
+      else if (st.thumb && LA_CHU.test(ext) && laChuTho(o.bytes)) th.appendChild(h('div', { 'class': 'dong', text: chu(o.bytes, 300) }));
+      else {
+        var t = st.thumb && /^(docx|xlsx|pptx|odt|ods|odp)$/.test(ext) && o.bytes.length < 20e6 ? dauVan(o) : '';
+        th.appendChild(t ? h('div', { 'class': 'dong', text: t }) : h('span', { 'class': 'ty', text: (ext || '?').toUpperCase().slice(0, 5) }));
+      }
+      g.appendChild(h('div', { 'class': 'it', onclick: function () { moXem(o.name, o.bytes, o.mota); } }, [th, h('div', { 'class': 'nm', title: o.name, text: o.name }), h('div', { 'class': 'meta', text: 'từ ' + U.baseOf(x.it.name) + ' · tin cậy ' + o.tin + '%' })]));
+    });
+    cuuEl.appendChild(g);
+    if (l.length > cuuMax) cuuEl.appendChild(h('button', { 'class': 'btn', style: 'margin-top:8px', text: 'Hiện thêm (' + (l.length - cuuMax) + ')', onclick: function () { cuuMax += 48; renderCuu(); } }));
+  }
 
   // ---- lọc và vẽ ----
   function visible() {
@@ -280,7 +379,7 @@ KP.mountUI = function (el, opts) {
       if (it.actions && it.actions.length) { body.appendChild(h('h4', { text: 'Công cụ đã làm gì (trên bản sao)' })); body.appendChild(h('ul', { 'class': 'fd' }, it.actions.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '›' }), h('div', { text: x })]); }))); }
       if (it.khongVa) body.appendChild(h('div', { 'class': 'note', text: it.khongVa }));
       if (a.huongKhac && a.huongKhac.length) { body.appendChild(h('h4', { text: 'Nơi khác có thể còn bản tốt' })); body.appendChild(h('ul', { 'class': 'fd' }, a.huongKhac.map(function (x) { return h('li', null, [h('span', { 'class': 'ic', text: '•' }), h('div', { text: x })]); }))); }
-      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); }
+      if (it.rep && it.rep.length) { body.appendChild(h('h4', { text: 'Kết quả khôi phục' })); it.rep.forEach(function (o) { body.appendChild(h('div', { 'class': 'it', style: 'cursor:default;flex-direction:row;align-items:center;margin-bottom:6px;gap:10px' }, [h('div', { style: 'flex:1;min-width:0' }, [h('div', { 'class': 'nm', text: o.name }), h('div', { 'class': 'meta', text: o.mota + ' · ' + U.fmtSize(o.bytes.length) + ' · tin cậy ' + o.tin + '%' })]), h('button', { 'class': 'btn pri', text: 'Xem', onclick: function () { moXem(o.name, o.bytes, o.mota); } }), h('button', { 'class': 'btn', text: 'Tải về', onclick: function () { download(o.name, o.bytes); } })])); }); var dau = it.rep[0]; body.appendChild(h('h4', { text: 'Nội dung cứu được: ' + dau.name })); body.appendChild(xemNoiDung(dau.name, dau.bytes)); }
     } else if (st.tab === 'xem-truoc') {
       if (!st.thumb) { body.appendChild(h('p', { 'class': 'note', text: 'Xem trước đang TẮT. Bật lại ở thanh công cụ phía trên.' })); body.appendChild(h('button', { 'class': 'btn', text: 'Bật xem trước', onclick: function () { st.thumb = true; save(); render(); } })); }
       else {
@@ -288,9 +387,9 @@ KP.mountUI = function (el, opts) {
         function fig(mime, bytes, cap) { var u = URL.createObjectURL(new Blob([bytes], { type: mime })); var f = h('figure', null, [mime === 'application/pdf' ? h('embed', { src: u, type: mime }) : mime.indexOf('image/') === 0 ? h('img', { src: u, alt: cap }) : h('div', { text: '(không xem được)' }), h('figcaption', { text: cap })]); return f; }
         if (it.pv && it.pv.bytes) pv.appendChild(fig(it.pv.mime, it.pv.bytes, 'File gốc' + (it.pv.note ? ' – ' + it.pv.note : '')));
         else pv.appendChild(h('figure', null, [h('div', { text: 'Không có ảnh xem trước cho loại file này (hoặc file quá hỏng).' })]));
-        (it.rep || []).forEach(function (o) { var m = /\.(jpe?g)$/i.test(o.name) ? 'image/jpeg' : /\.png$/i.test(o.name) ? 'image/png' : /\.gif$/i.test(o.name) ? 'image/gif' : /\.bmp$/i.test(o.name) ? 'image/bmp' : /\.webp$/i.test(o.name) ? 'image/webp' : /\.pdf$/i.test(o.name) ? 'application/pdf' : null; if (m) pv.appendChild(fig(m, o.bytes, 'Bản khôi phục: ' + o.name + ' (tin cậy ' + o.tin + '%)')); });
-        if (!(it.pv && it.pv.bytes) && !(it.rep || []).length && /^(dxf|txt|xml|ifc|rtf)$/.test(a.loai)) withBytes(it, function (b) { body.appendChild(h('pre', { text: KP.textPreview(b, 3000) })); });
         body.appendChild(pv);
+        (it.rep || []).forEach(function (o) { body.appendChild(h('h4', { text: 'Bản khôi phục: ' + o.name + ' (tin cậy ' + o.tin + '%)' })); body.appendChild(xemNoiDung(o.name, o.bytes)); });
+        if (!(it.rep || []).length && it.size <= 100 * 1048576) { var cho = h('div'); body.appendChild(h('h4', { text: 'Nội dung file' })); body.appendChild(cho); withBytes(it, function (bb) { cho.appendChild(xemNoiDung(U.baseOf(it.name), bb)); }); }
       }
     } else if (st.tab === 'hex') {
       var pre = h('pre', { text: 'Đang đọc…' }), off = h('input', { type: 'number', min: 0, value: 0, style: 'width:120px', 'class': '' }), go = function () { var o = Math.max(0, +off.value || 0); it.file ? it.file.slice(o, o + 1024).arrayBuffer().then(function (x) { pre.textContent = KP.hexdump(new Uint8Array(x), 0, 1024).replace(/^(\w{8})/gm, function (m) { return ('00000000' + (parseInt(m, 16) + o).toString(16).toUpperCase()).slice(-8); }); }) : withBytes(it, function (b) { pre.textContent = KP.hexdump(b, o, 1024); }); };
@@ -355,7 +454,7 @@ KP.mountUI = function (el, opts) {
     }, function () { });
   }
   function download(name, bytes) { var u = URL.createObjectURL(new Blob([bytes])), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 2000); }
-  function render() { renderSide(); renderBar(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
+  function render() { renderSide(); renderBar(); renderCuu(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
 
   // ---- chế độ app (có máy chủ cục bộ do launcher mở) ----
   function appMode() {
