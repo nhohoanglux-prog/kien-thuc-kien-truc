@@ -20,6 +20,6 @@ with sync_playwright() as p:
     with pg.expect_download(timeout=60000) as dl: pg.get_by_text('Tải 1 gói .zip').click()
     path = '/tmp/kp-giu-cau-truc.zip'; dl.value.save_as(path); b.close()
 names = zipfile.ZipFile(path).namelist(); print('\n'.join(sorted(names)))
-need = ['kp-tree/Do-an/Mat-bang/ban-ve-hong.pdf', 'kp-tree/Anh/phoi-canh-01.jpg', 'kp-tree/Thuyet-minh/bao-cao-hong.docx']
+need = ['kp-tree/Do-an/Mat-bang/mat-bang.dwg', 'kp-tree/Do-an/Mat-bang/mat-bang.bak', 'kp-tree/Do-an/Mat-bang/ban-ve-hong.pdf', 'kp-tree/Anh/phoi-canh-01.jpg', 'kp-tree/Thuyet-minh/bao-cao-hong.docx']
 bad = [x for x in need if x not in names]; print('lỗi trang:', errs, '| thiếu đúng vị trí:', bad)
 sys.exit(1 if bad or errs else 0)

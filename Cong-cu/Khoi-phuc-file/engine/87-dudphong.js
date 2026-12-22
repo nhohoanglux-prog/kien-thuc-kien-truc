@@ -71,3 +71,34 @@ KP.timBanDuPhong = function (tenFile) {
   return out.concat(CHUNG);
 };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+/* Tự ghép file HỎNG với bản dự phòng NGUYÊN VẸN có sẵn trong cùng lô file (vd .bak, .sv$, .skb, .3dmbak, Revit .0001.rvt, bản "(1)"/"- Copy", cùng tên ở thư mục khác).
+   items: [{name (đường dẫn tương đối), loai, suckhoe, mtime, size}]. Trả {chỉSốHỏng: [{i, tin, lyDo}]} đã xếp tốt nhất trước. Chỉ so tên + loại nội dung, KHÔNG đọc file. */
+(function (root) {
+'use strict';
+var KP = root.KP = root.KP || {};
+var LOAI = { dwg: 'dwg', dwt: 'dwg', dxf: 'dxf', skp: 'skp', rvt: 'rvt', rfa: 'rvt', rte: 'rvt', psd: 'psd', psb: 'psd', pdf: 'pdf', docx: 'docx', xlsx: 'xlsx', pptx: 'pptx', doc: 'ole', xls: 'ole', ppt: 'ole', jpg: 'jpg', jpeg: 'jpg', png: 'png', zip: 'zip', '3dm': 'r3dm', tif: 'tif', tiff: 'tif', mp4: 'mp4' };
+function cat(n) { var s = String(n).replace(/\\/g, '/'), i = s.lastIndexOf('/'), base = s.slice(i + 1), d = i < 0 ? '' : s.slice(0, i), m = /^(.*)\.([^.]*)$/.exec(base); return { dir: d.toLowerCase(), base: base.toLowerCase(), stem: (m ? m[1] : base).toLowerCase(), ext: m ? m[2].toLowerCase() : '' }; }
+function hopLoai(mong, co) { return mong === co || (mong === 'ole' && co === 'rvt') || (mong === 'rvt' && co === 'ole') || (mong === 'ole' && /^(doc|xls|ppt)$/.test(co)); }
+KP.ghepBanDuPhong = function (items) {
+  var tot = [], out = {}, i;
+  for (i = 0; i < items.length; i++) { var x = items[i]; if (x.size > 0 && (x.suckhoe === 'tot' || x.suckhoe === 'nhe') && x.loai && x.loai !== 'zero' && x.loai !== 'unknown') tot.push({ i: i, p: cat(x.name), x: x }); }
+  for (i = 0; i < items.length; i++) {
+    var h = items[i]; if (h.suckhoe !== 'hong' && h.suckhoe !== 'khong-cuu') continue;
+    var p = cat(h.name), mong = LOAI[p.ext]; if (!mong) continue;
+    var ds = [];
+    tot.forEach(function (c) {
+      if (c.i === i || !hopLoai(mong, c.x.loai)) return;
+      var q = c.p, cung = q.dir === p.dir, con = q.dir === (p.dir ? p.dir + '/backup' : 'backup'), tin = 0, ly = '', so = 0, m;
+      if (cung && ((q.stem === p.stem && /^(bak|sv\$|ac\$|skb|3dmbak|wbk)$/.test(q.ext)) || q.base === p.base + '.bak' || q.stem === 'backup of ' + p.stem)) { tin = 90; ly = 'bản sao lưu tự động cùng thư mục'; }
+      else if ((cung || con) && q.ext === p.ext && (m = /^(.*)\.(\d{4})$/.exec(q.stem)) && m[1] === p.stem) { tin = 88; so = +m[2]; ly = 'bản sao lưu Revit số ' + so; }
+      else if (cung && q.ext === p.ext && q.stem !== p.stem && (q.stem.indexOf(p.stem) === 0 && /^[ _\-]*(\(\d+\)|- ?copy|- ?sao ch[eé]p|copy|bản sao)(\s*\(\d+\))?$/.test(q.stem.slice(p.stem.length)))) { tin = 75; ly = 'bản chép cùng thư mục'; }
+      else if (!cung && q.base === p.base) { tin = 65; ly = 'file cùng tên ở thư mục khác (có thể là bản cũ hoặc file khác)'; }
+      if (tin) ds.push({ i: c.i, tin: tin, lyDo: ly, so: so, mtime: c.x.mtime || 0 });
+    });
+    ds.sort(function (a, b) { return b.tin - a.tin || b.so - a.so || b.mtime - a.mtime; });
+    if (ds.length) out[i] = ds.slice(0, 3);
+  }
+  return out;
+};
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
