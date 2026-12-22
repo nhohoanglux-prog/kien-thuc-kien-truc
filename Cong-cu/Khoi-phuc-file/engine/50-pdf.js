@@ -187,6 +187,26 @@ function analyzePdf(b, ctx) {
   if (noC) ctx.add('loi', 'pdf-trang-trang', noC + ' trang không còn nội dung (đối tượng /Contents mất) nên hiện TRẮNG');
   if (S.nStm) ctx.meta.objStm = S.nStm;
 }
+function pdfText(S, bb, P) { // trích chữ (chuỗi trong Tj/TJ) từng trang; chưa áp ToUnicode nên font mã hóa riêng có thể ra ký tự lạ
+  var res = [], tot = 0;
+  function conts(n) { var t = objText(S, n) || '', cr = /\/Contents\s*(\[[^\]]*\]|\d+\s+\d+\s+R)/.exec(t); if (!cr) return []; var m, r = [], re = /(\d+)\s+\d+\s+R/g; while ((m = re.exec(cr[1]))) r.push(+m[1]); return r; }
+  function strs(c) {
+    var out = [], i = 0, L = c.length;
+    while (i < L) {
+      var ch = c[i];
+      if (ch === '(') { var d = 1, j = i + 1, t = ''; while (j < L && d > 0) { var x = c[j]; if (x === '\\') { var nx = c[j + 1]; if (/[0-7]/.test(nx)) { var o = /^[0-7]{1,3}/.exec(c.substr(j + 1, 3))[0]; t += String.fromCharCode(parseInt(o, 8)); j += 1 + o.length; continue; } t += nx === 'n' ? '\n' : nx === 't' ? ' ' : nx; j += 2; continue; } if (x === '(') d++; else if (x === ')') { d--; if (!d) break; } t += x; j++; } out.push(t); i = j + 1; }
+      else if (ch === 'T' && (c[i + 1] === '*' || c[i + 1] === 'd' || c[i + 1] === 'D') || (ch === 'E' && c[i + 1] === 'T' && /\W/.test(c[i + 2] || ' '))) { out.push('\n'); i += 2; }
+      else i++;
+    }
+    return out.join('').replace(/[ \t]+\n/g, '\n');
+  }
+  P.pages.forEach(function (pn, idx) {
+    var txt = '';
+    conts(pn).forEach(function (cn) { var o = S.sc.objs[cn]; if (!o || !o.isStream) return; try { var r = KP.pdfStreamData(bb, o); if (r && r.out && r.out.length) txt += U.latin1(r.out); } catch (e) {} });
+    var t = strs(txt).replace(/[\x00-\x08\x0B-\x1F]/g, '').trim(); tot += t.length; res.push('--- Trang ' + (idx + 1) + ' ---\n' + t);
+  });
+  return tot >= 20 ? res.join('\n\n') : '';
+}
 function repairPdf(b, ctx, out) {
   var hdr = ctx.pdf ? ctx.pdf.hdr : Math.max(0, U.indexOf(b, '%PDF-', 0, 4096)), bb = hdr ? b.subarray(hdr) : b, S = ctx.pdf ? ctx.pdf.S : pdfSummary(bb), sc = S.sc;
   var R = ctx.pdf ? ctx.pdf.R : findRoot(sc), P = ctx.pdf ? ctx.pdf.P : pagesInfo(S), acts = [], parts = [], offsets = {}, nums = sc.order.slice().sort(function (a, c) { return a - c; });
@@ -262,6 +282,7 @@ function repairPdf(b, ctx, out) {
   var nm = U.stem(ctx.name) + '.khoi-phuc.pdf';
   out.push({ name: nm, bytes: bytes, mota: 'PDF đã dựng lại xref/trailer' + (ctx.meta.flateHong || sc.trunc ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
   out.actions = (out.actions || []).concat(acts); out.partial = !!(ctx.meta.flateHong || sc.trunc);
+  if (!ctx._onlyGood && !ctx._noText && (ctx.meta.flateHong || sc.trunc || blankN > 0)) { try { var tx = pdfText(S, bb, P); if (tx) out.push({ name: U.stem(ctx.name) + '.van-ban-trich-ra.txt', bytes: U.utf8(tx), mota: 'Chữ trích ra từ các trang đọc được (phòng khi PDF vẫn không mở trọn vẹn); font mã hóa riêng có thể ra ký tự lạ', tin: 60 }); } catch (e) {} }
   if (!ctx._onlyGood && blankN > 0 && blankN < P.pages.length) { // bản thứ hai: bỏ trang trắng (mất nội dung)
     ctx._onlyGood = true; var o2 = []; try { repairPdf(b, ctx, o2); } finally { ctx._onlyGood = false; }
     if (o2.length) { out.push({ name: U.stem(ctx.name) + '.chi-trang-con-noi-dung.pdf', bytes: o2[0].bytes, mota: 'Chỉ giữ ' + (P.pages.length - blankN) + '/' + P.pages.length + ' trang còn nội dung (bỏ ' + blankN + ' trang trắng; số trang sẽ lệch so với bản gốc)', tin: Math.max(5, conf - 5) }); }
