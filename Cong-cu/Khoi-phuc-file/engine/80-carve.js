@@ -25,6 +25,17 @@ function tiffSpan(b, i) {
   if (!ok || maxEnd > 512e6) return null;
   return { len: maxEnd < 1024 ? 0 : maxEnd, cr2: cr };
 }
+/* Đoán nửa sau của JPEG bị chen: từ ranh giới 512 sau ảnh chen, lấy cụm không trống, không phải đầu file, mà đọc tiếp như dữ liệu ảnh (chỉ FF00/RSTn) tới một dấu EOI. Chỉ là suy đoán độ tin thấp. */
+function ghepDuoi(b, from, n) {
+  for (var s0 = from, tries = 0; s0 + 512 < n && tries < 64; s0 += 512, tries++) {
+    var z = true; for (var k = s0; k < s0 + 512; k++) if (b[k] !== 0) { z = false; break; } if (z) continue;
+    if (b[s0] === 0xFF && b[s0 + 1] === 0xD8) return null;
+    var f = s0, lim = Math.min(n, s0 + 16e6);
+    while (f < lim) { f = Uint8Array.prototype.indexOf.call(b.subarray(0, lim), 0xFF, f); if (f < 0 || f + 1 >= lim) return null; var m = b[f + 1]; if (m === 0xD9) return f > s0 ? { off: s0, end: f + 2 } : null; if (m === 0x00 || (m >= 0xD0 && m <= 0xD7)) f += 2; else if (m === 0xFF) f += 1; else return null; }
+    return null;
+  }
+  return null;
+}
 KP.carve = function (b, opt) {
   opt = opt || {}; var res = [], max = opt.max || 5000, minKB = opt.minKB === undefined ? 1 : opt.minKB;
   function add(t, off, len, est, extra) { if (res.length < max) { var r = { loai: t, offset: off, length: len, uocLuong: !!est, ten: 'tim-duoc-' + ('0000' + res.length).slice(-4) + '-' + off.toString(16) }; if (extra) for (var k in extra) r[k] = extra[k]; res.push(r); } }
@@ -46,7 +57,7 @@ KP.carve = function (b, opt) {
     if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6));
       if (r.scans && r.w >= 16 && r.sos) { // phân mảnh: có đầu ảnh JPEG khác nằm đúng ranh giới 512 byte ngay giữa dữ liệu ảnh này -> ảnh này bị file khác chen vào, cắt tại đó
         var endJ = r.eoi ? r.end - 2 : r.lastOk, fr = -1; for (var pj = (Math.floor(r.sos / 512) + 1) * 512; pj + 4 < endJ; pj += 512) { if (b[pj] === 0xFF && b[pj + 1] === 0xD8 && b[pj + 2] === 0xFF && (b[pj + 3] === 0xE0 || b[pj + 3] === 0xE1 || b[pj + 3] === 0xDB || b[pj + 3] === 0xEE)) { var r2 = KP.jpegScan(b, pj, Math.min(n, pj + 80e6)); if (r2.scans && r2.w >= 16) { fr = pj; break; } } }
-        if (fr > 0) { len = fr - i; est = true; extra = { cut: true, phanManh: true }; }
+        if (fr > 0) { len = fr - i; est = true; extra = { cut: true, phanManh: true }; var rb = KP.jpegScan(b, fr, Math.min(n, fr + 80e6)), tg = rb.eoi ? ghepDuoi(b, Math.ceil(rb.end / 512) * 512, n) : null; if (tg) extra.ghep = tg; }
       }
       if (len) { } else if (r.eoi && r.scans && r.w >= 16) len = r.end - i; else if (r.scans && r.w >= 16) { len = r.lastOk - i; est = true; extra = { cut: true }; } }
     else if (t === 'png') { var p = i + 8, ok = false; while (p + 12 <= n) { var l = U.be32(b, p), ty = U.str(b, p + 4, 4); if (!/^[A-Za-z]{4}$/.test(ty) || p + 12 + l > n) break; p += 12 + l; if (ty === 'IEND') { ok = true; break; } } if (U.str(b, i + 12, 4) === 'IHDR') { len = p - i; if (!ok) { est = true; extra = { cut: true }; } } }
@@ -74,6 +85,7 @@ KP.carve = function (b, opt) {
 KP.carveExtract = function (b, r) {
   var ext = { jpg: 'jpg', png: 'png', pdf: 'pdf', zip: 'zip', gif: 'gif', psd: 'psd', ole: 'ole', skp: 'skp', dwg: 'dwg', bmp: 'bmp', webp: 'webp', raw: r.cr2 ? 'cr2' : 'tif', raf: 'raf', orf: 'orf', rw2: 'rw2', cr3: 'cr3', heic: 'heic', mp4: 'mp4', mov: 'mov' }[r.loai];
   var bytes = U.copy(b.subarray(r.offset, r.offset + r.length)), name = r.ten + '.' + ext;
+  if (r.loai === 'jpg' && r.ghep) { var a1 = b.subarray(r.offset, r.offset + r.length), t1 = b.subarray(r.ghep.off, r.ghep.end); bytes = new Uint8Array(a1.length + t1.length); bytes.set(a1, 0); bytes.set(t1, a1.length); name = r.ten + '.ghep-doan.jpg'; }
   if (r.loai === 'zip') { var k = KP.detect(bytes, name); if (k.id === 'docx' || k.id === 'xlsx' || k.id === 'pptx') { name = r.ten + '.' + k.id; r.loai = k.id; } }
   return { name: name, bytes: bytes };
 };

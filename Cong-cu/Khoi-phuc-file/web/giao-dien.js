@@ -145,6 +145,7 @@ KP.mountUI = function (el, opts) {
       seen[go] = 1; if (r.length < 512) return; if (go < covered) return; if (!r.uocLuong) covered = Math.max(covered, go + r.length); found++;
       var nm = 'tim-duoc-' + ('00000' + found).slice(-5) + '@' + go.toString(16) + '.' + (r.loai === 'raw' ? (r.cr2 ? 'cr2' : 'tif') : (EXT[r.loai] || 'bin')), L = Math.min(r.length, 2e9);
       st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } });
+      if (r.ghep && r.loai === 'jpg') { var g0 = go - r.offset + r.ghep.off, g1 = go - r.offset + r.ghep.end; st.items.push({ id: st.nid++, name: nm.replace(/\.jpg$/, '') + '.ghep-doan.jpg', size: L + g1 - g0, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all([f.slice(go, go + L).arrayBuffer(), f.slice(g0, g1).arrayBuffer()]).then(function (x) { var o = new Uint8Array(x[0].byteLength + x[1].byteLength); o.set(new Uint8Array(x[0]), 0); o.set(new Uint8Array(x[1]), x[0].byteLength); return o; }); } }); }
     }
     (function step() {
       if (st.stop || off >= f.size) { st.busy = false; showProg(null); status.textContent = (st.stop ? 'Đã dừng. ' : 'Xong. ') + 'Tìm thấy ' + found + ' file trong ảnh ổ (mục "Tìm thấy theo chữ ký").'; render(); run(); return; }

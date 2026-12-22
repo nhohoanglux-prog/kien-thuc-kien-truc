@@ -8,4 +8,8 @@ var okA = r[0] && r[0].offset === 8192 && r[0].cut && r[0].length === cut, okB =
 var C = fs.readFileSync('/tmp/kp-mau/anh.jpg'), q = KP.carve(new Uint8Array(Buffer.concat([Buffer.alloc(4096, 1), C, Buffer.alloc(4096, 2)])), { minKB: 0 }).filter(function (x) { return x.loai === 'jpg'; });
 var okC = q.length === 1 && !q[0].cut && q[0].length === C.length;
 console.log('A cụt đúng chỗ:', okA, '| B nguyên:', okB, '| ảnh thường không bị cắt nhầm:', okC);
-if (!(okA && okB && okC)) { console.log('LỖI'); process.exit(1); }
+var ex = r[0] && KP.carveExtract(new Uint8Array(img), r[0]), okG = !!(r[0] && r[0].ghep && ex && /ghep-doan/.test(ex.name) && ex.bytes.length === A.length);
+// ghép đoán: mảnh sau của A nằm ngay sau B (cụm kế tiếp) nên ghép lại phải ra đúng A
+var okS = okG && Buffer.compare(Buffer.from(ex.bytes), A) === 0;
+console.log('ghép đoán ra đúng ảnh gốc (khi mảnh sau liền kề):', okS);
+if (!(okA && okB && okC && okS)) { console.log('LỖI'); process.exit(1); }
