@@ -42,7 +42,14 @@ def chk_zip(f):
 def chk_zip_loose(f):
     import zipfile
     z = zipfile.ZipFile(f); n = len(z.namelist()); return 'mở được; %d mục (một số mục có thể lệch CRC)' % n, n
-CH = {'zip': chk_zip, 'zipl': chk_zip_loose, 'docx': chk_docx, 'xlsx': chk_xlsx, 'pptx': chk_pptx, 'pdf': chk_pdf, 'img': chk_img, 'imgp': chk_img_partial, 'pdf2': chk_pdf_pypdf}
+def chk_ifc(f):
+    t = open(f, encoding='latin1').read(); import re
+    ids = set(re.findall(r'^#(\d+)=', t, re.M)); refs = set(re.findall(r'#(\d+)', ''.join(l.split('=', 1)[1] for l in t.splitlines() if l.startswith('#') and '=' in l)))
+    miss = refs - ids
+    if not t.rstrip().endswith('END-ISO-10303-21;') or 'ENDSEC;' not in t: raise Exception('thiếu phần kết')
+    if miss: raise Exception('%d tham chiếu treo' % len(miss))
+    return 'cấu trúc STEP khép kín, %d đối tượng, 0 tham chiếu treo' % len(ids), len(ids)
+CH = {'ifc': chk_ifc, 'zip': chk_zip, 'zipl': chk_zip_loose, 'docx': chk_docx, 'xlsx': chk_xlsx, 'pptx': chk_pptx, 'pdf': chk_pdf, 'img': chk_img, 'imgp': chk_img_partial, 'pdf2': chk_pdf_pypdf}
 rows = []; okc = 0; tot = 0
 for r in man:
     if loc and loc not in r['id']: continue
@@ -50,7 +57,7 @@ for r in man:
     if not kt or not r['outs']:
         rows.append((r['id'], r['mota'], 'không có file sửa' if not r['outs'] else '', r.get('suckhoe', ''), '')); continue
     for o in r['outs']:
-        if not o['file'].lower().endswith(('.docx', '.xlsx', '.pptx', '.pdf', '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.zip')):
+        if not o['file'].lower().endswith(('.docx', '.xlsx', '.pptx', '.pdf', '.jpg', '.jpeg', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.zip', '.ifc')):
             rows.append((r['id'], r['mota'], os.path.basename(o['file']), '(không có bộ mở tự động)', '')); continue
         tot += 1
         fn = o['file']

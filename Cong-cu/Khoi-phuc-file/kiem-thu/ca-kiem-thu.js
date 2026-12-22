@@ -135,5 +135,11 @@ module.exports = function (KP) {
   add('zip-chen-giua', 'ho-so.zip', 'ZIP chèn 40 byte giữa file', insertAt(0.5, 40), 'zip', { suckhoe: ['hong', 'nhe'], coFile: true });
   add('zip-duoi-0', 'ho-so.zip', 'ZIP đuôi 40% số 0', zeroTail(0.6), 'zip', { suckhoe: 'hong', coFile: true });
   add('zip-sai-duoi', 'ho-so.zip', 'ZIP bị đổi đuôi thành .docx', function (b) { return b; }, null, { loai: 'zip' }, 'ho-so.docx');
+  // ----- IFC (BIM) -----
+  add('ifc-lanh', 'mo-hinh.ifc', 'IFC lành', function (b) { return b; }, null, { loai: 'ifc', suckhoe: 'tot', coFile: false });
+  add('ifc-cut-60', 'mo-hinh.ifc', 'IFC cắt cụt 60%', cut(0.6), 'ifc', { loai: 'ifc', suckhoe: 'hong', coFile: true });
+  add('ifc-cut-giua-dong', 'mo-hinh.ifc', 'IFC cắt giữa một đối tượng', cutAt(60000 + 17), 'ifc', { loai: 'ifc', suckhoe: 'hong', coFile: true });
+  add('ifc-mat-cuoi', 'mo-hinh.ifc', 'IFC mất 40 byte cuối', dropTail(40), 'ifc', { loai: 'ifc', suckhoe: 'hong', coFile: true });
+  add('ifc-nul', 'mo-hinh.ifc', 'IFC đuôi 30% toàn số 0', zeroTail(0.7), 'ifc', { suckhoe: 'hong', coFile: true });
   return K;
 };
