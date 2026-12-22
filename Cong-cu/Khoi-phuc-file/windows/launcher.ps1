@@ -3,6 +3,8 @@
 # Không ghi/xóa file của bạn. Mỗi lần mở sẽ tự kiểm tra bản mới (không có mạng thì mở bản đang có).
 # Nút "Cập nhật" tải bản mới từ GitHub (có kiểm SHA-256). Nút "Sức khỏe ổ đĩa" chỉ đọc.
 $ErrorActionPreference = 'Stop'
+# Mở bằng lối tắt thì không có cửa sổ đen, nên lỗi phải hiện bằng hộp thông báo
+trap { try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)`n`nHãy bấm đôi KhoiPhucFile.bat trong thư mục app rồi chụp màn hình gửi đi.", 'Recover File') } catch { }; break }
 $ProgressPreference = 'SilentlyContinue'   # thanh tiến trình làm PowerShell 5.1 tải rất chậm
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $www  = Join-Path $root 'www'
@@ -135,6 +137,27 @@ function Read-Raw([string]$dev, [int64]$off, [int]$len) {
   return ,$out
 }
 
+# ---- Lối tắt có biểu tượng trên Desktop (tạo MỘT lần; bạn bỏ đi thì app không tạo lại) ----
+function New-LoiTat {
+  $da = Join-Path $root 'da-tao-loi-tat.txt'
+  if ($env:OS -ne 'Windows_NT' -or (Test-Path $da) -or ($root -like "$env:TEMP*")) { return }
+  try {
+    $ico = Join-Path $www 'app.ico'; if (-not (Test-Path $ico)) { return }
+    $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Recover File - Nho Phuc.lnk'
+    if (-not (Test-Path $lnk)) {
+      $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+      # conhost: để tham số ẩn cửa sổ có tác dụng cả trên Windows 11
+      $s.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+      $s.Arguments = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $root 'launcher.ps1') + '"'
+      $s.WorkingDirectory = $root; $s.IconLocation = $ico; $s.WindowStyle = 7; $s.Description = 'Recover File van nang - Nho Phuc'
+      $s.Save()
+    }
+    Set-Content -Path $da -Value $lnk -Encoding UTF8
+    Write-Host 'Đã tạo biểu tượng "Recover File - Nho Phuc" trên Desktop: lần sau bấm vào đó là mở.'
+  } catch { Write-Host "Chưa tạo được lối tắt ($($_.Exception.Message))" }
+}
+New-LoiTat
+
 # ---- Máy chủ cục bộ ----
 $port = 0; $listener = $null
 $may = '127.0.0.1'
@@ -148,7 +171,7 @@ function Open-App {
 }
 Open-App
 Write-Host "Recover File vạn năng – Nho Phúc đang chạy ở $url (đóng cửa sổ app để thoát)."
-$mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.txt' = 'text/plain; charset=utf-8' }
+$mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json; charset=utf-8'; '.css' = 'text/css; charset=utf-8'; '.png' = 'image/png'; '.ico' = 'image/x-icon'; '.txt' = 'text/plain; charset=utf-8' }
 while ($listener.IsListening) {
   $async = $listener.BeginGetContext($null, $null)
   while (-not $async.AsyncWaitHandle.WaitOne(1000)) {
@@ -177,6 +200,11 @@ while ($listener.IsListening) {
       }
       if ($path -eq '/api/doc') { $q = $ctx.Request.QueryString; Send-Bytes $ctx (Read-Raw ([string]$q['d']) ([int64]$q['off']) ([int]$q['len'])) 'application/octet-stream'; continue }
       Send-Text $ctx 'không có' 'text/plain; charset=utf-8' 404; continue
+    }
+    if ($path -eq '/hinh-nen') {   # ảnh nền riêng: bỏ file hinh-nen.jpg hoặc .png vào thư mục app
+      $anh = @('hinh-nen.jpg', 'hinh-nen.png') | ForEach-Object { Join-Path $root $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+      if ($anh) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($anh)) $(if ($anh -like '*.png') { 'image/png' } else { 'image/jpeg' }) } else { Send-Text $ctx 'không thấy' 'text/plain; charset=utf-8' 404 }
+      continue
     }
     $rel = if ($path -eq '/') { 'index.html' } else { $path.TrimStart('/') }
     if ($rel -match '\.\.' -or $rel -match '[\\:]') { Send-Text $ctx 'cấm' 'text/plain; charset=utf-8' 403; continue }
