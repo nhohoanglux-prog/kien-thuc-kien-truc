@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Sửa đường dẫn script kiểm cắt RAW (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.16: cắt tìm ảnh RAW từ thẻ nhớ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.15: thêm ca TIFF/PSD/RAW/DWG/DXF (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.14: đọc ổ ext4 (đồng bộ từ kho riêng).

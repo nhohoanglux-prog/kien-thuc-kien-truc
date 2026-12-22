@@ -1,4 +1,4 @@
-var fs=require('fs');var KP=require('../../cli/nap.js')();
+var fs=require('fs');var KP=require('../cli/nap.js')();
 var dng=fs.readFileSync('/tmp/kp-mau/anh-may.dng'),tif=fs.readFileSync('/tmp/kp-mau/anh.tif'),jpg=fs.readFileSync('/tmp/kp-mau/anh.jpg');
 // RAW giả "thật hơn": IFD0 có JPEG nhúng (273/279) + dải RAW, cỡ 600 KB, đầu CR2
 function mkraw(sz){var b=Buffer.alloc(sz,0x5A);b.write('II*\0',0,'latin1');b.writeUInt32LE(16,4);b.write('CR',8,'latin1');b[10]=2;b[11]=0;b.writeUInt32LE(0,12);
