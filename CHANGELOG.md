@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.37: ghép đoán ảnh JPEG phân mảnh (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.36: ảnh JPEG phân mảnh trên thẻ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.35: nhãn kết quả từng file (đồng bộ từ kho riêng).
 - 22.12.2026: Thêm file chuyển giao 0.2.34 (đồng bộ từ kho riêng).
