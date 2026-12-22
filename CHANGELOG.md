@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Thêm file chuyển giao 0.2.34 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.34: bỏ bảng màu xlsx hỏng (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.33: xmlns ký tự cấm, mẫu PDF và ảnh giàu (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.32: sửa lỗi cắt rác XML, loại nội dung, tiền tố, rels (đồng bộ từ kho riêng).
