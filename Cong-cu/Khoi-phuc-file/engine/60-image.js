@@ -108,9 +108,9 @@ function analyzePng(b, ctx) {
   var parts = []; idat.forEach(function (x) { var e = Math.min(b.length, x.dataOff + x.len); parts.push(b.subarray(x.dataOff, e)); });
   var z = U.concat(parts), r = KP.inflateZlib(z, 0); ctx.png.inflate = r; ctx.png.z = z;
   if (!inter && ct in { 0: 1, 2: 1, 3: 1, 4: 1, 6: 1 }) {
-    var rb = pngRowBytes(w, ct, depth) + 1, rows = Math.floor(r.out.length / rb); ctx.png.rows = rows; ctx.png.rb = rb;
+    var rb = pngRowBytes(w, ct, depth) + 1, rows = Math.floor(r.out.length / rb); for (var ry = 0; ry < rows; ry++) if (r.out[ry * rb] > 4) { rows = ry; ctx.png.filtBad = true; break; } ctx.png.rows = rows; ctx.png.rb = rb;
     if (r.complete && rows >= h) ctx.add('ok', 'png-pix', 'Dữ liệu điểm ảnh giải nén đủ ' + h + ' hàng');
-    else ctx.add('loi', 'png-pix', 'Dữ liệu điểm ảnh chỉ đủ ' + rows + '/' + h + ' hàng (' + Math.round(rows * 100 / h) + '%)', (r.error ? 'Lỗi giải nén: ' + r.error + '. ' : '') + 'Phần dưới ảnh mất; công cụ cắt ảnh còn ' + rows + ' hàng đầy đủ.');
+    else ctx.add('loi', 'png-pix', 'Dữ liệu điểm ảnh chỉ đủ ' + rows + '/' + h + ' hàng (' + Math.round(rows * 100 / h) + '%)', (r.error ? 'Lỗi giải nén: ' + r.error + '. ' : '') + (ctx.png.filtBad ? 'Gặp hàng có bộ lọc sai (dữ liệu bị đổi byte) nên dừng ở đó. ' : '') + 'Phần dưới ảnh mất; công cụ cắt ảnh còn ' + rows + ' hàng đầy đủ.');
   } else if (!r.complete) ctx.add('loi', 'png-pix', 'Luồng điểm ảnh bị cắt/hỏng (' + r.error + ')');
 }
 function pngChunk(type, data) { var o = new Uint8Array(12 + data.length); U.wbe32(o, 0, data.length); o.set(U.ascii(type), 4); o.set(data, 8); U.wbe32(o, 8 + data.length, U.crc32(o, 4, 8 + data.length)); return o; }
@@ -156,6 +156,35 @@ function repairPng(b, ctx, out) {
 KP.formats.png = { analyze: analyzePng, repair: repairPng };
 
 /* ================= GIF ================= */
+function lzwDecode(min, data, max) { // trả {px, ok}: ok=true nếu gặp mã kết thúc đúng và đủ điểm ảnh
+  var clear = 1 << min, eoi = clear + 1, size = min + 1, next = eoi + 1, bits = 0, cur = 0, pos = 0, prev = -1;
+  var pre = new Int32Array(4096), suf = new Uint8Array(4096), len = new Uint16Array(4096); for (var i = 0; i < clear; i++) { suf[i] = i; len[i] = 1; pre[i] = -1; }
+  var out = new Uint8Array(max), op = 0, stack = new Uint8Array(4097), ok = false;
+  while (op < max) {
+    while (bits < size && pos < data.length) { cur |= data[pos++] << bits; bits += 8; }
+    if (bits < size) break; var code = cur & ((1 << size) - 1); cur >>>= size; bits -= size;
+    if (code === clear) { size = min + 1; next = eoi + 1; prev = -1; continue; }
+    if (code === eoi) { ok = true; break; }
+    var c = code, sp = 0, first;
+    if (prev === -1) { if (code >= clear) break; out[op++] = code; prev = code; continue; }
+    if (code > next || (code === next && next >= 4096)) break;
+    if (code === next) { c = prev; } while (c >= clear) { stack[sp++] = suf[c]; c = pre[c]; } first = c; stack[sp++] = c;
+    if (code === next) { /* KwKwK */ var tmp = stack.subarray(0, sp).slice(); for (var q = sp - 1; q >= 0; q--) { if (op < max) out[op++] = tmp[q]; } if (op < max) out[op++] = first; }
+    else for (var q2 = sp - 1; q2 >= 0; q2--) { if (op < max) out[op++] = stack[q2]; }
+    if (next < 4096) { pre[next] = prev; suf[next] = first; next++; if (next === (1 << size) && size < 12) size++; }
+    prev = code;
+  }
+  return { px: out, n: op, ok: ok || op >= max };
+}
+function lzwStored(min, px) { // mã hóa LZW "không nén": chèn mã xóa đều đặn để độ rộng mã không tăng
+  var clear = 1 << min, eoi = clear + 1, size = min + 1, acc = 0, bits = 0, o = [], cnt = 0;
+  function put(c) { acc |= c << bits; bits += size; while (bits >= 8) { o.push(acc & 255); acc >>>= 8; bits -= 8; } }
+  put(clear);
+  for (var i = 0; i < px.length; i++) { put(px[i]); if (++cnt >= clear - 2) { put(clear); cnt = 0; } }
+  put(eoi); if (bits > 0) o.push(acc & 255);
+  var r = [min]; for (var k = 0; k < o.length; k += 255) { var seg = o.slice(k, k + 255); r.push(seg.length); for (var j = 0; j < seg.length; j++) r.push(seg[j]); } r.push(0);
+  return new Uint8Array(r);
+}
 function gifWalk(b) {
   var p = 13, n = b.length, res = { w: U.u16(b, 6), h: U.u16(b, 8), frames: 0, trailer: false, lastOk: 13, cut: false };
   if (n < 13) { res.cut = true; return res; }
@@ -166,9 +195,11 @@ function gifWalk(b) {
     if (t === 0x21) { p += 2; while (p < n && b[p]) p += b[p] + 1; if (p >= n) { res.cut = true; return res; } p++; res.lastOk = p; continue; }
     if (t === 0x2C) {
       if (p + 10 > n) { res.cut = true; return res; }
-      var lf = b[p + 9]; p += 10; if (lf & 0x80) p += 3 * (1 << ((lf & 7) + 1)); p++; // LZW min
-      var good = p; while (p < n && b[p]) { if (p + b[p] + 1 > n) { res.cut = true; res.partialFrame = good; return res; } p += b[p] + 1; good = p; }
+      var p0 = p, iw = U.u16(b, p0 + 5), ih = U.u16(b, p0 + 7), lf = b[p0 + 9]; p += 10; if (lf & 0x80) p += 3 * (1 << ((lf & 7) + 1)); var minPos = p; p++; // LZW min
+      var good = p, dstart = p; while (p < n && b[p]) { if (p + b[p] + 1 > n) { res.cut = true; res.partialFrame = good; return res; } p += b[p] + 1; good = p; }
       if (p >= n) { res.cut = true; res.partialFrame = good; return res; }
+      var dparts = [], q = dstart; while (b[q]) { dparts.push(b.subarray(q + 1, q + 1 + b[q])); q += b[q] + 1; }
+      (res.fr = res.fr || []).push({ min: b[minPos], iw: iw, ih: ih, p0: p0, minPos: minPos, dataEnd: p + 1, data: U.concat(dparts) });
       p++; res.frames++; res.lastOk = p; continue;
     }
     res.err = 'khối lạ 0x' + t.toString(16) + ' tại ' + p; return res;
@@ -179,12 +210,20 @@ KP.formats.gif = {
   analyze: function (b, ctx) {
     var r = gifWalk(b); ctx.gif = r;
     ctx.add('ok', 'gif-kt', 'Kích thước ' + r.w + '×' + r.h + ', ' + r.frames + ' khung hình đầy đủ');
+    (r.fr || []).forEach(function (f, i) { if (f.min < 2 || f.min > 8) { f.lzwBad = true; return; } var d = lzwDecode(f.min, f.data, f.iw * f.ih); f.dec = d; if (!d.ok || d.n < f.iw * f.ih) { f.lzwBad = true; r.lzwBad = (r.lzwBad || 0) + 1; ctx.add('loi', 'gif-lzw', 'Khung hình ' + (i + 1) + ': dữ liệu nén LZW hỏng/ngắn (giải được ' + d.n + '/' + (f.iw * f.ih) + ' điểm ảnh)', 'Công cụ ghi lại khung này bằng dữ liệu hợp lệ, phần mất tô chỉ số màu 0.'); } });
     if (r.err) ctx.add('loi', 'gif-khoi', r.err); if (r.cut) ctx.add('loi', 'gif-cut', 'GIF bị cắt cụt giữa dữ liệu ảnh', 'Phần cuối mất; còn ' + r.frames + ' khung nguyên vẹn' + (r.partialFrame ? ' + 1 khung dở' : '') + '.');
     else if (!r.trailer && !r.err) ctx.add('loi', 'gif-trailer', 'Thiếu dấu kết thúc 0x3B');
     else if (r.trailer) ctx.add('ok', 'gif-trailer', 'Có dấu kết thúc');
   },
   repair: function (b, ctx, out) {
-    var r = ctx.gif; if (!r || (r.trailer && !r.err)) return;
+    var r = ctx.gif; if (!r) return;
+    if (r.lzwBad && !r.cut) { // dựng lại khung hỏng bằng LZW hợp lệ
+      var parts = [], at = 0, nfix = 0; r.fr.forEach(function (f) { parts.push(b.subarray(at, f.minPos)); at = f.dataEnd; if (f.lzwBad && f.dec && f.min >= 2 && f.min <= 8) { var px = f.dec.px; parts.push(lzwStored(f.min, px)); nfix++; } else parts.push(b.subarray(f.minPos, f.dataEnd)); });
+      if (!r.err) parts.push(b.subarray(at)); var o2 = U.concat(parts); if (o2[o2.length - 1] !== 0x3B) o2 = U.concat([o2, new Uint8Array([0x3B])]);
+      out.push({ name: U.stem(ctx.name) + '.khoi-phuc.gif', bytes: o2, mota: 'GIF dựng lại ' + nfix + ' khung hình có dữ liệu nén hỏng (phần mất tô màu chỉ số 0)', tin: 60 });
+      out.actions = (out.actions || []).concat(['Giải mã LZW từng khung, ghi lại ' + nfix + ' khung bằng dữ liệu hợp lệ; điểm ảnh mất tô chỉ số màu 0.']); out.partial = true; return;
+    }
+    if (r.trailer && !r.err) return;
     var end = r.partialFrame || r.lastOk, bytes = new Uint8Array(end + (r.partialFrame ? 2 : 1)); bytes.set(b.subarray(0, end));
     if (r.partialFrame) { bytes[end] = 0; bytes[end + 1] = 0x3B; } else bytes[end] = 0x3B;
     out.push({ name: U.stem(ctx.name) + '.khoi-phuc.gif', bytes: bytes, mota: 'GIF cắt đúng chỗ và thêm dấu kết thúc', tin: r.frames ? 80 : 40 });

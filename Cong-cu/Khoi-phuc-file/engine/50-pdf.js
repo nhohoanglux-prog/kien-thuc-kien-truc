@@ -179,9 +179,9 @@ function analyzePdf(b, ctx) {
   var lenBad = 0, lenTot = 0; sc.order.forEach(function (n) { var o = sc.objs[n]; if (o.isStream && !o.partial) { lenTot++; if (o.declLen !== null && o.declLen !== undefined && o.declLen !== o.dataEnd - o.dataStart) lenBad++; } });
   if (lenBad) ctx.add('canh-bao', 'pdf-length', lenBad + '/' + lenTot + ' luồng khai báo /Length sai so với thực tế', 'Sẽ được ghi lại đúng.');
   // luồng nén hỏng
-  var flBad = 0, flTot = 0; sc.order.slice(0, 4000).forEach(function (n) { var o = sc.objs[n]; if (o.isStream && /FlateDecode/.test(o.dict) && !/\/Type\s*\/XRef/.test(o.dict) && !/DCTDecode|JPXDecode/.test(o.dict) && (o.dataEnd - o.dataStart) < 8e6) { flTot++; var r = KP.pdfStreamData(bb, o); if (!r.complete && !o.partial) flBad++; } });
+  var flBad = 0, flTot = 0, flAny = 0; sc.order.slice(0, 4000).forEach(function (n) { var o = sc.objs[n]; if (o.isStream && /FlateDecode/.test(o.dict) && !/\/Type\s*\/XRef/.test(o.dict) && !/DCTDecode|JPXDecode/.test(o.dict) && (o.dataEnd - o.dataStart) < 8e6) { flTot++; var r = KP.pdfStreamData(bb, o); if (!r.complete && !o.partial) flBad++; if (!r.complete || o.partial) flAny++; } });
   if (flBad) ctx.add('loi', 'pdf-flate', flBad + '/' + flTot + ' luồng nén (nội dung trang/ảnh) bị hỏng giữa chừng', 'Phần trang tương ứng có thể trắng hoặc thiếu ảnh. Không vá được byte hỏng; có thể trích phần còn đọc được.');
-  ctx.meta.flateHong = flBad;
+  ctx.meta.flateHong = flBad; ctx.meta.flateFrac = flTot ? flAny / flTot : 0;
   // trang có nội dung?
   var noC = 0; P.pages.forEach(function (n) { var t = objText(S, n), cr = getRef(t, 'Contents'); if (cr) { if (!S.sc.objs[cr.num] && !S.comp[cr.num]) noC++; } else if (!/\/Contents\s*\[/.test(t)) noC++; });
   if (noC) ctx.add('loi', 'pdf-trang-trang', noC + ' trang không còn nội dung (đối tượng /Contents mất) nên hiện TRẮNG');
@@ -311,7 +311,7 @@ function repairPdf(b, ctx, out) {
   if (closed) acts.push('Đóng lại ' + closed + ' đối tượng bị cắt cụt (giữ phần dữ liệu còn).');
   if (hdr) acts.push('Bỏ ' + hdr + ' byte rác phía trước tiêu đề.');
   if (R.encDict) acts.push('PDF có mã hóa: giữ nguyên /Encrypt và /ID, không giải mã.');
-  var conf = 92 - Math.min(60, (ctx.meta.flateHong || 0) * 6 + (sc.trunc ? 12 : 0)); if (!P.pages.length) conf = Math.min(conf, 20);
+  var conf = 92 - Math.min(60, (ctx.meta.flateHong || 0) * 6 + (sc.trunc ? 12 : 0)); conf -= Math.round(55 * (ctx.meta.flateFrac || 0)); if (P.pages.length && blankN) conf -= Math.round(45 * blankN / P.pages.length); if (!P.pages.length) conf = Math.min(conf, 20);
   var nm = U.stem(ctx.name) + '.khoi-phuc.pdf';
   out.push({ name: nm, bytes: bytes, mota: 'PDF đã dựng lại xref/trailer' + (ctx.meta.flateHong || sc.trunc ? ' (khôi phục một phần)' : ''), tin: Math.max(5, conf) });
   out.actions = (out.actions || []).concat(acts); out.partial = !!(ctx.meta.flateHong || sc.trunc);
