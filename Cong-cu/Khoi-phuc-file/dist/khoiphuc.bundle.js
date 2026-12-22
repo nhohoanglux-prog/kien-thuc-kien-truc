@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.33 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.34 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.33';
+KP.VERSION = '0.2.34';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -863,6 +863,10 @@ KP.officeFix = function (parts, kind, log) {
       var okA = { cellStyle: ['name', 'xfId', 'builtinId', 'iLevel', 'hidden', 'customBuiltin'], xf: ['numFmtId', 'fontId', 'fillId', 'borderId', 'xfId', 'quotePrefix', 'pivotButton', 'applyNumberFormat', 'applyFont', 'applyFill', 'applyBorder', 'applyAlignment', 'applyProtection'] }, st2 = stx.replace(/<(cellStyle|xf)\b([^<>]*?)(\/?)>/g, function (all, tg, at, sl) { var kept = '', ch = false; at.replace(/\s([A-Za-z_][\w:.\-]*)\s*=\s*("[^"]*"|'[^']*')/g, function (m, nm, v) { if (okA[tg].indexOf(nm) >= 0) kept += ' ' + nm + '=' + v; else ch = true; return m; }); return ch ? '<' + tg + kept + sl + '>' : all; });
       if (/<cellStyle\b(?![^>]*\bxfId=)[^>]*>/.test(st2) || /<cellStyle\b[^>]*[^\/]>/.test(st2)) { var st3 = st2.replace(/<cellStyles\b[\s\S]*?(<\/cellStyles>|(?=<\/styleSheet>)|$)/, ''); if (st3 !== st2) { st2 = st3; fixes.thamChieuBo++; } }
       if (st2 !== stx) { setPart(parts, 'xl/styles.xml', U.utf8(st2)); stx = st2; fixes.thamChieuBo++; }
+    }
+    if (parts['xl/styles.xml'] && /<colors\b/.test(stx)) { // bảng màu tùy chỉnh có phần tử hỏng (thiếu rgb, thẻ lạ) làm openpyxl báo hỏng -> bỏ cả khối <colors> (Excel dùng bảng màu mặc định)
+      var cm = /<colors\b[\s\S]*?(<\/colors>|(?=<\/styleSheet>)|$)/.exec(stx), cbad = false;
+      if (cm) { cm[0].replace(/<([A-Za-z:]+)\b([^<>]*)>/g, function (a, tg, at) { if (tg === 'rgbColor' && !/\brgb="[0-9A-Fa-f]{8}"/.test(at)) cbad = true; else if (!/^(colors|indexedColors|rgbColor|mruColors|color)$/.test(tg)) cbad = true; return a; }); if (cbad || !/<\/colors>/.test(cm[0])) { var st4 = stx.replace(cm[0], ''); setPart(parts, 'xl/styles.xml', U.utf8(st4)); stx = st4; fixes.thamChieuBo++; } }
     }
     if (!parts['xl/styles.xml'] || stBad || stx.indexOf('</cellXfs>') < 0 || /<(fill|font|border)><\/\1>/.test(stx) || stx.indexOf('<cellXfs') < 0) {
       setPart(parts, 'xl/styles.xml', U.utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'));
