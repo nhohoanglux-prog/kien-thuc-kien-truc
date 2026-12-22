@@ -241,7 +241,7 @@ D.survey = function (rd, size, opts) {
         if (!job) { rep.ghi.push('Hệ tệp ' + fs.toUpperCase() + ': chưa đọc tên file đã xóa, chỉ dùng được "Cắt tìm theo nội dung".'); return; }
         return job.then(function (r) { if (r.loi) { rep.ghi.push(r.loi); return; } r.ents.forEach(function (e) { e.phan = p; rep.ents.push(e); }); rep.ghi.push('  → thấy ' + r.ents.length + ' file có tên ở phần ' + (fs === 'ntfs' ? 'MFT' : 'thư mục') + (fs === 'ext' ? ' (chỉ file còn nguyên; ext xóa file là xóa luôn bảng vị trí dữ liệu nên file đã xóa phải dùng "Cắt tìm theo nội dung")' : ' cũ (kể cả đã xóa/đã bị format).')); });
       });
-    }); }, Promise.resolve()).then(function () {
+    }); }, Promise.resolve()).then(function () { return KP.rawThe ? KP.rawThe.danhDau(rd, rep) : rep; }).then(function () {
       rep.ents = rep.ents.filter(function (e) { return !e.dir && e.size > 0; }); var live = rep.ents.filter(function (e) { return e.inuse; }).length; rep.dem = { tong: rep.ents.length, daXoa: rep.ents.length - live, conGhi: live };
       return rep;
     });
