@@ -1,12 +1,12 @@
 {
  "ten": "Khôi phục file vạn năng",
- "phienBan": "0.2.15",
+ "phienBan": "0.2.16",
  "ngay": "2026-12-22",
  "files": [
   {
    "duongDan": "dist/khoiphuc.bundle.js",
-   "sha256": "2bd5db4ecc774be540e79ef029d87b633a202bfb88091b1412186178a69263b6",
-   "bytes": 275593
+   "sha256": "b4ec63879e8e7408dd6ed11105e29b5c928cead508061fb602596fd681ffabb6",
+   "bytes": 279131
   },
   {
    "duongDan": "dist/index.html",
