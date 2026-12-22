@@ -150,7 +150,7 @@ function repairPng(b, ctx, out) {
   parts.push(pngChunk('IHDR', ihdr)); other.forEach(function (o) { parts.push(o); }); parts.push(pngChunk('IDAT', z)); parts.push(pngChunk('IEND', new Uint8Array(0)));
   var idatBad = L.filter(function (x) { return x.type === 'IDAT' && x.crcOk === false; }).length; if (idatBad) acts.push('Dữ liệu IDAT sai CRC: đã giải nén thử bất chấp CRC, ảnh có thể sọc từ chỗ đổi bit.');
   if (!c.iend) acts.push('Thêm chunk IEND kết thúc.');
-  out.push({ name: U.stem(ctx.name) + '.khoi-phuc.png', bytes: U.concat(parts), mota: truncated ? 'PNG cắt còn ' + newH + '/' + h + ' hàng' : 'PNG đã dựng lại chunk', tin: truncated ? Math.round(30 + 50 * newH / h) : 85 });
+  out.push({ name: U.stem(ctx.name) + '.khoi-phuc.png', bytes: U.concat(parts), mota: truncated ? 'PNG cắt còn ' + newH + '/' + h + ' hàng' : 'PNG đã dựng lại chunk', tin: Math.min(truncated ? Math.round(30 + 50 * newH / h) : 85, idatBad ? 50 : 100) });
   out.actions = (out.actions || []).concat(acts); out.partial = truncated;
 }
 KP.formats.png = { analyze: analyzePng, repair: repairPng };

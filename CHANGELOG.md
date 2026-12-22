@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.26: pptx dựng lại slide, PNG tin thấp hơn (đồng bộ từ kho riêng).
 - 22.12.2026: Chuyển giao 13:00 + hướng dẫn thử thẻ thật (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.25: xmlns rác, JPEG hỏng đầu (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.24: kiểm XML chặt hơn (đồng bộ từ kho riêng).
