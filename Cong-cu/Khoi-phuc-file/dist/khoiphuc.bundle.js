@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.39 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.41 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.39';
+KP.VERSION = '0.2.41';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -229,6 +229,7 @@ var TYPES = KP.types = {
   zip:  { nhan: 'ZIP / gói nén', ext: ['zip', 'rbz', '3mf', 'kmz', 'odt', 'ods', 'odp', 'jar', 'epub', 'apk', 'vsix', 'skp_zip'], nhom: 'zip' },
   ole:  { nhan: 'Tài liệu OLE (DOC/XLS/PPT cũ)', ext: ['doc', 'xls', 'ppt', 'msg', 'pub', 'vsd', 'mpp', 'dot', 'xlt', 'pps'], nhom: 'ole' },
   rvt:  { nhan: 'Revit (RVT/RFA/RTE/RFT)', ext: ['rvt', 'rfa', 'rte', 'rft'], nhom: 'ole' },
+  d5:   { nhan: 'D5 Render (.drs/.d5a)', ext: ['drs', 'd5a', 'd5s'], nhom: 'd5' },
   dwg:  { nhan: 'AutoCAD (DWG)', ext: ['dwg'], nhom: 'cad' },
   dxf:  { nhan: 'AutoCAD (DXF)', ext: ['dxf'], nhom: 'cad' },
   skp:  { nhan: 'SketchUp (SKP)', ext: ['skp', 'skb'], nhom: 'skp' },
@@ -264,6 +265,8 @@ KP.detect = function (b, name) {
   if (!b.length) return r('zero', 'File 0 byte');
   if (U.allSame(b.subarray(0, Math.min(b.length, 1 << 16))) && b[0] === 0 && U.zeroRun(b, true) > b.length / 2) return r('zero', 'Toàn số 0 (dữ liệu bị xóa/sạch)');
   var h = b, m;
+  // D5 Render: định dạng không công bố nên nhận theo đuôi, trừ khi nội dung rõ là loại khác (ảnh, PDF, OLE, PSD)
+  if (TYPES.d5.ext.indexOf(ext) >= 0 && !(U.startsWith(b, [0xFF, 0xD8, 0xFF]) || U.startsWith(b, [0x89, 0x50, 0x4E, 0x47]) || U.startsWith(b, U.ascii('%PDF-')) || U.startsWith(b, U.ascii('8BPS')) || U.startsWith(b, [0xD0, 0xCF, 0x11, 0xE0]))) return r('d5', 'đoán theo đuôi .' + ext, false);
   // tìm %PDF- trong 1 KB đầu (có rác phía trước)
   if (U.startsWith(h, [0x25, 0x50, 0x44, 0x46, 0x2D])) return r('pdf');
   if (U.startsWith(h, [0xFF, 0xD8, 0xFF])) return r('jpg');
@@ -340,6 +343,32 @@ KP.duoiDung = function (det, ext) {
   if (d === 'xml') return ext || 'xml';
   if (d === 'zip') return ext || 'zip';
   var t = TYPES[d]; return t && t.ext.length ? t.ext[0] : '';
+};
+/* ===== THÊM (in 3D + map vật liệu): chỉ xen vào khi nhận diện cũ ra "unknown"/"txt" (riêng 3MF: "zip"). ===== */
+[['stl', 'STL (in 3D)', ['stl']], ['obj', 'OBJ (mô hình 3D)', ['obj'], 'text'], ['mtl', 'MTL (vật liệu OBJ)', ['mtl'], 'text'],
+ ['gcode', 'G-code (máy in 3D/CNC)', ['gcode', 'gco', 'gc'], 'text'], ['3mf', '3MF (in 3D)', ['3mf'], 'zip'],
+ ['exr', 'Map EXR', ['exr']], ['hdr', 'Map HDR (Radiance)', ['hdr', 'pic']], ['tga', 'Map TGA', ['tga', 'icb', 'vda', 'vst']], ['dds', 'Map DDS', ['dds']]
+].forEach(function (x) { TYPES[x[0]] = { nhan: x[1], ext: x[2], nhom: x[3] || x[0] }; });
+var detectCu = KP.detect;
+KP.detect = function (b, name) {
+  var d = detectCu(b, name), ext = U.extOf(name), id = null;
+  var r = function (i) { var t = TYPES[i]; return { id: i, nhan: t.nhan, nhom: t.nhom, chiTiet: '', chacChan: true }; };
+  if (d.id === 'zip') {
+    if (ext === '3mf' || (KP.zipNames && KP.zipNames(b).some(function (n) { return /^3D\/[^\/]+\.model$/i.test(n); }))) return r('3mf');
+    return d;
+  }
+  if (d.id !== 'unknown' && d.id !== 'txt') return d;
+  if (U.startsWith(b, [0x76, 0x2F, 0x31, 0x01])) id = 'exr';
+  else if (/^#\?(RADIANCE|RGBE)/.test(U.str(b, 0, 10))) id = 'hdr';
+  else if (U.str(b, 0, 4) === 'DDS ' && U.u32(b, 4) === 124) id = 'dds';
+  else if (ext === 'stl') id = 'stl';
+  else if (ext === 'obj') id = 'obj';
+  else if (ext === 'mtl') id = 'mtl';
+  else if (ext === 'gcode' || ext === 'gco' || ext === 'gc') id = 'gcode';
+  else if ((b.length > 26 && U.str(b, b.length - 18, 17) === 'TRUEVISION-XFILE.') || (TYPES.tga.ext.indexOf(ext) >= 0 && KP.tgaHead && KP.tgaHead(b))) id = 'tga';
+  else if (/^\s*solid\b[\s\S]*facet\s+normal/.test(U.str(b, 0, 2048))) id = 'stl';
+  else if (d.id === 'unknown' && b.length >= 134 && (b.length - 84) % 50 === 0 && U.u32(b, 80) === (b.length - 84) / 50) id = 'stl';
+  return id ? r(id) : d;
 };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
@@ -1647,6 +1676,7 @@ function cfbOpen(b) {
   var ss = 1 << U.u16(b, 30), ms = 1 << U.u16(b, 32), nfat = U.u32(b, 44), dir0 = U.u32(b, 48), cutoff = U.u32(b, 56), mf0 = U.u32(b, 60), nmf = U.u32(b, 64), dif0 = U.u32(b, 68), ndif = U.u32(b, 72);
   if (ss !== 512 && ss !== 4096) return null;
   var nsect = Math.floor((b.length - 512) / ss), difat = [], i;
+  ndif = Math.min(ndif, Math.ceil(nsect / (ss / 4)) + 2); // header hỏng: không cho vòng DIFAT chạy vô hạn
   for (i = 0; i < 109; i++) { var v = U.u32(b, 76 + 4 * i); if (v !== FREE) difat.push(v); }
   var d = dif0, g = 0; while (d !== ENDC && d !== FREE && g++ < ndif + 2) { var o = 512 + d * ss; if (o + ss > b.length) break; for (i = 0; i < ss / 4 - 1; i++) { var vv = U.u32(b, o + 4 * i); if (vv !== FREE) difat.push(vv); } d = U.u32(b, o + ss - 4); }
   var fat = [], badFat = 0;
@@ -1731,16 +1761,120 @@ function repairOle(b, ctx, out) {
 KP.formats.ole = { analyze: analyzeOle, repair: repairOle };
 KP.formats.rvt = KP.formats.ole;
 
-/* ===== DWG ===== */
-var DWGV = { AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004', AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018 trở lên' };
-KP.dwgVersion = function (c) { return DWGV[c] ? DWGV[c] + ' (' + c + ')' : 'phiên bản ' + c; };
-function dwgPreview(b) {
-  var ver = U.str(b, 0, 6); if (ver < 'AC1015' || b.length < 40) return null;
-  var seek = U.u32(b, 13); if (!seek || seek + 30 > b.length) return null;
-  var cnt = b[seek + 20]; if (cnt > 10) return null; var res = {};
-  for (var i = 0; i < cnt; i++) { var o = seek + 21 + i * 9, code = b[o], pos = U.u32(b, o + 1), len = U.u32(b, o + 5); if (pos + len <= b.length && len > 0) res[code] = { pos: pos, len: len }; }
+/* ===== Dùng chung cho DWG / 3DM / SKP: chuỗi đọc được, ảnh nhúng ===== */
+function dibToBmp(dib) {
+  if (dib.length < 40) return null; var hs = U.u32(dib, 0); if (hs < 12 || hs > 256) return null;
+  var bpp = U.u16(dib, 14), nc = U.u32(dib, 32) || (bpp > 0 && bpp <= 8 ? 1 << bpp : 0), hdr = new Uint8Array(14); hdr[0] = 0x42; hdr[1] = 0x4D; U.w32(hdr, 2, dib.length + 14); U.w32(hdr, 10, 14 + hs + nc * 4);
+  return U.concat([hdr, dib]);
+}
+function okChar(lo, hi) { return (hi === 0 && ((lo >= 0x20 && lo < 0x7F) || lo >= 0xC0)) || (hi === 1 && lo < 0xB8) || (hi === 2 && lo < 0x50) || (hi === 0x1E); }
+/* các đoạn UTF-16LE đọc được (cả hai độ lệch chẵn/lẻ) */
+function wideRuns(b, from, to, minLen, max) {
+  var res = [], i = from, n = Math.min(to, b.length - 1);
+  while (i < n && res.length < max) {
+    if (b[i] !== 0 || b[i + 1] === 0) { if (okChar(b[i], b[i + 1]) && (i + 3 < n) && okChar(b[i + 2], b[i + 3]) && !(b[i + 1] === 0 && b[i] === 0)) { var j = i, s = ''; while (j + 1 < n && okChar(b[j], b[j + 1])) { s += String.fromCharCode(b[j] | (b[j + 1] << 8)); j += 2; } if (s.length >= minLen) { res.push({ o: i, s: s }); i = j; continue; } } }
+    i++;
+  }
   return res;
 }
+function asciiRuns(b, from, to, minLen, max) {
+  var res = [], i = from, n = Math.min(to, b.length);
+  while (i < n && res.length < max) {
+    var c = b[i];
+    if ((c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)) {
+      var j = i, ok = 0; while (j < n && b[j] >= 0x20 && b[j] < 0x7F) { var d = b[j]; if ((d >= 0x30 && d <= 0x39) || (d >= 0x41 && d <= 0x5A) || (d >= 0x61 && d <= 0x7A) || d === 0x20 || d === 0x5F || d === 0x2D || d === 0x2E || d === 0x2F || d === 0x5C || d === 0x3A) ok++; j++; }
+      var len = j - i; if (len >= minLen && ok >= len * 0.9) res.push({ o: i, s: String.fromCharCode.apply(null, b.subarray(i, j)) });
+      i = j + 1; continue;
+    }
+    i++;
+  }
+  return res;
+}
+var EXTREF = /\.(dwg|dxf|dwt|dwf|shx|ttf|otf|pat|lin|ctb|stb|pc3|pmp|jpe?g|png|tiff?|bmp|gif|pdf|3dm|skp|rvt|ifc|las|rcp|xlsx?|docx?)\b/i;
+function readableStrings(b, opt) {
+  var seen = {}, w = [], a = [], ref = [];
+  wideRuns(b, opt.from || 0, opt.to || b.length, 4, 4000).forEach(function (r) { var s = r.s.replace(/\s+$/, ''); if (s.length < 4 || seen[s]) return; if (!/[A-Za-z\u00C0-\u1EFF]{3}/.test(s)) return; seen[s] = 1; w.push(s); if (EXTREF.test(s)) ref.push(s); });
+  asciiRuns(b, opt.from || 0, opt.to || b.length, opt.minAscii || 8, 4000).forEach(function (r) { var s = r.s; if (seen[s]) return; if (!/[A-Za-z]{4}/.test(s)) return; seen[s] = 1; a.push(s); if (EXTREF.test(s)) ref.push(s); });
+  return { wide: w, ascii: a, ref: ref };
+}
+function stringsText(title, st) {
+  var L = [title, 'Các chuỗi dưới đây đọc thẳng từ byte của file (không phải danh sách đối tượng chính thức); có thể lẫn chuỗi hệ thống.', ''];
+  if (st.ref.length) { L.push('== Tham chiếu tới file ngoài (xref, ảnh, font, bảng nét…) =='); st.ref.slice(0, 200).forEach(function (s) { L.push(s); }); L.push(''); }
+  L.push('== Chuỗi UTF-16 (' + st.wide.length + ') =='); st.wide.slice(0, 1500).forEach(function (s) { L.push(s); });
+  L.push(''); L.push('== Chuỗi ASCII (' + st.ascii.length + ') =='); st.ascii.slice(0, 1500).forEach(function (s) { L.push(s); });
+  return U.utf8(L.join('\r\n') + '\r\n');
+}
+function jpegScan(b, p) {
+  if (b[p + 3] < 0xC0 || b[p + 3] === 0xFF) return null;
+  var q = p + 2, w = 0, h = 0, n = b.length;
+  while (q + 4 <= n) {
+    if (b[q] !== 0xFF) return { end: q, complete: false, w: w, h: h };
+    while (q < n && b[q] === 0xFF) q++; var m = b[q]; q++;
+    if (m === 0xD9) return { end: q, complete: true, w: w, h: h };
+    if (m === 0x01 || (m >= 0xD0 && m <= 0xD7) || m === 0) continue;
+    if (q + 2 > n) return { end: n, complete: false, w: w, h: h };
+    var len = U.be16(b, q); if (len < 2) return null;
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC && q + 7 <= n) { h = U.be16(b, q + 3); w = U.be16(b, q + 5); }
+    q += len;
+    if (m === 0xDA) { // dữ liệu nén: tới dấu hiệu kế tiếp
+      while (q + 1 < n) { if (b[q] === 0xFF && b[q + 1] !== 0 && !(b[q + 1] >= 0xD0 && b[q + 1] <= 0xD7) && b[q + 1] !== 0xFF) break; q++; }
+      if (q + 1 >= n) return { end: n, complete: false, w: w, h: h };
+    }
+  }
+  return { end: n, complete: false, w: w, h: h };
+}
+function pngScan(b, p) {
+  if (U.be32(b, p + 8) !== 13 || U.str(b, p + 12, 4) !== 'IHDR') return null;
+  var q = p + 8, w = U.be32(b, p + 16), h = U.be32(b, p + 20), n = b.length;
+  for (var k = 0; k < 100000; k++) {
+    if (q + 12 > n) return { end: Math.min(n, q), complete: false, w: w, h: h };
+    var len = U.be32(b, q), t = U.str(b, q + 4, 4); if (!/^[A-Za-z]{4}$/.test(t)) return { end: q, complete: false, w: w, h: h };
+    if (q + 12 + len > n) return { end: n, complete: false, w: w, h: h };
+    q += 12 + len; if (t === 'IEND') return { end: q, complete: true, w: w, h: h };
+  }
+  return { end: q, complete: false, w: w, h: h };
+}
+/* cắt ảnh JPEG/PNG nhúng (carve): trả [{kind, off, end, complete, w, h}] */
+function carveImages(b, max) {
+  var res = [], i = 0, n = b.length - 12;
+  while (i < n && res.length < max) {
+    var c = b[i];
+    if (c === 0xFF && b[i + 1] === 0xD8 && b[i + 2] === 0xFF) { var r = jpegScan(b, i); if (r && r.end - i >= 600 && (r.complete || r.end - i > 4000)) { res.push({ kind: 'jpg', off: i, end: r.end, complete: r.complete, w: r.w, h: r.h }); i = r.end; continue; } }
+    else if (c === 0x89 && b[i + 1] === 0x50 && b[i + 2] === 0x4E && b[i + 3] === 0x47 && b[i + 4] === 0x0D) { var r2 = pngScan(b, i); if (r2 && r2.end - i >= 100) { res.push({ kind: 'png', off: i, end: r2.end, complete: r2.complete, w: r2.w, h: r2.h }); i = r2.end; continue; } }
+    i++;
+  }
+  return res;
+}
+/* ===== DWG ===== */
+var DWGV = { AC1001: 'R2.0', AC1002: 'R2.5', AC1003: 'R2.6', AC1004: 'R9', AC1006: 'R10', AC1009: 'R11/R12', AC1012: 'R13', AC1014: 'R14', AC1015: 'AutoCAD 2000', AC1018: 'AutoCAD 2004', AC1021: 'AutoCAD 2007', AC1024: 'AutoCAD 2010', AC1027: 'AutoCAD 2013', AC1032: 'AutoCAD 2018 trở lên' };
+KP.dwgVersion = function (c) { return DWGV[c] ? DWGV[c] + ' (' + c + ')' : 'phiên bản ' + c; };
+var DWG_SENT = [0x1F, 0x25, 0x6D, 0x07, 0xD4, 0x36, 0x28, 0x28, 0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B];
+/* tìm đúng đầu ảnh xem trước quanh con trỏ khai báo (vài bản ghi lệch 16 byte tùy bản AutoCAD) */
+function dwgFindImg(b, pos, code) {
+  for (var d = 0; d <= 64; d = d > 0 ? -d : 1 - d) { var q = pos + d; if (q < 0 || q + 40 > b.length) continue; if (code === 6 ? U.startsWith(b, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], q) : (U.u32(b, q) === 40 && U.u16(b, q + 12) === 1)) return q; }
+  return -1;
+}
+function dwgPreview(b) {
+  var ver = U.str(b, 0, 6); if (ver < 'AC1015' || b.length < 40) return null;
+  var seek = U.u32(b, 13); if (!seek) return null;
+  var r = { seek: seek, ent: {}, bad: [] };
+  if (seek + 21 > b.length) { r.beyond = true; return r; }
+  if (!U.startsWith(b, DWG_SENT, seek)) { r.noSent = true; return r; }
+  var cnt = b[seek + 20]; if (cnt > 10) { r.noSent = true; return r; }
+  for (var i = 0; i < cnt; i++) {
+    var o = seek + 21 + i * 9; if (o + 9 > b.length) { r.beyond = true; break; }
+    var code = b[o], pos = U.u32(b, o + 1), len = U.u32(b, o + 5);
+    if (!len) continue; if (code !== 6 && code !== 2) { if (pos + len <= b.length) r.ent[code] = { pos: pos, len: len }; continue; }
+    var fp = dwgFindImg(b, pos, code); if (fp < 0 || fp + len > b.length + 16) { r.bad.push(code); continue; } r.ent[code] = { pos: fp, len: Math.min(len, b.length - fp), shift: fp - pos };
+  }
+  return r;
+}
+function dwgDecryptHdr(b) {
+  if (b.length < 0x80 + 0x6C) return null; var out = new Uint8Array(0x6C), seed = 1;
+  for (var i = 0; i < 0x6C; i++) { seed = (Math.imul(seed, 0x343FD) + 0x269EC3) >>> 0; out[i] = b[0x80 + i] ^ ((seed >>> 16) & 0xFF); }
+  return U.str(out, 0, 11) === 'AcFssFcAJMB' ? out : null;
+}
+KP.dwgDecryptHdr = dwgDecryptHdr;
 KP.formats.dwg = {
   analyze: function (b, ctx) {
     var ver = U.str(b, 0, 6); ctx.meta.dwgVer = ver;
@@ -1749,25 +1883,180 @@ KP.formats.dwg = {
     if (b.length < 4096) ctx.add('loi', 'dwg-ngan', 'File DWG chỉ ' + b.length + ' byte: quá nhỏ cho một bản vẽ, nhiều khả năng bị cắt/ghi dở');
     var tz = U.zeroRun(b, true); if (tz > 512) ctx.add('loi', 'dwg-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'DWG ghi dở thường để lại đuôi số 0. AutoCAD sẽ báo lỗi khi mở; thử RECOVER, hoặc tên.bak / .sv$.');
     if (/^AC10(12|14|15)$/.test(ver) && b.length > 0x19) { var nrec = U.u32(b, 0x15), mx = 0; if (nrec > 0 && nrec <= 16 && b.length >= 0x19 + nrec * 9) { for (var ri = 0; ri < nrec; ri++) { var ro = 0x19 + ri * 9, end = U.u32(b, ro + 1) + U.u32(b, ro + 5); if (end > mx) mx = end; } if (mx > b.length) ctx.add('loi', 'dwg-cut', 'Bảng vị trí các phần (section locator) báo file phải dài ít nhất ' + U.fmtSize(mx) + ' nhưng file chỉ ' + U.fmtSize(b.length) + ': mất ' + U.fmtSize(mx - b.length) + ' ở cuối', 'File bị cắt/ghi dở. Thử RECOVER trong AutoCAD, tìm .bak/.sv$ hoặc bản sao lưu.'); else ctx.add('ok', 'dwg-dai', 'Độ dài file khớp bảng vị trí các phần (bản AC1015 trở xuống)'); } }
+    if (/^AC10(18|24|27|32)$/.test(ver)) {
+      var h = dwgDecryptHdr(b);
+      if (h) {
+        var lastAddr = U.u32(h, 44) + U.u32(h, 48) * 4294967296, need = lastAddr + 0x100;
+        ctx.meta.dwgLast = lastAddr;
+        if (lastAddr > 0 && lastAddr < 4e12 && b.length < need) ctx.add('canh-bao', 'dwg-cut', 'Tiêu đề (đã giải mã) khai báo trang dữ liệu cuối kết thúc tại ' + U.fmtSize(need) + ' nhưng file chỉ ' + U.fmtSize(b.length) + ': nhiều khả năng mất ' + U.fmtSize(need - b.length) + ' ở cuối', 'Suy ra từ cấu trúc công khai của DWG 2004+ (OpenDesign), chưa đối chiếu với file thật nên chỉ là cảnh báo. Thử RECOVER/.bak.');
+        else if (lastAddr > 0 && lastAddr < 4e12) ctx.add('ok', 'dwg-dai', 'Độ dài file không thấp hơn độ dài tiêu đề DWG 2004+ khai báo');
+      } else ctx.add('info', 'dwg-hdr', 'Không giải mã được tiêu đề mã hóa của DWG 2004+ (không thấy chuỗi "AcFssFcAJMB")', 'Có thể phần đầu file (0x80–0xEC) đã bị ghi đè: AutoCAD sẽ không mở được; RECOVER có thể cứu bằng bản sao tiêu đề thứ hai.');
+    }
     var pv = dwgPreview(b); ctx.dwgPv = pv;
-    if (pv && (pv[2] || pv[6])) ctx.add('ok', 'dwg-pv', 'Còn ảnh xem trước nhúng trong file (đầu file đọc được)'); else if (ver >= 'AC1015') ctx.add('info', 'dwg-pv', 'Không đọc được ảnh xem trước nhúng');
+    if (pv && (pv.ent[2] || pv.ent[6])) ctx.add('ok', 'dwg-pv', 'Còn ảnh xem trước nhúng trong file (đầu file đọc được)');
+    else if (pv && pv.beyond) ctx.add('loi', 'dwg-pv-cut', 'Con trỏ ảnh xem trước (0x' + pv.seek.toString(16) + ') nằm ngoài file', 'File bị cắt ngắn hơn cả vùng ảnh xem trước, hoặc con trỏ ở đầu file bị ghi đè.');
+    else if (pv && pv.noSent) ctx.add('canh-bao', 'dwg-pv', 'Con trỏ ảnh xem trước không trỏ tới đúng mốc nhận dạng', 'Vùng ảnh xem trước bị lệch/ghi đè.');
+    else if (pv && pv.bad.length) ctx.add('canh-bao', 'dwg-pv', 'Ảnh xem trước bị cắt (mã ' + pv.bad.join(',') + ')'); else if (ver >= 'AC1015') ctx.add('info', 'dwg-pv', 'Không đọc được ảnh xem trước nhúng');
+    var st = readableStrings(b, {}); ctx.dwgStr = st; ctx.meta.dwgChuoi = st.wide.length + st.ascii.length;
+    if (st.wide.length + st.ascii.length) ctx.add('info', 'dwg-chuoi', 'Đọc thẳng được ' + st.wide.length + ' chuỗi UTF-16 và ' + st.ascii.length + ' chuỗi ASCII (tên lớp, chữ, tham chiếu…)' + (st.ref.length ? '; ' + st.ref.length + ' tham chiếu file ngoài (xref/ảnh/font): ' + st.ref.slice(0, 3).join(', ') : ''), ver >= 'AC1018' ? 'DWG 2004+ nén phần thân nên chuỗi thấy được rất ít; không đại diện cho toàn bộ bản vẽ.' : 'Danh sách đầy đủ nằm trong file .chuoi-doc-duoc.txt khi bấm sửa.');
     if (ver >= 'AC1018') ctx.add('info', 'dwg-kt', 'DWG 2004+ mã hóa/nén phần thân; công cụ không kiểm được từng đối tượng bên trong. Chỉ AutoCAD (RECOVER/AUDIT) hoặc ODA/RealDWG xác nhận được toàn vẹn.');
+    if (ctx.findings.some(function (f) { return f.nivel === 'loi' || f.nivel === 'canh-bao'; })) ctx.add('info', 'dwg-cuu', 'Cách cứu DWG trong AutoCAD (làm theo thứ tự)', '1) Gõ RECOVER (hoặc RECOVERALL nếu có xref) rồi chọn file; 2) nếu mở được thì chạy AUDIT, chọn Yes để sửa; 3) tìm tên.bak (đổi đuôi thành .dwg), tên.sv$ và file tự lưu (biến SAVEFILEPATH, thường %TEMP%), chỉ để ý file sv$ mới nhất; 4) sau sự cố, bảng Drawing Recovery Manager (lệnh DRAWINGRECOVERY) liệt kê bản tự lưu; 5) Windows: Previous Versions / lịch sử phiên bản đám mây; 6) thử DWG TrueView hoặc phần mềm CAD khác rồi xuất lại. Công cụ này KHÔNG ghi lại DWG vì không kiểm được bên trong.');
     ctx.meta.chiDoc = true;
   },
   repair: function (b, ctx, out) {
-    var pv = ctx.dwgPv; if (!pv) return;
-    if (pv[6]) { var d = b.subarray(pv[6].pos, pv[6].pos + pv[6].len); out.push({ name: U.stem(ctx.name) + '.xem-truoc.png', bytes: U.copy(d), mota: 'Ảnh xem trước nhúng trong DWG', tin: 60 }); }
-    else if (pv[2]) { var dib = b.subarray(pv[2].pos, pv[2].pos + pv[2].len), hdr = new Uint8Array(14); hdr[0] = 0x42; hdr[1] = 0x4D; U.w32(hdr, 2, dib.length + 14); var bpp = U.u16(dib, 14), nc = U.u32(dib, 32) || (bpp <= 8 ? 1 << bpp : 0); U.w32(hdr, 10, 14 + U.u32(dib, 0) + nc * 4); out.push({ name: U.stem(ctx.name) + '.xem-truoc.bmp', bytes: U.concat([hdr, dib]), mota: 'Ảnh xem trước nhúng trong DWG', tin: 60 }); }
-    if (out.length) { out.actions = (out.actions || []).concat(['Trích ảnh xem trước từ vùng preview của DWG (không sửa bản vẽ).']); out.partial = true; }
+    var pv = ctx.dwgPv, acts = [], e;
+    if (pv && pv.ent) {
+      if ((e = pv.ent[6])) { var d = b.subarray(e.pos, e.pos + e.len); if (U.startsWith(d, [0x89, 0x50, 0x4E, 0x47])) { out.push({ name: U.stem(ctx.name) + '.xem-truoc.png', bytes: U.copy(d), mota: 'Ảnh xem trước nhúng trong DWG', tin: 60 }); acts.push('Trích ảnh xem trước PNG của DWG.'); } }
+      if (!out.length && (e = pv.ent[2])) { var bmp = dibToBmp(b.subarray(e.pos, e.pos + e.len)); if (bmp) { out.push({ name: U.stem(ctx.name) + '.xem-truoc.bmp', bytes: bmp, mota: 'Ảnh xem trước nhúng trong DWG', tin: 60 }); acts.push('Trích ảnh xem trước BMP của DWG (thêm tiêu đề BMP).'); } }
+    }
+    var st = ctx.dwgStr; if (st && st.wide.length + st.ascii.length >= 3) { out.push({ name: U.stem(ctx.name) + '.chuoi-doc-duoc.txt', bytes: stringsText('Chuỗi đọc được trong ' + ctx.name, st), mota: 'Tên lớp/chữ/tham chiếu ngoài đọc thẳng từ byte của DWG (tham khảo)', tin: 20 }); acts.push('Liệt kê chuỗi đọc được (' + (st.wide.length + st.ascii.length) + ') ra file văn bản.'); }
+    if (out.length) { out.actions = (out.actions || []).concat(acts).concat(['Không ghi lại DWG: định dạng đóng, không kiểm được bên trong. Dùng RECOVER/.bak/.sv$ (xem phần chẩn đoán).']); out.partial = true; }
   }
 };
 
+/* ===== Rhino 3DM (openNURBS): đọc bảng chunk; ghi lại CHỈ khi chuỗi chunk đầu file còn nguyên ===== */
+var R3NAME = { 0x10000014: 'properties', 0x10000015: 'settings', 0x10000016: 'bitmap', 0x10000025: 'texture-mapping', 0x10000010: 'material', 0x10000023: 'linetype', 0x10000011: 'layer', 0x10000012: 'light', 0x10000013: 'object', 0x10000018: 'group', 0x10000019: 'font', 0x10000020: 'dimstyle', 0x10000022: 'hatch-pattern', 0x10000021: 'instance-def', 0x10000026: 'user-bảng', 0x10000017: 'history' };
+var R3TYPE = { 1: 'point', 2: 'point-cloud', 4: 'curve', 8: 'surface', 16: 'brep', 32: 'mesh', 64: 'layer', 128: 'material', 256: 'light', 512: 'annotation', 1024: 'userdata', 2048: 'instance-def', 4096: 'instance-ref', 8192: 'texture-map', 16384: 'hatch', 32768: 'morph', 65536: 'subd', 131072: 'brep-region', 262144: 'extrusion', 524288: 'clipplane' };
+function r3Ver(b) { var s = U.str(b, 24, 8).trim(); return /^\d+$/.test(s) ? parseInt(s, 10) : null; }
+function r3Chunk(b, o, L, lim) {
+  if (o + 4 + L > lim) return { bad: 'cut-hdr', off: o };
+  var tc = U.u32(b, o), sh = (tc & 0x80000000) !== 0, v;
+  if (L === 8) { var hi = U.u32(b, o + 8); if (hi >= 0x40000000) return { bad: 'len', off: o, tc: tc }; v = U.u32(b, o + 4) + hi * 4294967296; if (sh && hi) { v = U.u32(b, o + 4); } } else v = sh ? (U.u32(b, o + 4) | 0) : U.u32(b, o + 4);
+  var c = { tc: tc, off: o, short: sh, val: v, hdr: 4 + L }; if (sh) { c.end = o + 4 + L; c.dOff = c.end; c.dLen = 0; } else { c.dOff = o + 4 + L; c.dLen = v; c.end = c.dOff + v; if (c.end > lim) c.cut = true; }
+  return c;
+}
+function r3TopOK(tc) { return tc === 1 || tc === 0x7FFF || tc === 0x7FFE || (tc & 0xFFFF0000) === 0x10000000 || (tc & 0xFF000000) === 0x40000000 && false; }
+function r3Kids(b, c, L) {
+  var o = c.dOff, lim = Math.min(c.end, b.length), kids = [], stop = null;
+  while (o + 4 + L <= lim) {
+    var k = r3Chunk(b, o, L, lim); if (k.bad) { stop = { off: o, why: k.bad }; break; }
+    if (k.cut) { stop = { off: o, why: 'cut', k: k }; break; }
+    if (k.tc === 0xFFFFFFFF) { kids.push(k); o = k.end; c.hasEnd = true; break; }
+    if (k.tc === 0 || k.dLen < 0) { stop = { off: o, why: 'tc', k: k }; break; }
+    kids.push(k); o = k.end;
+  }
+  if (!stop && !c.hasEnd && lim - o >= 4 + L) stop = { off: o, why: 'tail' };
+  return { kids: kids, stop: stop, end: o };
+}
+function r3Wstr(b, s, e) { // chuỗi wstring (u32 độ dài gồm NUL + UTF-16) đầu tiên hợp lệ trong [s,e)
+  for (var i = s; i + 8 <= e; i++) { var n = U.u32(b, i); if (n < 2 || n > 200 || i + 4 + n * 2 > e) continue; if (b[i + 4 + (n - 1) * 2] !== 0 || b[i + 5 + (n - 1) * 2] !== 0) continue; var ok = true, str = ''; for (var k = 0; k < n - 1; k++) { var ch = U.u16(b, i + 4 + k * 2); if (ch < 0x20 || (ch >= 0xD800 && ch < 0xE000) || ch === 0xFFFF) { ok = false; break; } str += String.fromCharCode(ch); } if (ok) return str; }
+  return null;
+}
+function r3Crc(b, k) { var d = b.subarray(k.dOff, k.dOff + k.dLen); return d.length >= 4 && U.u32(d, d.length - 4) === crc32z(d.subarray(0, d.length - 4)); }
+function crc32z(d) { return U.crc32(d) >>> 0; }
+function r3Parse(b) {
+  var ver = r3Ver(b), R = { ver: ver, ok: false, chunks: [], L: ver !== null && ver >= 50 ? 8 : 4, eof: null, cut: null, bad: null, tables: [] };
+  if (ver === null || !(ver <= 6 || (ver >= 50 && ver % 10 === 0 && ver <= 200))) return R;
+  var o = 32, L = R.L;
+  while (o < b.length) {
+    var c = r3Chunk(b, o, L, b.length);
+    if (c.bad === 'cut-hdr') { R.cut = { off: o, why: 'hdr' }; break; }
+    if (c.bad || !r3TopOK(c.tc)) { R.bad = { off: o, why: c.bad || 'typecode', tc: c.tc }; break; }
+    if (c.cut) { R.cut = { off: o, why: 'chunk', c: c }; R.last = c; break; }
+    R.chunks.push(c); o = c.end; if (c.tc === 0x7FFF) { R.eof = c; break; }
+  }
+  R.ok = R.chunks.length > 0 && R.chunks[0].tc === 1; R.endOff = o;
+  return R;
+}
+function r3Info(b, R) {
+  var L = R.L, info = { layers: [], objs: 0, types: {}, bad: 0, names: [], preview: null, tables: [] };
+  function doTable(c) {
+    var nm = R3NAME[c.tc] || ('0x' + c.tc.toString(16)); info.tables.push(nm + (c.cut ? ' (cụt)' : ''));
+    var kk = r3Kids(b, c, L);
+    kk.kids.forEach(function (k) {
+      if (c.tc === 0x10000011 && k.tc === 0x20008050) { var s = r3Wstr(b, k.dOff, Math.min(k.end, b.length)); if (s !== null) info.layers.push(s); }
+      else if (c.tc === 0x10000013 && k.tc === 0x20008070) {
+        info.objs++; var kk2 = r3Kids(b, k, L), badc = false;
+        kk2.kids.forEach(function (q) { if (q.tc === 0x82000071) info.types[R3TYPE[q.val] || ('loại ' + q.val)] = (info.types[R3TYPE[q.val] || ('loại ' + q.val)] || 0) + 1; else if (q.tc === 0x02008072) { if (!r3Crc(b, q)) badc = true; var s2 = r3Wstr(b, q.dOff, q.dOff + q.dLen); if (s2 && info.names.length < 40) info.names.push(s2); } else if (q.tc === 0x00027FFA) { var g = r3Kids(b, q, L); g.kids.forEach(function (z) { if (z.tc === 0x0002FFFB && !r3Crc(b, z)) badc = true; }); } });
+        if (badc) info.bad++;
+      } else if (c.tc === 0x10000014 && (k.tc === 0x20008023 || k.tc === 0x20008025)) info.preview = info.preview || k;
+    });
+    return kk;
+  }
+  R.chunks.forEach(function (c) { if ((c.tc & 0xFFFF0000) === 0x10000000) doTable(c); });
+  if (R.last && R.cut && (R.last.tc & 0xFFFF0000) === 0x10000000) { var kk = doTable({ tc: R.last.tc, dOff: R.last.dOff, end: b.length, off: R.last.off, cut: true }); info.cutKids = kk; }
+  return info;
+}
+function r3Preview(b, k) { // ảnh xem trước: DIB, PNG hoặc zlib(DIB)
+  var d = b.subarray(k.dOff, k.dOff + k.dLen), p = U.indexOf(d, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], 0);
+  if (p >= 0) { var r = pngScan(d, p); if (r && r.complete) return { ext: 'png', bytes: U.copy(d.subarray(p, r.end)), w: r.w, h: r.h }; }
+  if (d.length > 44 && U.u32(d, 0) === 40) { var bm = dibToBmp(d); if (bm) return { ext: 'bmp', bytes: bm, w: U.u32(d, 4), h: U.u32(d, 8) }; }
+  for (var i = 0; i + 2 < Math.min(d.length, 128); i++) if (d[i] === 0x78 && (d[i + 1] === 0x9C || d[i + 1] === 0xDA || d[i + 1] === 0x01 || d[i + 1] === 0x5E) && KP.inflateZlib) {
+    var z = KP.inflateZlib(d, i); if (z && z.complete && z.out.length > 44) { var dd = z.out; if (U.u32(dd, 0) === 40) { var bm2 = dibToBmp(dd); if (bm2) return { ext: 'bmp', bytes: bm2, w: U.u32(dd, 4), h: U.u32(dd, 8) }; } var pp = U.indexOf(dd, [0x89, 0x50, 0x4E, 0x47], 0); if (pp >= 0) { var rr = pngScan(dd, pp); if (rr && rr.complete) return { ext: 'png', bytes: U.copy(dd.subarray(pp, rr.end)), w: rr.w, h: rr.h }; } }
+  }
+  return null;
+}
+function r3Rebuild(b, R, info) {
+  var L = R.L, parts = [b.subarray(0, 32)], total = 32, kept = 0, notes = [], lostObj = 0, droppedBad = 0;
+  function put(x) { parts.push(x); total += x.length; }
+  function u32b(v) { var a = new Uint8Array(4); U.w32(a, 0, v); return a; }
+  function lenb(v) { var a = new Uint8Array(L); U.w32(a, 0, v >>> 0); if (L === 8) U.w32(a, 4, Math.floor(v / 4294967296)); return a; }
+  function endTab() { return U.concat([u32b(0xFFFFFFFF), lenb(0)]); }
+  function tableFrom(c, lim, cut) { // dựng lại bảng từ các chunk con nguyên vẹn
+    var kk = r3Kids(b, { dOff: c.dOff, end: lim }, L), keep = [], n = 0;
+    kk.kids.forEach(function (k) {
+      if (k.tc === 0xFFFFFFFF) return;
+      if (c.tc === 0x10000013 && k.tc === 0x20008070) { var bad = false, kids2 = r3Kids(b, k, L); kids2.kids.forEach(function (q) { if (q.tc === 0x02008072 && !r3Crc(b, q)) bad = true; if (q.tc === 0x00027FFA) { r3Kids(b, q, L).kids.forEach(function (z) { if (z.tc === 0x0002FFFB && !r3Crc(b, z)) bad = true; }); } }); if (bad || kids2.stop) { droppedBad++; return; } n++; }
+      keep.push(b.subarray(k.off, k.end));
+    });
+    var body = U.concat(keep.concat([endTab()]));
+    if (c.tc === 0x10000013) kept = n;
+    return U.concat([u32b(c.tc), lenb(body.length), body]);
+  }
+  var lastEnd = 32;
+  R.chunks.forEach(function (c) { if (c.tc === 0x7FFF) return; if (c.tc === 0x10000013) { var b0 = droppedBad; put(tableFrom(c, c.end, false)); if (droppedBad > b0) notes.push('Dựng lại bảng đối tượng: bỏ ' + (droppedBad - b0) + ' bản ghi hỏng (CRC sai/đứt).'); lastEnd = c.end; return; } put(b.subarray(c.off, c.end)); lastEnd = c.end; });
+  var have = {}; R.chunks.forEach(function (c) { have[c.tc] = 1; });
+  if (R.cut && R.last && (R.last.tc & 0xFFFF0000) === 0x10000000) { if (R.last.tc === 0x10000017) notes.push('Bảng lịch sử (history) bị cụt: bỏ cả bảng.'); else { put(tableFrom(R.last, b.length, true)); have[R.last.tc] = 1; notes.push('Bảng "' + (R3NAME[R.last.tc] || R.last.tc.toString(16)) + '" bị cụt: giữ các bản ghi nguyên vẹn, đóng bảng bằng ENDOFTABLE.'); } }
+  // thêm các bảng RỖNG còn thiếu theo thứ tự chuẩn (rhino3dm/openNURBS đòi đủ chuỗi bảng, thiếu bảng user là không đọc được)
+  var CANON = [0x10000014, 0x10000015, 0x10000016, 0x10000025, 0x10000010, 0x10000023, 0x10000011, 0x10000018, 0x10000019, 0x10000020, 0x10000012, 0x10000022, 0x10000021, 0x10000013, 0x10000026], lastIdx = -1, addedEmpty = [];
+  CANON.forEach(function (t, i) { if (have[t]) lastIdx = i; });
+  CANON.forEach(function (t, i) { if (i > lastIdx && !have[t]) { put(U.concat([u32b(t), lenb(4 + L), endTab()])); addedEmpty.push(R3NAME[t] || t.toString(16)); } });
+  if (addedEmpty.length) notes.push('Thêm bảng rỗng: ' + addedEmpty.join(', ') + ' (phần này của file đã mất).');
+  // chunk kết thúc: TCODE_ENDOFFILE, dữ liệu = độ dài file
+  var eof = new Uint8Array(4 + L + L), tot = total + eof.length; U.w32(eof, 0, 0x7FFF); U.w32(eof, 4, L); U.w32(eof, 4 + L, tot >>> 0); if (L === 8) U.w32(eof, 4 + L + 4, Math.floor(tot / 4294967296)); else eof = U.concat([eof]);
+  var bytes = U.concat(parts.concat([eof]));
+  return { bytes: bytes, notes: notes, droppedBad: droppedBad };
+}
+KP.r3Parse = r3Parse;
+KP.formats.r3dm = {
+  analyze: function (b, ctx) {
+    var ver = r3Ver(b), vtxt = U.str(b, 24, 8).trim();
+    ctx.add('ok', 'r3dm-ver', 'Rhino 3DM, phiên bản tệp ' + vtxt + (ver !== null ? (ver >= 50 ? ' (Rhino ' + (ver / 10) + ')' : ' (Rhino ' + ver + ' trở xuống)') : ''));
+    var tz = U.zeroRun(b, true);
+    if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
+    var R = r3Parse(b); ctx.r3 = R;
+    if (!R.ok) { ctx.add('canh-bao', 'r3dm-chunk', 'Không đọc được bảng chunk từ đầu file (chunk đầu không đúng chuẩn openNURBS)', 'Tiêu đề 3DM đọc được nhưng phần thân không theo cấu trúc chunk: file hỏng nặng hoặc không phải bản Rhino thật. Công cụ không dựng lại được; xem .3dm.bak, Autosave.'); ctx.meta.chiDoc = true; return; }
+    var info = r3Info(b, R); ctx.r3info = info;
+    if (R.cut) { var need = R.last ? R.last.end : 0; ctx.add('loi', 'r3dm-cut', 'File bị cắt cụt ' + (R.last ? 'trong bảng "' + (R3NAME[R.last.tc] || '0x' + R.last.tc.toString(16)) + '" (offset ' + R.last.off + '): chunk khai báo dài tới ' + U.fmtSize(need) + ' nhưng file chỉ ' + U.fmtSize(b.length) + ', thiếu ít nhất ' + U.fmtSize(need - b.length) : 'giữa tiêu đề chunk, offset ' + R.cut.off), 'Công cụ giữ các bản ghi nguyên vẹn đầu file và đóng đúng chuẩn; phần cuối bị mất không lấy lại được.'); }
+    else if (R.bad) ctx.add('loi', 'r3dm-chunk-hong', 'Tiêu đề chunk hỏng tại offset ' + R.bad.off + (R.bad.tc !== undefined ? ' (mã 0x' + R.bad.tc.toString(16) + ')' : ''), 'Chuỗi chunk bị đứt tại đây; công cụ giữ phần trước chỗ hỏng.');
+    else if (!R.eof) ctx.add('loi', 'r3dm-eof', 'Thiếu chunk kết thúc file (TCODE_ENDOFFILE)', 'Có thể ghi dở. Công cụ thêm chunk kết thúc đúng chuẩn.');
+    else { var sz = R.L === 8 ? U.u32(b, R.eof.dOff) + U.u32(b, R.eof.dOff + 4) * 4294967296 : U.u32(b, R.eof.dOff); if (R.eof.dLen >= R.L && sz > b.length) ctx.add('loi', 'r3dm-cut', 'Chunk kết thúc khai báo file dài ' + U.fmtSize(sz) + ' nhưng file chỉ ' + U.fmtSize(b.length) + ': mất ' + U.fmtSize(sz - b.length), 'File bị cắt/ghi chép dở.'); else if (R.eof.dLen >= R.L && sz < b.length) ctx.add('canh-bao', 'r3dm-dư', 'Sau chunk kết thúc còn ' + U.fmtSize(b.length - sz) + ' dữ liệu thừa', 'Thường vô hại; Rhino bỏ qua.'); else ctx.add('ok', 'r3dm-eof', 'Có chunk kết thúc file, độ dài khai báo khớp'); }
+    ctx.add('info', 'r3dm-bang', 'Các bảng đọc được: ' + (info.tables.join(', ') || 'không có'), 'Đọc theo cấu trúc chunk của openNURBS (suy ra từ định dạng công khai và mẫu do rhino3dm ghi).');
+    if (info.layers.length) ctx.add('info', 'r3dm-layer', info.layers.length + ' layer: ' + info.layers.slice(0, 20).join(', ') + (info.layers.length > 20 ? '…' : ''), 'Tên layer đọc theo phỏng đoán vị trí chuỗi trong bản ghi; nên đối chiếu bằng Rhino.');
+    if (info.objs) ctx.add('info', 'r3dm-doi-tuong', info.objs + ' bản ghi đối tượng: ' + Object.keys(info.types).map(function (k) { return k + ' ' + info.types[k]; }).join(', ') + (info.names.length ? '; tên đối tượng: ' + info.names.slice(0, 8).join(', ') : ''));
+    if (info.bad) ctx.add('loi', 'r3dm-crc', info.bad + ' đối tượng có CRC sai (dữ liệu bị đổi byte)', 'Công cụ bỏ các đối tượng này khi dựng lại; Rhino sẽ báo lỗi ở đúng đối tượng hỏng.');
+    if (info.preview) { var pv = r3Preview(b, info.preview); ctx.r3pv = pv; ctx.add(pv ? 'ok' : 'canh-bao', 'r3dm-pv', pv ? 'Còn ảnh xem trước (' + pv.ext.toUpperCase() + ' ' + pv.w + '×' + pv.h + ') nhúng trong file' : 'Có chunk ảnh xem trước nhưng không giải được'); }
+    else ctx.add('info', 'r3dm-pv', 'Không thấy ảnh xem trước nhúng (hoặc nằm trong phần bị mất)');
+    ctx.add('info', 'r3dm-kt', 'Công cụ chưa kiểm được hình học từng đối tượng trong 3DM', 'Chỉ kiểm khung chunk, CRC của thuộc tính và cắt cụt. Rhino (hoặc openNURBS) mới xác nhận toàn vẹn. Tìm .3dm.bak cạnh file và Autosave của Rhino (lệnh Options > Files > Autosave).');
+    if (ctx.findings.some(function (f) { return f.nivel === 'loi'; })) ctx.add('info', 'r3dm-cuu', 'Cách cứu 3DM', '1) Rhino: File > Open rồi chọn Audit/Repair nếu hỏi; lệnh -Audit3dmFile; 2) tìm tên.3dm.bak (đổi thành .3dm) và thư mục Autosave: %AppData%\\McNeel\\Rhinoceros\\<phiên bản>\\AutoSave (Windows); 3) Mac: ~/Library/Application Support/McNeel/Rhinoceros/<phiên bản>/; 4) Insert/Import file hỏng vào một file mới; 5) File > Save Small hoặc Save As bản Rhino cũ hơn sau khi mở được.');
+    ctx.meta.chiDoc = true;
+  },
+  repair: function (b, ctx, out) {
+    var R = ctx.r3, info = ctx.r3info; if (!R || !R.ok) return; var acts = [];
+    if (ctx.r3pv) { var p = ctx.r3pv; out.push({ name: U.stem(ctx.name) + '.xem-truoc.' + p.ext, bytes: p.bytes, mota: 'Ảnh xem trước nhúng trong 3DM', tin: 65 }); acts.push('Trích ảnh xem trước của 3DM.'); }
+    var damaged = R.cut || R.bad || !R.eof || (info && info.bad);
+    if (damaged && R.chunks.length >= 2) {
+      var rb = r3Rebuild(b, R, info), chk = r3Parse(rb.bytes), ok = chk.ok && !chk.cut && !chk.bad && chk.eof && chk.endOff === rb.bytes.length;
+      if (ok) {
+        out.push({ name: U.stem(ctx.name) + '.khoi-phuc.3dm', bytes: rb.bytes, mota: '3DM ghi lại từ các chunk nguyên vẹn đầu file, đóng bảng và chunk kết thúc đúng chuẩn', tin: R.cut && R.last ? 70 : 75 });
+        acts.push('Giữ ' + R.chunks.length + ' chunk nguyên vẹn đầu file, ' + rb.notes.join(' ') + ' Thêm TCODE_ENDOFFILE đúng độ dài; đọc lại bản mới: khung chunk khép kín.' + (rb.droppedBad ? ' Bỏ ' + rb.droppedBad + ' đối tượng hỏng.' : '') + ' Hình học trong các đối tượng giữ nguyên byte, nhưng CHƯA kiểm bằng Rhino thật trên file thật của bạn: hãy mở thử, nếu lỗi thì dùng .3dm.bak/Autosave.');
+        out.partial = true;
+      } else acts.push('Dựng lại 3DM không qua được bước tự kiểm nên KHÔNG xuất file ghi lại; chỉ xuất ảnh xem trước.');
+    }
+    if (acts.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }
+  }
+};
 
-/* ===== Rhino 3DM: chỉ nhận diện + kiểm đuôi số 0 (cấu trúc chunk kín, không xác nhận được bên trong) ===== */
-KP.formats.r3dm = { analyze: function (b, ctx) {
-  ctx.add('ok', 'r3dm-ver', 'Rhino 3DM ' + U.str(b, 24, 8).trim()); var tz = U.zeroRun(b, true);
-  if (tz > 512) ctx.add('loi', 'r3dm-0', 'Đuôi file có ' + U.fmtSize(tz) + ' toàn số 0', 'Ghi dở/lỗi ổ. Thử mở bằng Rhino (có tự khôi phục), file .3dm.bak hoặc thư mục Autosave.');
-  ctx.add('info', 'r3dm-kt', 'Công cụ chưa kiểm được từng đối tượng trong 3DM', 'Chỉ Rhino (hoặc openNURBS) xác nhận được toàn vẹn. Tìm bản .3dm.bak cạnh file.'); ctx.meta.chiDoc = true; } };
 /* ===== IFC (BIM, STEP text) ===== */
 function ifcParse(b) {
   var txt = U.latin1(b), di = txt.search(/^DATA;/m), head = di >= 0 ? txt.slice(0, di) : txt, body = di >= 0 ? txt.slice(di + 5) : '';
@@ -1799,40 +2088,276 @@ KP.formats.ifc = {
   }
 };
 
-/* ===== DXF ===== */
+/* ===== DXF (văn bản): đọc theo cặp mã nhóm/giá trị, đếm thực thể, dựng lại bản đúng cấu trúc ===== */
+var DXFCANON = ['HEADER', 'CLASSES', 'TABLES', 'BLOCKS', 'ENTITIES', 'OBJECTS'];
+function dxfKind(c) {
+  if ((c >= 10 && c <= 59) || (c >= 110 && c <= 149) || (c >= 210 && c <= 239) || (c >= 460 && c <= 469) || (c >= 1010 && c <= 1059)) return 'f';
+  if (c === 5 || c === 105 || (c >= 320 && c <= 369) || (c >= 390 && c <= 399) || (c >= 480 && c <= 481)) return 'h';
+  if ((c >= 60 && c <= 99) || (c >= 160 && c <= 179) || (c >= 270 && c <= 299) || (c >= 370 && c <= 389) || (c >= 400 && c <= 409) || (c >= 420 && c <= 429) || (c >= 440 && c <= 459) || (c >= 1060 && c <= 1071)) return 'i';
+  return 's';
+}
+var RE_F = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/, RE_I = /^\s*[-+]?\d+\s*$/, RE_H = /^\s*[0-9A-Fa-f]{1,16}\s*$/, RE_CODE = /^\s*-?\d{1,4}\s*$/, RE_NAME = /^\s*[A-Za-z0-9_][\w$ ]*\s*$/;
+function dxfBadVal(c, v) {
+  var k = dxfKind(c);
+  if (c === 0) return !RE_NAME.test(v);
+  if (k === 'f') return !RE_F.test(v);
+  if (k === 'i') return !RE_I.test(v);
+  return /[\u0000-\u0008\u000B-\u001F]/.test(v);
+}
+function dxfParse(b) {
+  var txt = U.latin1(b), bom = false;
+  if (txt.charCodeAt(0) === 0xEF && txt.charCodeAt(1) === 0xBB && txt.charCodeAt(2) === 0xBF) { txt = txt.slice(3); bom = true; }
+  var nul = txt.indexOf('\u0000') >= 0, lines = txt.split(/\r\n|\n|\r/), endsNL = /[\r\n]$/.test(txt); if (endsNL) lines.pop();
+  var n = lines.length, taint = null, i;
+  if (nul) { taint = new Array(n); for (i = 0; i < n; i++) { if (lines[i].indexOf('\u0000') >= 0) { taint[i] = 1; lines[i] = lines[i].replace(/\u0000/g, ''); } } }
+  var pairs = [], junk = 0, junkAt = [], partialTail = false;
+  function sane(j) { return j + 1 < n && RE_CODE.test(lines[j]) && !dxfBadVal(parseInt(lines[j], 10), lines[j + 1]) && !(taint && (taint[j] || taint[j + 1])); }
+  function score(j) { var s = 0; while (s < 6 && sane(j)) { s++; j += 2; } return s; }
+  i = 0;
+  while (i < n) {
+    if (!RE_CODE.test(lines[i]) || (taint && taint[i])) {
+      junk++; if (junkAt.length < 8) junkAt.push(i + 1); if (pairs.length) pairs[pairs.length - 1].d = 1;
+      if (i + 1 < n && RE_CODE.test(lines[i + 1]) && !(taint && taint[i + 1])) i += (score(i + 2) >= score(i + 1)) ? 2 : 1; else i += 1;
+      continue;
+    }
+    if (i + 1 >= n) { partialTail = true; break; }
+    var c = parseInt(lines[i], 10), v = lines[i + 1], d = (dxfBadVal(c, v) || (taint && taint[i + 1])) ? 1 : 0;
+    pairs.push({ c: c, v: v, d: d }); i += 2;
+  }
+  return { pairs: pairs, junk: junk, junkAt: junkAt, nul: nul, bom: bom, partialTail: partialTail, endsNL: endsNL, nLines: n };
+}
+function dxfGroups(pairs, hdr) {
+  var gs = [], g = null, key = hdr ? 9 : 0;
+  for (var i = 0; i < pairs.length; i++) {
+    var p = pairs[i];
+    if (p.c === key) { g = { t: p.v.trim().toUpperCase(), pairs: [p], d: p.d }; gs.push(g); }
+    else if (g) { g.pairs.push(p); if (p.d) g.d = 1; }
+    else { g = { t: null, pairs: [p], d: 1 }; gs.push(g); }
+  }
+  return gs;
+}
+function dxfModel(b) {
+  var P = dxfParse(b), pairs = P.pairs, secs = [], cur = null, expectName = false, eof = false, stray = 0, i;
+  for (i = 0; i < pairs.length; i++) {
+    var p = pairs[i], isZero = p.c === 0, t = isZero ? p.v.trim().toUpperCase() : '';
+    if (isZero && t === 'SECTION') { cur = { name: '?', pairs: [], closed: false }; secs.push(cur); expectName = true; continue; }
+    if (expectName) { expectName = false; if (p.c === 2) { cur.name = p.v.trim().toUpperCase(); continue; } }
+    if (isZero && t === 'ENDSEC') { if (cur) { cur.closed = true; cur = null; } else stray++; continue; }
+    if (isZero && t === 'EOF') { eof = true; break; }
+    if (cur) cur.pairs.push(p); else stray++;
+  }
+  var m = { P: P, secs: secs, eof: eof, stray: stray, counts: {}, bcounts: {}, dmg: {}, layers: {}, nEnt: 0, nDmg: 0, ver: null, maxH: 0, seed: 0, open: [], subclass: false, inserts: {}, blocks: {}, layerDefs: {}, ltUsed: {}, stUsed: {} };
+  secs.forEach(function (s) {
+    s.groups = dxfGroups(s.pairs, s.name === 'HEADER');
+    s.pairs.forEach(function (p) { if ((p.c === 5 || p.c === 105) && !p.d && RE_H.test(p.v)) { var h = parseInt(p.v, 16); if (h > m.maxH && h < 0x7FFFFFFF) m.maxH = h; } if (p.c === 100) m.subclass = true; });
+    if (s.name === 'HEADER') s.groups.forEach(function (g) {
+      if (g.t === '$ACADVER' && g.pairs[1]) m.ver = g.pairs[1].v.trim();
+      if (g.t === '$HANDSEED' && g.pairs[1]) { m.seed = parseInt(g.pairs[1].v, 16) || 0; }
+    });
+    if (s.name === 'ENTITIES' || s.name === 'BLOCKS') {
+      var seq = false;
+      s.groups.forEach(function (g) {
+        var ch = g.t === 'VERTEX' || g.t === 'ATTRIB' || g.t === 'SEQEND' || g.t === 'ENDBLK';
+        if (g.t === 'BLOCK') { g.pairs.forEach(function (p) { if (p.c === 2) m.blocks[p.v.trim().toUpperCase()] = 1; }); }
+        if (g.d) { m.nDmg++; m.dmg[g.t || '?'] = (m.dmg[g.t || '?'] || 0) + 1; return; }
+        if (g.t === 'POLYLINE' || (g.t === 'INSERT' && g.pairs.some(function (p) { return p.c === 66 && parseInt(p.v, 10) !== 0; }))) seq = true;
+        if (g.t === 'SEQEND') seq = false;
+        if (g.t === 'BLOCK' || ch) return;
+        var cc = s.name === 'ENTITIES' ? m.counts : m.bcounts; cc[g.t] = (cc[g.t] || 0) + 1; if (s.name === 'ENTITIES') m.nEnt++;
+        g.pairs.forEach(function (p) {
+          if (p.c === 8) m.layers[p.v] = (m.layers[p.v] || 0) + 1;
+          else if (p.c === 6) m.ltUsed[p.v] = 1;
+          else if (p.c === 7) m.stUsed[p.v] = 1;
+          else if (p.c === 2 && g.t === 'INSERT') m.inserts[p.v.trim().toUpperCase()] = 1;
+        });
+      });
+    }
+    if (s.name === 'TABLES') s.groups.forEach(function (g) { if (g.t === 'LAYER' && !g.d) g.pairs.forEach(function (p) { if (p.c === 2) m.layerDefs[p.v] = 1; }); });
+  });
+  m.last = secs.length ? secs[secs.length - 1] : null;
+  if (m.last && !m.last.closed && !eof) m.cutInSec = m.last.name;
+  m.verDecl = !!m.ver; if (!m.ver) m.ver = m.subclass || m.maxH ? 'AC1015' : 'AC1009';
+  return m;
+}
+function dxfPad(c) { var s = String(c); while (s.length < 3) s = ' ' + s; return s; }
+function dxfBuild(m) {
+  var ver = m.ver, r13 = ver >= 'AC1012', r2000 = ver >= 'AC1015', hnext = Math.max(m.maxH, m.seed ? m.seed - 1 : 0) + 1, notes = [], lostGroups = {}, addedN = 0;
+  function H() { return (hnext++).toString(16).toUpperCase(); }
+  function P(c, v) { return { c: c, v: String(v), d: 0 }; }
+  function G(t, arr) { return { t: t, pairs: [P(0, t)].concat(arr), d: 0 }; }
+  function lost(g) { var k = g.t || '?'; lostGroups[k] = (lostGroups[k] || 0) + 1; }
+  function getP(g, c) { for (var i = 0; i < g.pairs.length; i++) if (g.pairs[i].c === c) return g.pairs[i].v; return null; }
+  var truncated = !m.eof, bySec = {}, order = [], extras = [];
+  m.secs.forEach(function (s, si) {
+    var gs = s.groups.filter(function (g) { if (g.d || !g.t) { lost(g); return false; } return true; });
+    var isLast = si === m.secs.length - 1, tail = false;
+    if (truncated && isLast && !s.closed && gs.length) { var lg = s.groups[s.groups.length - 1]; if (!lg.d && lg.t) { lost(lg); gs.pop(); } tail = true; }
+    s.keep = gs; s.tail = tail;
+    if (DXFCANON.indexOf(s.name) >= 0) { if (bySec[s.name]) { notes.push('Phần ' + s.name + ' lặp lại, giữ bản đầu.'); return; } bySec[s.name] = s; order.push(s.name); }
+    else if (s.name === '?') notes.push('Bỏ một SECTION không tên.'); else if (s.closed || !truncated || !isLast) extras.push(s); else notes.push('Bỏ phần ' + s.name + ' chưa khép (cấu trúc không rõ).');
+  });
+  // ---- khép chuỗi POLYLINE/INSERT…SEQEND và BLOCK…ENDBLK trong ENTITIES/BLOCKS
+  function seqPass(s) {
+    var out = [], seq = null, seqStart = -1, blk = null;
+    function seqend(layer) { return G('SEQEND', r13 ? [P(5, H()), P(100, 'AcDbEntity'), P(8, layer || '0')] : [P(8, layer || '0')]); }
+    function endblk(bg) { var o = bg ? getP(bg, 330) : null; return G('ENDBLK', r13 ? [P(5, H())].concat(o ? [P(330, o)] : []).concat([P(100, 'AcDbEntity'), P(8, '0'), P(100, 'AcDbBlockEnd')]) : [P(8, '0')]); }
+    s.keep.forEach(function (g) {
+      if (seq && g.t !== 'VERTEX' && g.t !== 'ATTRIB' && g.t !== 'SEQEND') { out.push(seqend(getP(seq, 8))); addedN++; notes.push('Thêm SEQEND còn thiếu.'); seq = null; }
+      if (g.t === 'VERTEX' || g.t === 'ATTRIB' || g.t === 'SEQEND') {
+        if (!seq) { lost(g); return; }
+        if (g.t === 'SEQEND') { seq = null; }
+        out.push(g); return;
+      }
+      if (s.name === 'BLOCKS') {
+        if (g.t === 'BLOCK') { if (blk) { out.push(endblk(blk)); addedN++; notes.push('Thêm ENDBLK còn thiếu.'); } blk = g; out.push(g); return; }
+        if (g.t === 'ENDBLK') { if (!blk) { lost(g); return; } blk = null; out.push(g); return; }
+        if (!blk) { lost(g); return; }
+      }
+      if (g.t === 'POLYLINE' || (g.t === 'INSERT' && g.pairs.some(function (p) { return p.c === 66 && parseInt(p.v, 10) !== 0; }))) { seq = g; seqStart = out.length; }
+      out.push(g);
+    });
+    if (seq) {
+      if (s.tail) { var dropped = out.splice(seqStart); lost(seq); notes.push('Bỏ ' + seq.t + ' dở dang ở cuối file (' + dropped.length + ' nhóm).'); }
+      else { out.push(seqend(getP(seq, 8))); addedN++; notes.push('Thêm SEQEND còn thiếu.'); }
+    }
+    if (blk) { out.push(endblk(blk)); addedN++; notes.push('Thêm ENDBLK còn thiếu.'); }
+    s.keep = out;
+  }
+  ['ENTITIES', 'BLOCKS'].forEach(function (nm) { if (bySec[nm]) seqPass(bySec[nm]); });
+  // ---- TABLES: TABLE…ENDTAB
+  function tabPass(s) {
+    var out = [], open = null;
+    s.keep.forEach(function (g) {
+      if (g.t === 'TABLE') { if (open) { out.push(G('ENDTAB', [])); addedN++; } open = g; out.push(g); return; }
+      if (g.t === 'ENDTAB') { if (!open) { lost(g); return; } open = null; out.push(g); return; }
+      if (!open) { lost(g); return; }
+      out.push(g);
+    });
+    if (open) { out.push(G('ENDTAB', [])); addedN++; notes.push('Thêm ENDTAB còn thiếu.'); }
+    s.keep = out;
+  }
+  if (bySec.TABLES) tabPass(bySec.TABLES);
+  // ---- phần còn thiếu
+  var needFull = truncated || !bySec.HEADER;
+  function sec(name, groups) { var s = { name: name, keep: groups, closed: true, built: true }; bySec[name] = s; if (order.indexOf(name) < 0) order.push(name); return s; }
+  var modelOwner = '1F', cnt330 = {}, best = 0;
+  if (bySec.ENTITIES) bySec.ENTITIES.keep.forEach(function (g) { var o = getP(g, 330); if (o) { cnt330[o] = (cnt330[o] || 0) + 1; if (cnt330[o] > best) { best = cnt330[o]; modelOwner = o; } } });
+  if (!bySec.HEADER) { sec('HEADER', [{ t: '$ACADVER', pairs: [P(9, '$ACADVER'), P(1, ver)], d: 0 }, { t: '$HANDSEED', pairs: [P(9, '$HANDSEED'), P(5, 'FFFFFF')], d: 0 }].concat(ver < 'AC1021' ? [{ t: '$DWGCODEPAGE', pairs: [P(9, '$DWGCODEPAGE'), P(3, 'ANSI_1252')], d: 0 }] : [])); notes.push('Dựng lại phần HEADER tối thiểu (phiên bản ' + ver + (m.P && !m.secs.some(function (s) { return s.name === 'HEADER'; }) ? ', suy ra từ nội dung' : '') + ').'); addedN++; }
+  var tabs = bySec.TABLES ? bySec.TABLES.keep : null;
+  if (!tabs && truncated) { tabs = sec('TABLES', []).keep; notes.push('Dựng lại phần TABLES tối thiểu (lớp, kiểu đường, kiểu chữ' + (r2000 ? ', BLOCK_RECORD' : '') + ').'); addedN++; }
+  function tableOf(name) { for (var i = 0; i < tabs.length; i++) if (tabs[i].t === 'TABLE' && getP(tabs[i], 2) && getP(tabs[i], 2).trim().toUpperCase() === name) return i; return -1; }
+  function ensureEntries(tname, names, mk) {
+    var ti = tableOf(tname), hTab;
+    if (ti < 0) { hTab = H(); tabs.push(G('TABLE', [P(2, tname)].concat(r13 ? [P(5, hTab), P(330, '0'), P(100, 'AcDbSymbolTable')] : []).concat([P(70, 0)]))); tabs.push(G('ENDTAB', [])); ti = tabs.length - 2; }
+    else hTab = getP(tabs[ti], 5) || '0';
+    var ei = ti + 1; while (ei < tabs.length && tabs[ei].t !== 'ENDTAB') ei++;
+    var have = {}; for (var k = ti + 1; k < ei; k++) { var nm = getP(tabs[k], 2); if (nm !== null) have[nm.trim().toUpperCase()] = 1; }
+    var add = [], k2;
+    names.forEach(function (nm) { if (!have[nm.toUpperCase()]) { have[nm.toUpperCase()] = 1; add.push(mk(nm, hTab)); addedN++; } });
+    if (add.length) { Array.prototype.splice.apply(tabs, [ei, 0].concat(add)); notes.push('Thêm ' + add.length + ' mục thiếu vào bảng ' + tname + ': ' + names.slice(0, 5).join(', ') + (add.length > 5 ? '…' : '') + '.'); }
+    if (tabs[ti].pairs.some(function (p) { return p.c === 70; })) { var cn = 0; for (var q = ti + 1; q < tabs.length && tabs[q].t !== 'ENDTAB'; q++) cn++; tabs[ti].pairs.forEach(function (p) { if (p.c === 70 && !p.d) p.v = String(cn); }); }
+    return hTab;
+  }
+  if (tabs) {
+    var usedLayers = Object.keys(m.layers); if (usedLayers.indexOf('0') < 0) usedLayers.unshift('0');
+    var mkRec = function (sub, body) { return function (nm, hTab) { return G(sub.t, [].concat(r13 ? [P(5, H()), P(330, hTab), P(100, 'AcDbSymbolTableRecord'), P(100, sub.cls)] : []).concat([P(2, nm), P(70, 0)]).concat(body)); }; };
+    var lts = Object.keys(m.ltUsed).filter(function (x) { return !/^(BYLAYER|BYBLOCK|CONTINUOUS)$/i.test(x); });
+    ensureEntries('LTYPE', ['ByBlock', 'ByLayer', 'Continuous'].concat(lts), function (nm, hTab) { return mkRec({ t: 'LTYPE', cls: 'AcDbLinetypeTableRecord' }, [P(3, nm === 'ByBlock' ? 'Linetype BYBLOCK' : nm === 'ByLayer' ? 'Linetype BYLAYER' : nm === 'Continuous' ? 'Solid line' : 'Linetype (pattern lost)'), P(72, 65), P(73, 0), P(40, '0.0')])(nm, hTab); });
+    ensureEntries('LAYER', usedLayers, mkRec({ t: 'LAYER', cls: 'AcDbLayerTableRecord' }, [P(62, 7), P(6, 'Continuous')]));
+    var sts = ['Standard'].concat(Object.keys(m.stUsed).filter(function (x) { return x.toUpperCase() !== 'STANDARD'; }));
+    ensureEntries('STYLE', sts, mkRec({ t: 'STYLE', cls: 'AcDbTextStyleTableRecord' }, [P(40, '0.0'), P(41, '1.0'), P(50, '0.0'), P(71, 0), P(42, '2.5'), P(3, 'txt'), P(4, '')]));
+    if (r2000) ensureEntries('APPID', ['ACAD'], mkRec({ t: 'APPID', cls: 'AcDbRegAppTableRecord' }, []));
+    if (r2000 && tableOf('BLOCK_RECORD') < 0) {
+      var hBR = H(), mk2 = function (nm, hh) { return G('BLOCK_RECORD', [P(5, hh), P(330, hBR), P(100, 'AcDbSymbolTableRecord'), P(100, 'AcDbBlockTableRecord'), P(2, nm), P(340, '0')]); };
+      var bi = tabs.length; tabs.push(G('TABLE', [P(2, 'BLOCK_RECORD'), P(5, hBR), P(330, '0'), P(100, 'AcDbSymbolTable'), P(70, 2)])); tabs.push(mk2('*Model_Space', modelOwner)); tabs.push(mk2('*Paper_Space', H())); tabs.push(G('ENDTAB', [])); addedN += 2;
+      if (hnext <= parseInt(modelOwner, 16)) hnext = parseInt(modelOwner, 16) + 1;
+    }
+  }
+  if (r13 && !bySec.BLOCKS && truncated) {
+    var bl = [];['*Model_Space', '*Paper_Space'].forEach(function (nm, i) { var ow = i ? H() : modelOwner; bl.push(G('BLOCK', [P(5, H()), P(330, ow), P(100, 'AcDbEntity'), P(8, '0'), P(100, 'AcDbBlockBegin'), P(2, nm), P(70, 0), P(10, '0.0'), P(20, '0.0'), P(30, '0.0'), P(3, nm), P(1, '')])); bl.push(G('ENDBLK', [P(5, H()), P(330, ow), P(100, 'AcDbEntity'), P(8, '0'), P(100, 'AcDbBlockEnd')])); });
+    sec('BLOCKS', bl); notes.push('Dựng lại phần BLOCKS tối thiểu (*Model_Space, *Paper_Space).'); addedN++;
+  }
+  if (!bySec.ENTITIES && truncated) { sec('ENTITIES', []); notes.push('Thêm phần ENTITIES rỗng.'); addedN++; }
+  if (r2000 && !bySec.OBJECTS && truncated) {
+    var hr = H(), hg = H(); sec('OBJECTS', [G('DICTIONARY', [P(5, hr), P(330, '0'), P(100, 'AcDbDictionary'), P(281, 1), P(3, 'ACAD_GROUP'), P(350, hg)]), G('DICTIONARY', [P(5, hg), P(330, hr), P(100, 'AcDbDictionary'), P(281, 1)])]);
+    notes.push('Thêm phần OBJECTS tối thiểu (từ điển gốc).'); addedN++;
+  }
+  // $HANDSEED
+  if (bySec.HEADER) bySec.HEADER.keep.forEach(function (g) { if (g.t === '$HANDSEED' && g.pairs[1]) { var sv = parseInt(g.pairs[1].v, 16) || 0; if (sv < hnext) g.pairs[1].v = hnext.toString(16).toUpperCase(); } });
+  // ---- xuất
+  var L = [], names = DXFCANON.filter(function (x) { return bySec[x]; }), kept = 0;
+  function emitG(g) { g.pairs.forEach(function (p) { L.push(dxfPad(p.c)); L.push(p.v); }); }
+  function emitSec(s) { L.push('  0'); L.push('SECTION'); L.push('  2'); L.push(s.name); s.keep.forEach(function (g) { emitG(g); if (s.name === 'ENTITIES') kept++; }); L.push('  0'); L.push('ENDSEC'); }
+  names.forEach(function (nm) { emitSec(bySec[nm]); });
+  extras.forEach(function (s) { s.keep = s.groups.filter(function (g) { return !g.d && g.t; }); emitSec(s); });
+  L.push('  0'); L.push('EOF');
+  return { text: L.join('\r\n') + '\r\n', notes: notes, lost: lostGroups, added: addedN, truncated: truncated, rebuilt: !!(bySec.HEADER && bySec.HEADER.built) || !!(bySec.TABLES && bySec.TABLES.built) };
+}
+function dxfSummary(m) {
+  var ks = Object.keys(m.counts).sort(function (a, b) { return m.counts[b] - m.counts[a]; });
+  return ks.map(function (k) { return k + ' ' + m.counts[k]; }).join(', ');
+}
+KP.dxfModel = dxfModel;
 KP.formats.dxf = {
   analyze: function (b, ctx) {
-    if (U.startsWith(b, U.ascii('AutoCAD Binary DXF'))) { ctx.add('info', 'dxf-nhi-phan', 'DXF nhị phân: công cụ chỉ kiểm phần đầu', 'Mở bằng AutoCAD/viewer để xác nhận.'); return; }
-    var txt = U.latin1(b), lines = txt.split(/\r?\n/), n = lines.length, sec = 0, secOpen = null, eof = false, bad = -1, lastEnt = -1, nul = U.indexOf(b, [0], 0) >= 0, ents = 0, sections = [];
-    if (lines.length && lines[lines.length - 1] === '') n--;
-    for (var i = 0; i + 1 < n; i += 2) {
-      var code = lines[i].trim(), val = lines[i + 1].trim();
-      if (!/^-?\d{1,4}$/.test(code)) { bad = i; break; }
-      if (code === '0') { if (val === 'SECTION') secOpen = true; else if (val === 'ENDSEC') secOpen = false; else if (val === 'EOF') { eof = true; break; } else { lastEnt = i; ents++; } }
-      if (code === '2' && secOpen === true && i >= 2 && lines[i - 2].trim() === '0' && lines[i - 1].trim() === 'SECTION') sections.push(val);
-    }
-    ctx.dxf = { n: n, bad: bad, eof: eof, secOpen: secOpen, lastEnt: lastEnt, lines: lines, nul: nul };
-    ctx.meta.soDoiTuong = ents; ctx.meta.cacPhan = sections.join(',');
-    var av = /\$ACADVER\s*[\r\n]+\s*1\s*[\r\n]+\s*(AC\d+)/.exec(txt); if (av) ctx.add('info', 'dxf-ver', 'Phiên bản ' + (DWGV[av[1]] || av[1]));
-    if (nul) ctx.add('loi', 'dxf-nul', 'Có byte NUL (0x00) trong file chữ: DXF bị ghi đè/hỏng ổ', 'Phần mềm CAD sẽ dừng ở chỗ này.');
-    if (bad >= 0) ctx.add('loi', 'dxf-cap', 'Cặp mã/giá trị bị lệch tại dòng ' + (bad + 1) + ': "' + lines[bad].slice(0, 30) + '"', 'Cấu trúc DXF phải là từng cặp (mã nhóm, giá trị). Công cụ cắt trước chỗ lỗi.');
-    if (!eof) ctx.add('loi', 'dxf-eof', 'Thiếu dòng "0 / EOF" cuối file' + (secOpen ? ' và phần SECTION chưa đóng' : ''), 'File bị cắt cụt. Công cụ cắt thực thể dở dang và đóng ENDSEC + EOF.'); else ctx.add('ok', 'dxf-eof', 'Có EOF; ' + ents + ' thực thể/đối tượng, các phần: ' + sections.join(', '));
+    if (U.startsWith(b, U.ascii('AutoCAD Binary DXF'))) { ctx.add('info', 'dxf-nhi-phan', 'DXF nhị phân: công cụ chỉ kiểm phần đầu', 'Mở bằng AutoCAD/viewer để xác nhận. Chưa dựng lại được DXF nhị phân; nếu mở không được thì thử RECOVER hoặc xuất lại DXF dạng chữ.'); return; }
+    var m = dxfModel(b), P = m.P; ctx.dxf = m; ctx.meta.soDoiTuong = m.nEnt; ctx.meta.cacPhan = m.secs.map(function (s) { return s.name; }).join(',');
+    ctx.meta.dxfDem = m.counts; ctx.meta.dxfLayers = Object.keys(m.layers);
+    var vn = DWGV[m.ver] || m.ver; if (m.verDecl) ctx.add('info', 'dxf-ver', 'Phiên bản ' + vn);
+    if (P.bom) ctx.add('canh-bao', 'dxf-bom', 'File DXF có BOM UTF-8 ở đầu', 'AutoCAD không chấp nhận BOM ở đầu DXF; công cụ bỏ BOM trên bản sao.');
+    if (P.nul) ctx.add('loi', 'dxf-nul', 'Có byte NUL (0x00) trong file chữ: DXF bị ghi đè/hỏng ổ', 'Phần mềm CAD sẽ dừng ở chỗ này. Công cụ bỏ các thực thể chứa NUL, giữ phần còn lại.');
+    if (P.junk) ctx.add('loi', 'dxf-cap', 'Có ' + P.junk + ' dòng không đúng cấu trúc cặp mã/giá trị (đầu tiên tại dòng ' + P.junkAt.slice(0, 3).join(', ') + ')', 'DXF phải là từng cặp (mã nhóm, giá trị). Công cụ bỏ cặp rác và bỏ thực thể bị ảnh hưởng.');
+    if (m.nDmg) ctx.add('loi', 'dxf-hong-the', m.nDmg + ' thực thể có giá trị hỏng/lệch cặp (' + Object.keys(m.dmg).map(function (k) { return k + ' ' + m.dmg[k]; }).join(', ') + ')', 'Giá trị số/mã tay cầm sai định dạng thường do đổi byte hoặc ghi dở. Công cụ bỏ các thực thể này (không đoán số liệu).');
+    var damagedOther = 0; m.secs.forEach(function (s) { if (s.name !== 'ENTITIES' && s.name !== 'BLOCKS') s.groups.forEach(function (g) { if (g.d) damagedOther++; }); });
+    if (damagedOther) ctx.add('loi', 'dxf-hong-bang', damagedOther + ' mục trong HEADER/TABLES/OBJECTS bị hỏng giá trị', 'Công cụ bỏ các mục này; AutoCAD dùng giá trị mặc định cho biến thiếu.');
+    var open = m.secs.filter(function (s) { return !s.closed; });
+    if (!m.eof) ctx.add('loi', 'dxf-eof', 'Thiếu dòng "0 / EOF" cuối file' + (m.last && !m.last.closed ? ' và phần SECTION ' + m.last.name + ' chưa đóng' : ''), 'File bị cắt cụt. Công cụ bỏ thực thể dở dang cuối cùng, đóng ENDTAB/ENDBLK/SEQEND/ENDSEC còn mở và thêm EOF.');
+    else ctx.add('ok', 'dxf-eof', 'Có EOF; ' + m.nEnt + ' thực thể, các phần: ' + m.secs.map(function (s) { return s.name; }).join(', '));
+    var openMid = open.filter(function (s) { return s !== m.last || m.eof; });
+    if (openMid.length) ctx.add('loi', 'dxf-section', 'Phần ' + openMid.map(function (s) { return s.name; }).join(', ') + ' không có ENDSEC', 'Công cụ đóng đúng cấu trúc trên bản sao.');
+    if (m.stray) ctx.add('canh-bao', 'dxf-ngoai', m.stray + ' cặp nằm ngoài mọi SECTION', 'Bị bỏ khi dựng lại.');
+    if (m.nEnt || Object.keys(m.counts).length) ctx.add('info', 'dxf-dem', 'Đọc được ' + m.nEnt + ' thực thể ở ENTITIES: ' + dxfSummary(m), 'Số này đếm theo từng loại, chỉ tính thực thể lành. Dùng để so với bản cũ/bản khôi phục.');
+    var ln = Object.keys(m.layers); if (ln.length) ctx.add('info', 'dxf-layer', ln.length + ' lớp (layer) được dùng: ' + ln.slice(0, 20).join(', ') + (ln.length > 20 ? '…' : ''));
+    var hasTables = m.secs.some(function (s) { return s.name === 'TABLES'; });
+    if (hasTables) { var miss = ln.filter(function (x) { return !m.layerDefs[x]; }); if (miss.length) ctx.add('canh-bao', 'dxf-layer-thieu', miss.length + ' lớp dùng ở thực thể nhưng không có trong bảng LAYER: ' + miss.slice(0, 5).join(', '), 'Có thể do bảng LAYER bị mất một phần. Công cụ thêm lại lớp (màu trắng, Continuous).'); }
+    var bl = m.secs.some(function (s) { return s.name === 'BLOCKS'; }); if (bl) { var mb = Object.keys(m.inserts).filter(function (x) { return !m.blocks[x]; }); if (mb.length) ctx.add('canh-bao', 'dxf-block-thieu', mb.length + ' INSERT trỏ tới block không có: ' + mb.slice(0, 5).join(', '), 'Block bị mất thì phần hình đó trống; công cụ không dựng lại được hình của block.'); }
+    if (m.ver >= 'AC1021') ctx.add('info', 'dxf-utf8', 'DXF từ bản 2007 trở lên mã hóa UTF-8', 'Công cụ giữ nguyên từng byte của chữ nên tiếng Việt trong TEXT/layer không bị đổi.');
+    if (m.ver < 'AC1021' && P.nLines) ctx.add('info', 'dxf-ansi', 'DXF trước 2007 dùng bảng mã ANSI (vd. ANSI_1252)', 'Công cụ giữ nguyên byte; chữ có dấu hiển thị theo $DWGCODEPAGE của file.');
+    ctx.meta.chiDoc = false;
   },
   repair: function (b, ctx, out) {
-    var d = ctx.dxf; if (!d || (d.eof && d.bad < 0 && !d.nul)) return;
-    var lines = d.lines, end = d.bad >= 0 ? d.bad : d.n - (d.n % 2); var keep = lines.slice(0, end);
-    if (!d.eof || d.bad >= 0) { // cắt thực thể dở: lùi tới cặp "0 <loại>" cuối cùng
-      var j = keep.length - 2; while (j >= 0 && !(keep[j].trim() === '0' && keep[j + 1] !== undefined)) j -= 2;
-      if (j >= 0 && keep[j + 1].trim() !== 'EOF' && keep[j + 1].trim() !== 'ENDSEC' && keep[j + 1].trim() !== 'SECTION') keep = keep.slice(0, j);
-    }
-    var secOpen = false; for (var i = 0; i + 1 < keep.length; i += 2) if (keep[i].trim() === '0') { var v = keep[i + 1].trim(); if (v === 'SECTION') secOpen = true; else if (v === 'ENDSEC') secOpen = false; else if (v === 'EOF') { keep = keep.slice(0, i); break; } }
-    var txt = keep.join('\r\n').replace(/\u0000/g, '') + '\r\n'; if (secOpen) txt += '  0\r\nENDSEC\r\n'; txt += '  0\r\nEOF\r\n';
-    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.dxf', bytes: U.fromLatin1(txt), mota: 'DXF cắt thực thể dở dang, đóng ENDSEC/EOF', tin: 70 });
-    out.actions = (out.actions || []).concat(['Cắt tại thực thể hợp lệ cuối cùng, bỏ byte NUL, thêm ' + (secOpen ? 'ENDSEC và ' : '') + 'EOF; phần phía sau chỗ hỏng bị mất.']); out.partial = true;
+    var m = ctx.dxf; if (!m || !m.secs) return;
+    var healthy = m.eof && !m.P.junk && !m.P.nul && !m.P.bom && !m.nDmg && m.secs.every(function (s) { return s.closed; }) && !m.secs.some(function (s) { return s.groups.some(function (g) { return g.d; }); });
+    if (healthy) return;
+    var r = dxfBuild(m), res = dxfModel(U.fromLatin1(r.text));
+    var ok = res.eof && !res.P.junk && !res.nDmg && res.secs.every(function (s) { return s.closed; });
+    var lostN = 0, lostTxt = Object.keys(r.lost).map(function (k) { lostN += r.lost[k]; return k + ' ' + r.lost[k]; }).join(', ');
+    var tin = !ok ? 30 : r.rebuilt ? 55 : lostN ? 70 : 85;
+    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.dxf', bytes: U.fromLatin1(r.text), mota: 'DXF dựng lại đúng cấu trúc: ' + res.nEnt + '/' + (res.nEnt + lostN) + ' thực thể' + (r.rebuilt ? ', phần đầu (HEADER/TABLES) dựng lại tối thiểu' : ''), tin: tin });
+    var acts = ['Đọc theo từng cặp mã nhóm/giá trị; giữ ' + res.nEnt + ' thực thể ở ENTITIES (' + dxfSummary(res) + ').'];
+    if (lostN) acts.push('Bỏ ' + lostN + ' mục hỏng/dở dang: ' + lostTxt + '.');
+    r.notes.filter(function (x, i, a) { return a.indexOf(x) === i; }).forEach(function (x) { acts.push(x); });
+    acts.push('Đóng đúng ENDTAB/ENDBLK/SEQEND/ENDSEC và thêm EOF. ' + (ok ? 'Đã đọc lại bản mới: cấu trúc khép kín, không còn cặp rác.' : 'CHÚ Ý: đọc lại bản mới vẫn còn bất thường, hãy kiểm bằng AutoCAD.') + (r.rebuilt ? ' Phần dựng lại tối thiểu chưa kiểm với AutoCAD thật: nếu AutoCAD báo lỗi thì dùng lệnh RECOVER hoặc mở bằng DWG TrueView/ezdxf.' : ''));
+    out.actions = (out.actions || []).concat(acts); out.partial = !!lostN || r.rebuilt;
+    out.dxfKetQua = { giu: res.nEnt, mat: lostN, dem: res.counts };
   }
 };
 
-/* ===== SKP ===== */
+/* ===== SKP (SketchUp): định dạng đóng, chỉ nhận diện + cứu ảnh/tên ===== */
+var SKPTAG = [['CComponentDefinition', 'Component'], ['CComponentInstance', 'Component'], ['CMaterial', 'Vật liệu'], ['CLayer', 'Tag/Layer'], ['CGroup', 'Nhóm'], ['CScene', 'Scene'], ['CPage', 'Scene'], ['CDib', 'Texture'], ['CSkpImage', 'Ảnh']];
+function skpNames(b) {
+  var runs = wideRuns(b, 0, b.length, 3, 6000), tags = [], tagCount = {};
+  SKPTAG.forEach(function (t) { var wt = t[0], pos = 0, p, n = 0; var w = new Uint8Array(wt.length * 2); for (var i = 0; i < wt.length; i++) w[i * 2] = wt.charCodeAt(i); while ((p = U.indexOf(b, w, pos)) >= 0 && n < 4000) { tags.push({ o: p, k: t[1], n: wt }); n++; pos = p + 2; } var pa = 0; while ((p = U.indexOf(b, wt, pa)) >= 0 && n < 4000) { tags.push({ o: p, k: t[1], n: wt }); n++; pa = p + 1; } if (n) tagCount[wt] = n; });
+  tags.sort(function (a, b2) { return a.o - b2.o; });
+  var groups = {}, uncls = [], seen = {}, ti = 0;
+  runs.forEach(function (r) {
+    var s = r.s.replace(/[\s\u0000]+$/, ''); if (s.length < 3 || seen[s] || /^C[A-Z][A-Za-z]+$/.test(s) || /^\{?\d+\.\d+/.test(s) || /^SketchUp Model/.test(s)) return;
+    if (!/[A-Za-z\u00C0-\u1EFF]{3}/.test(s)) return; seen[s] = 1;
+    while (ti + 1 < tags.length && tags[ti + 1].o < r.o) ti++;
+    var tg = tags[ti]; if (tg && tg.o < r.o && r.o - tg.o < 400) { (groups[tg.k] = groups[tg.k] || []).push(s); } else uncls.push(s);
+  });
+  return { groups: groups, other: uncls, tagCount: tagCount, all: Object.keys(seen) };
+}
 KP.formats.skp = {
   analyze: function (b, ctx) {
     var head = U.utf16le(b, 4, 120), v = /\{(\d+)\.(\d+)\.(\d+)\}/.exec(head), maj = v ? +v[1] : null;
@@ -1841,91 +2366,1246 @@ KP.formats.skp = {
     if (v) ctx.add('info', 'skp-ver', 'Phải mở bằng SketchUp ' + (maj >= 17 ? 2000 + maj : maj) + ' trở lên', 'SketchUp bản cũ hơn sẽ báo "không mở được" dù file không hỏng.');
     if (b.length < 3000) ctx.add('loi', 'skp-ngan', 'File chỉ ' + b.length + ' byte: quá nhỏ cho một mô hình');
     var tz = U.zeroRun(b, true); if (tz > 256) ctx.add('loi', 'skp-0', 'Đuôi file ' + U.fmtSize(tz) + ' toàn số 0', 'SketchUp ghi dở (mất điện/ổ lỗi). Tìm .skb cạnh file hoặc AutoSave.');
-    var p = U.indexOf(b, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], 0), tp = null; if (p >= 0) { var c = pngChunksLite(b, p); if (c) { tp = { off: p, end: c }; ctx.add('ok', 'skp-tn', 'Còn ảnh xem trước (thumbnail) nhúng trong file'); } }
-    ctx.skp = { tp: tp }; ctx.meta.chiDoc = true;
-    ctx.add('info', 'skp-kt', 'SKP là định dạng đóng: công cụ không dựng lại được hình học. Có thể cứu bằng .skb, AutoSave, hoặc mở bằng SketchUp mới hơn rồi Save as.');
+    var imgs = carveImages(b, 40), tp = null; ctx.skpImgs = imgs;
+    var pngs = imgs.filter(function (x) { return x.kind === 'png' && x.complete; });
+    if (pngs.length) { tp = { off: pngs[0].off, end: pngs[0].end }; ctx.add('ok', 'skp-tn', 'Còn ảnh xem trước (thumbnail) nhúng trong file' + (pngs[0].w ? ' (' + pngs[0].w + '×' + pngs[0].h + ')' : '')); }
+    ctx.skp = { tp: tp };
+    if (imgs.length) {
+      var nj = imgs.filter(function (x) { return x.kind === 'jpg'; }).length, np = imgs.length - nj, cutImgs = imgs.filter(function (x) { return !x.complete; });
+      ctx.add('info', 'skp-anh', 'Tìm thấy ' + imgs.length + ' ảnh nhúng (texture/xem trước): ' + nj + ' JPEG, ' + np + ' PNG', 'Dùng được làm tài liệu đối chiếu/texture dù không mở được mô hình.');
+      if (cutImgs.length) ctx.add(imgs[imgs.length - 1].end >= b.length - 16 && !imgs[imgs.length - 1].complete ? 'loi' : 'canh-bao', 'skp-cut-anh', cutImgs.length + ' ảnh nhúng không có điểm kết thúc đúng (JPEG thiếu FFD9 / PNG thiếu IEND)', imgs[imgs.length - 1].end >= b.length - 16 && !imgs[imgs.length - 1].complete ? 'Ảnh cuối chạm hết file: dấu hiệu file bị cắt cụt (suy luận; SKP không khai báo độ dài nên không kiểm được chắc chắn).' : 'Ảnh hỏng nằm giữa file: có thể do đổi byte; SKP khác vẫn có thể mở được.');
+    }
+    var nm = skpNames(b); ctx.skpNames = nm;
+    var parts = Object.keys(nm.groups).map(function (k) { return k + ': ' + nm.groups[k].slice(0, 6).join(', ') + (nm.groups[k].length > 6 ? '… (' + nm.groups[k].length + ')' : ''); });
+    if (parts.length) ctx.add('info', 'skp-ten', 'Tên đọc được (phân loại theo thẻ lớp đứng trước, SUY LUẬN): ' + parts.join(' | '), 'Chỉ là chuỗi UTF-16 tìm thấy trong byte; danh sách đầy đủ trong file .ten-doc-duoc.txt khi bấm sửa.');
+    else if (nm.all.length) ctx.add('info', 'skp-ten', 'Đọc được ' + nm.all.length + ' chuỗi UTF-16 (chưa phân loại được component/vật liệu/layer): ' + nm.all.slice(0, 8).join(', '), 'SKP dùng khối nén/riêng nên tên chỉ thấy một phần.');
+    ctx.add('info', 'skp-dai', 'Kích thước thực ' + U.fmtSize(b.length) + '; SKP không khai báo độ dài/tổng kiểm trong tiêu đề', 'Nên so với bản cũ hoặc file .skb: file nhỏ hơn hẳn thường là bị cắt cụt. Dấu hiệu duy nhất công cụ kiểm được là ảnh nhúng cuối file bị cụt và đuôi số 0.');
+    ctx.meta.chiDoc = true;
+    if (ctx.findings.some(function (f) { return f.nivel === 'loi'; })) ctx.add('info', 'skp-cuu', 'Cách cứu SKP', '1) Cạnh file tìm tên.skb (SketchUp tự sao lưu bản trước khi lưu): đổi đuôi .skb thành .skp; 2) AutoSave: Window > Preferences > General > Auto-save; thư mục Windows %LocalAppData%\\SketchUp\\SketchUp 20xx\\SketchUp\\Autosave (hoặc file AutoSave_<tên>.skp), Mac ~/Library/Application Support/SketchUp 20xx/SketchUp/; 3) mở bằng SketchUp bản MỚI hơn/ SketchUp Viewer rồi Save As; 4) File > Import hoặc Insert file hỏng vào mô hình trống; 5) bản sao lưu/phiên bản đám mây/Previous Versions của Windows; 6) lấy texture/ảnh xem trước công cụ vừa trích ra để dựng lại bằng tay. Công cụ KHÔNG tự ghi lại SKP.');
   },
   repair: function (b, ctx, out) {
-    var t = ctx.skp && ctx.skp.tp; if (!t) return;
-    out.push({ name: U.stem(ctx.name) + '.xem-truoc.png', bytes: U.copy(b.subarray(t.off, t.end)), mota: 'Ảnh xem trước nhúng trong SKP', tin: 70 });
-    out.actions = (out.actions || []).concat(['Trích ảnh xem trước (thumbnail) trong SKP để biết nội dung mô hình.']); out.partial = true;
+    var acts = [], imgs = ctx.skpImgs || [], t = ctx.skp && ctx.skp.tp, k = 0;
+    if (t) { out.push({ name: U.stem(ctx.name) + '.xem-truoc.png', bytes: U.copy(b.subarray(t.off, t.end)), mota: 'Ảnh xem trước nhúng trong SKP', tin: 70 }); acts.push('Trích ảnh xem trước (thumbnail) trong SKP để biết nội dung mô hình.'); }
+    imgs.forEach(function (x) { if (k >= 12 || (t && x.off === t.off)) return; k++; out.push({ name: U.stem(ctx.name) + '.anh-nhung-' + (k < 10 ? '0' : '') + k + '.' + x.kind, bytes: U.copy(b.subarray(x.off, x.end)), mota: 'Ảnh ' + x.kind.toUpperCase() + ' nhúng trong SKP' + (x.w ? ' ' + x.w + '×' + x.h : '') + (x.complete ? '' : ' (bị cụt)'), tin: x.complete ? 60 : 25 }); });
+    if (k) acts.push('Cắt ' + k + ' ảnh/texture JPEG-PNG nhúng ra file riêng (carve).');
+    var nm = ctx.skpNames; if (nm && nm.all.length >= 2) { var L = ['Chuỗi UTF-16 đọc được trong ' + ctx.name, 'Phân loại theo thẻ lớp đứng ngay trước là SUY LUẬN, có thể sai.', '']; Object.keys(nm.groups).forEach(function (g) { L.push('== ' + g + ' (' + nm.groups[g].length + ') =='); nm.groups[g].slice(0, 800).forEach(function (s) { L.push(s); }); L.push(''); }); L.push('== Chưa phân loại (' + nm.other.length + ') =='); nm.other.slice(0, 1500).forEach(function (s) { L.push(s); }); out.push({ name: U.stem(ctx.name) + '.ten-doc-duoc.txt', bytes: U.utf8(L.join('\r\n') + '\r\n'), mota: 'Tên component/vật liệu/layer đọc thẳng từ byte (tham khảo)', tin: 20 }); acts.push('Liệt kê tên đọc được (' + nm.all.length + ') ra file văn bản.'); }
+    if (acts.length) { out.actions = (out.actions || []).concat(acts).concat(['Không ghi lại SKP: định dạng đóng, hình học không dựng lại được. Dùng .skb/AutoSave (xem phần chẩn đoán).']); out.partial = true; }
   }
 };
-function pngChunksLite(b, p) { var q = p + 8; for (var n = 0; n < 200 && q + 12 <= b.length; n++) { var len = U.be32(b, q), t = U.str(b, q + 4, 4); if (!/^[A-Za-z]{4}$/.test(t)) return 0; q += 12 + len; if (t === 'IEND') return q; } return 0; }
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
 
 (function (root) {
 'use strict';
 var KP = root.KP, U = KP.util;
 KP.formats = KP.formats || {};
-/* ===== PSD / PSB ===== */
+/* ===== IN 3D (STL, OBJ/MTL, 3MF, G-code) và MAP VẬT LIỆU (EXR, HDR, TGA, DDS).
+   Nguyên tắc: không sửa mảng đầu vào; không bịa hình học/chuyển động; phần lấp (đen) luôn báo rõ. */
+var NUM = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
+var MAXCOORD = 1e6; /* toạ độ quá 1.000.000 mm (1 km) coi là byte hỏng */
+var MAXFILL = 600 * 1048576;
+function isNum(s) { return NUM.test(s) && isFinite(+s); }
+function dv(b) { return new DataView(b.buffer, b.byteOffset, b.byteLength); }
+function box() { var B = { mn: [Infinity, Infinity, Infinity], mx: [-Infinity, -Infinity, -Infinity] }; B.add = function (x, y, z) { var v = [x, y, z]; for (var i = 0; i < 3; i++) { if (v[i] < B.mn[i]) B.mn[i] = v[i]; if (v[i] > B.mx[i]) B.mx[i] = v[i]; } }; B.size = function () { return B.mx[0] < B.mn[0] ? null : [0, 1, 2].map(function (i) { return +(B.mx[i] - B.mn[i]).toFixed(3); }); }; return B; }
+function out1(out, ctx, ext, bytes, mota, tin) { out.push({ name: U.stem(ctx.name) + '.khoi-phuc.' + ext, bytes: bytes, mota: mota, tin: Math.max(5, Math.min(95, Math.round(tin))) }); }
+function say(out, s) { (out.actions = out.actions || []).push(s); }
+/* chia dòng, giữ vị trí byte; nl=false là dòng cuối không có ký tự xuống dòng */
+function lines(b) {
+  var s = U.latin1(b), r = [], p = 0;
+  while (p < s.length) { var e = s.indexOf('\n', p), nl = e >= 0; if (!nl) e = s.length; r.push({ t: s.substring(p, e).replace(/\r$/, ''), a: p, z: nl ? e + 1 : e, nl: nl }); p = nl ? e + 1 : e; }
+  return r;
+}
+var GARBAGE = /[\x00-\x08\x0B\x0C\x0E-\x1F]/;
+
+/* ---------- STL ---------- */
+function stlBox(ctx, B) { var s = B.size(); if (s) { ctx.meta.hopBao = s; ctx.add('info', 'stl-hopbao', 'Kích thước hộp bao: ' + s.join(' × ') + ' mm', 'STL không ghi đơn vị; công cụ GIẢ ĐỊNH là mm.'); } }
+function isAsciiStl(b) {
+  if (b.length >= 84 && 84 + 50 * U.u32(b, 80) === b.length) return false;
+  var head = U.latin1(b.subarray(0, Math.min(b.length, 2048)));
+  return /^\s*solid\b/.test(head) && /facet|endsolid|vertex/.test(head);
+}
+function stlBinary(b, ctx) {
+  if (b.length < 84) { ctx.add('loi', 'stl-ngan', 'STL nhị phân ngắn hơn 84 byte: không còn tam giác nào'); return; }
+  var D = dv(b), decl = U.u32(b, 80), avail = Math.floor((b.length - 84) / 50), n = Math.min(decl, avail), B = box();
+  function check(i) { var o = 84 + i * 50, v = [], k, zero = true; for (k = 3; k < 12; k++) { var f = D.getFloat32(o + 4 * k, true); if (!isFinite(f) || Math.abs(f) > MAXCOORD) return null; if (f !== 0) zero = false; v.push(f); } if (zero) return null; var nbad = false; for (k = 0; k < 3; k++) { var g = D.getFloat32(o + 4 * k, true); if (!isFinite(g) || Math.abs(g) > 1.5) nbad = true; } return { v: v, nbad: nbad }; }
+  if (avail > decl) { /* số trong header nhỏ hơn dữ liệu: chỉ tin phần dư nếu đọc ra tam giác hợp lý */
+    var good = 0, m = Math.min(avail - decl, 200); for (var j = 0; j < m; j++) { var c = check(decl + j); if (c && !c.nbad) good++; }
+    if ((b.length - 84) % 50 === 0 && good >= m * 0.9) { n = avail; ctx.add('loi', 'stl-sodem', 'Số tam giác trong header (' + decl + ') nhỏ hơn dữ liệu thật (' + avail + ')', 'Phần mềm sẽ bỏ sót tam giác. Công cụ ghi lại số đúng.'); }
+    else ctx.add('canh-bao', 'stl-du', 'Có ' + (b.length - 84 - decl * 50) + ' byte dư sau tam giác cuối', 'Bản sửa bỏ phần dư.');
+  } else if (decl > avail) ctx.add('loi', 'stl-cut', 'File cụt (hoặc số đếm hỏng): header ghi ' + decl + ' tam giác nhưng chỉ còn ' + avail + ' tam giác trọn vẹn', 'Phần mềm đọc STL sẽ báo lỗi. Công cụ giữ các tam giác trọn và ghi lại số đúng; mô hình có thể bị thủng.');
+  var keep = [], lost = 0, nfix = 0;
+  for (var i = 0; i < n; i++) { var t = check(i); if (!t) { lost++; continue; } if (t.nbad) nfix++; keep.push({ i: i, nbad: t.nbad }); for (var q = 0; q < 9; q += 3) B.add(t.v[q], t.v[q + 1], t.v[q + 2]); }
+  if (lost) ctx.add('loi', 'stl-nan', lost + ' tam giác hỏng (toạ độ NaN/vô cực/quá lớn, hoặc toàn số 0) sẽ bị bỏ');
+  if (nfix) ctx.add('canh-bao', 'stl-phapvec', nfix + ' pháp vectơ hỏng: đặt về 0 (phần mềm tự tính lại)');
+  var missing = Math.max(0, decl - n) + lost;
+  ctx.meta.tamGiac = keep.length; ctx.meta.tamGiacMat = missing;
+  ctx.add(keep.length ? 'info' : 'loi', 'stl-dem', 'STL nhị phân: giữ ' + keep.length + ' tam giác, mất ' + missing);
+  stlBox(ctx, B);
+  if (!ctx.findings.some(function (f) { return f.nivel === 'loi' || f.nivel === 'canh-bao'; })) ctx.add('ok', 'stl-ok', 'STL đúng cấu trúc');
+  ctx.stl = { keep: keep, decl: decl, n: n, missing: missing, dirty: decl !== n || lost || nfix || b.length !== 84 + 50 * n };
+}
+function stlAscii(b, ctx) {
+  var L = lines(b), solids = [], cur = null, facet = null, lost = 0, junk = 0, noEndFacet = 0, noEndSolid = 0, B = box(), total = 0;
+  function solid(name) { cur = { name: name, tris: [] }; solids.push(cur); }
+  function close(ended) { if (!facet) return; var ok = facet.v.length === 3 && !facet.bad; if (ok) { if (!ended) noEndFacet++; if (!cur) solid(''); cur.tris.push(facet); total++; facet.v.forEach(function (v) { B.add(+v[0], +v[1], +v[2]); }); } else lost++; facet = null; }
+  for (var i = 0; i < L.length; i++) {
+    var l = L[i], w = l.t.trim().split(/\s+/), k = w[0];
+    if (!l.t.trim()) continue;
+    if (k === 'vertex') {
+      if (!facet) { facet = { n: ['0', '0', '0'], v: [] }; facet.bad = false; }
+      var okv = w.length === 4 && isNum(w[1]) && isNum(w[2]) && isNum(w[3]) && Math.abs(+w[1]) <= MAXCOORD && Math.abs(+w[2]) <= MAXCOORD && Math.abs(+w[3]) <= MAXCOORD;
+      if (!okv || !l.nl) facet.bad = true; /* dòng cuối không xuống dòng: số có thể bị cắt giữa chừng */
+      facet.v.push([w[1], w[2], w[3]]);
+    } else if (k === 'facet') { close(false); facet = { n: w.length >= 5 && isNum(w[2]) && isNum(w[3]) && isNum(w[4]) ? [w[2], w[3], w[4]] : ['0', '0', '0'], v: [] }; }
+    else if (k === 'endfacet') close(true);
+    else if (k === 'outer' || k === 'endloop') continue;
+    else if (k === 'solid') { close(false); if (cur && !cur.ended) noEndSolid++; solid(l.t.trim().slice(5).trim()); }
+    else if (k === 'endsolid') { close(false); if (cur) cur.ended = true; }
+    else junk++;
+  }
+  close(false); if (cur && !cur.ended) noEndSolid++;
+  if (noEndSolid) ctx.add('loi', 'stl-endsolid', 'Thiếu "endsolid": file bị cắt cụt', 'Công cụ đóng lại.');
+  if (noEndFacet) ctx.add('loi', 'stl-endfacet', noEndFacet + ' tam giác đủ 3 đỉnh nhưng thiếu "endfacet": đóng lại');
+  if (lost) ctx.add('loi', 'stl-mat', lost + ' tam giác dở/hỏng (thiếu đỉnh, số lỗi) bị bỏ');
+  if (junk) ctx.add('loi', 'stl-rac', junk + ' dòng rác bị bỏ');
+  ctx.add(total ? 'info' : 'loi', 'stl-dem', 'STL ASCII: giữ ' + total + ' tam giác, mất ' + lost + (noEndSolid ? ' (không biết còn thiếu bao nhiêu phía sau chỗ cụt)' : ''));
+  ctx.meta.tamGiac = total; ctx.meta.tamGiacMat = lost;
+  stlBox(ctx, B);
+  if (!(noEndSolid || noEndFacet || lost || junk)) ctx.add('ok', 'stl-ok', 'STL ASCII đúng cấu trúc');
+  ctx.stl = { ascii: true, solids: solids, total: total, lost: lost, cut: noEndSolid, dirty: !!(noEndSolid || noEndFacet || lost || junk) };
+}
+KP.formats.stl = {
+  analyze: function (b, ctx) { if (isAsciiStl(b)) stlAscii(b, ctx); else stlBinary(b, ctx); },
+  repair: function (b, ctx, out) {
+    var s = ctx.stl; if (!s || !s.dirty) return;
+    if (s.ascii) {
+      if (!s.total) return; var t = [];
+      s.solids.forEach(function (so) { if (!so.tris.length) return; t.push('solid ' + so.name); so.tris.forEach(function (f) { t.push(' facet normal ' + f.n.join(' '), '  outer loop'); f.v.forEach(function (v) { t.push('   vertex ' + v.join(' ')); }); t.push('  endloop', ' endfacet'); }); t.push('endsolid ' + so.name); });
+      var tin = 92 * s.total / (s.total + s.lost); if (s.cut) tin = Math.min(tin, 60);
+      out1(out, ctx, 'stl', U.fromLatin1(t.join('\n') + '\n'), 'STL ASCII đã đóng lại: ' + s.total + ' tam giác', tin);
+    } else {
+      if (!s.keep.length) return; var o = new Uint8Array(84 + 50 * s.keep.length);
+      o.set(b.subarray(0, 80)); U.w32(o, 80, s.keep.length);
+      s.keep.forEach(function (k, j) { var p = 84 + 50 * k.i; o.set(b.subarray(p, p + 50), 84 + 50 * j); if (k.nbad) o.fill(0, 84 + 50 * j, 96 + 50 * j); });
+      out1(out, ctx, 'stl', o, 'STL nhị phân: ' + s.keep.length + ' tam giác trọn vẹn, số đếm ghi lại đúng', 92 * s.keep.length / Math.max(1, s.keep.length + s.missing));
+    }
+    say(out, 'Giữ tam giác trọn vẹn, bỏ phần dở/hỏng. Không tự vá lỗ thủng: kiểm trong slicer.'); out.partial = true;
+  }
+};
+
+/* ---------- OBJ ---------- */
+var OBJKEY = /^(v|vt|vn|vp|f|l|p|o|g|s|mg|usemtl|mtllib|cstype|deg|bmat|step|curv|curv2|surf|parm|trim|hole|scrv|sp|end|con|lod|bevel|c_interp|d_interp|shadow_obj|trace_obj|ctech|stech)$/;
+var FTOK = /^(-?\d+)(?:\/(-?\d+)?(?:\/(-?\d+)?)?)?$/;
+KP.formats.obj = {
+  analyze: function (b, ctx) {
+    var L = lines(b), cnt = { v: 0, vt: 0, vn: 0 }, bad = { v: {}, vt: {}, vn: {} }, faces = [], keep = [], junk = 0, badV = 0, tail = false, libs = [], B = box();
+    for (var i = 0; i < L.length; i++) {
+      var l = L[i], t = l.t.trim();
+      if (!t || t.charAt(0) === '#') { if (GARBAGE.test(t)) junk++; else keep.push({ s: l.t }); continue; }
+      var w = t.split(/\s+/), k = w[0];
+      if (GARBAGE.test(t) || !OBJKEY.test(k)) { junk++; continue; }
+      var data = k === 'v' || k === 'vt' || k === 'vn' || k === 'f';
+      if (data && !l.nl) { tail = true; continue; }
+      if (k === 'v' || k === 'vt' || k === 'vn') {
+        var need = k === 'vt' ? 1 : 3, ok = w.length - 1 >= need && w.slice(1).every(isNum) && w.slice(1, 4).every(function (x) { return Math.abs(+x) <= 1e9; });
+        cnt[k]++;
+        if (ok) { keep.push({ s: l.t }); if (k === 'v') B.add(+w[1], +w[2], +w[3]); }
+        else { bad[k][cnt[k]] = 1; badV++; keep.push({ s: k === 'vt' ? 'vt 0 0' : k + ' 0 0 0' }); } /* giữ chỗ để chỉ số sau không lệch */
+      } else if (k === 'f') { var rec = { s: l.t, w: w.slice(1), at: { v: cnt.v, vt: cnt.vt, vn: cnt.vn } }; faces.push(rec); keep.push({ f: rec }); }
+      else { if (k === 'mtllib') libs.push(U.fromUtf8(U.fromLatin1(t.slice(6).trim()))); keep.push({ s: l.t }); }
+    }
+    var lostF = 0, stripped = 0;
+    faces.forEach(function (f) {
+      if (f.w.length < 3) { f.drop = true; lostF++; return; }
+      var c = f.w.map(function (x) { return FTOK.exec(x); }), noT = false, noN = false;
+      function res(x, k) { var n = +x; if (n < 0) n = f.at[k] + n + 1; return n >= 1 && n <= cnt[k] && !bad[k][n]; }
+      for (var j = 0; j < c.length; j++) { if (!c[j] || !res(c[j][1], 'v')) { f.drop = true; lostF++; return; } if (c[j][2] !== undefined && !res(c[j][2], 'vt')) noT = true; if (c[j][3] !== undefined && !res(c[j][3], 'vn')) noN = true; }
+      if (noT || noN) { stripped++; f.s = 'f ' + c.map(function (m) { var T = noT ? undefined : m[2], N = noN ? undefined : m[3]; return m[1] + (N !== undefined ? '/' + (T || '') + '/' + N : T !== undefined ? '/' + T : ''); }).join(' '); }
+    });
+    var nf = faces.length - lostF;
+    ctx.meta.dinh = cnt.v; ctx.meta.mat = nf; ctx.meta.matMat = lostF; ctx.meta.mtllib = libs;
+    ctx.add(cnt.v && nf ? 'info' : 'loi', 'obj-dem', 'OBJ: ' + cnt.v + ' đỉnh, ' + nf + ' mặt dùng được, bỏ ' + lostF + ' mặt');
+    var s = B.size(); if (s) ctx.add('info', 'obj-hopbao', 'Hộp bao: ' + s.join(' × ') + ' (đơn vị theo phần mềm xuất, OBJ không ghi)');
+    if (junk) ctx.add('loi', 'obj-rac', junk + ' dòng rác/không nhận ra bị bỏ', 'Nếu dòng bỏ đi vốn là đỉnh bị hỏng chữ đầu thì chỉ số đỉnh phía sau có thể lệch: xem mô hình bằng mắt.');
+    if (badV) ctx.add('loi', 'obj-dinh', badV + ' dòng đỉnh/UV/pháp vectơ hỏng: thay bằng giữ chỗ, mặt dùng đỉnh đó bị bỏ');
+    if (lostF) ctx.add('loi', 'obj-mat', lostF + ' mặt tham chiếu đỉnh không tồn tại hoặc viết dở');
+    if (stripped) ctx.add('canh-bao', 'obj-uv', stripped + ' mặt mất tham chiếu UV/pháp vectơ (giữ hình, bỏ UV của mặt đó)');
+    if (tail) ctx.add('canh-bao', 'obj-cut', 'Dòng cuối không kết thúc bằng xuống dòng: có thể file bị cắt giữa số', 'Bản sửa bỏ dòng đó (nếu file thật ra lành thì mất đúng 1 dòng).');
+    if (libs.length) ctx.add('info', 'obj-mtl', 'Tham chiếu file vật liệu: ' + libs.join(', '), 'Cần để file .mtl và ảnh map cạnh file .obj.');
+    var dirty = !!(junk || badV || lostF || stripped || tail);
+    if (!dirty) ctx.add('ok', 'obj-ok', 'OBJ đúng cấu trúc');
+    ctx.obj = { keep: keep, dirty: dirty, nf: nf, lost: lostF + junk + badV + (tail ? 1 : 0), cut: tail };
+  },
+  repair: function (b, ctx, out) {
+    var o = ctx.obj; if (!o || !o.dirty || !o.nf) return;
+    var t = []; o.keep.forEach(function (k) { if (k.f) { if (!k.f.drop) t.push(k.f.s); } else t.push(k.s); });
+    var tin = 92 * o.nf / (o.nf + o.lost); if (o.cut) tin = Math.min(tin, 65);
+    out1(out, ctx, 'obj', U.fromLatin1(t.join('\n') + '\n'), 'OBJ đã lọc: ' + o.nf + ' mặt dùng được', tin);
+    say(out, 'Bỏ dòng rác/dở và mặt tham chiếu sai; không tự thêm hình.'); out.partial = true;
+  }
+};
+
+/* ---------- MTL ---------- */
+var MTLMAP = /^(map_\w+|bump|disp|decal|refl|norm)$/i;
+var MTLKEY = /^(newmtl|Ka|Kd|Ks|Ke|Ns|Ni|d|Tr|Tf|illum|sharpness|Pr|Pm|Ps|Pc|Pcr|aniso|anisor|map_\w+|bump|disp|decal|refl|norm)$/i;
+var OPTN = { '-blendu': 1, '-blendv': 1, '-boost': 1, '-mm': 2, '-o': 3, '-s': 3, '-t': 3, '-texres': 1, '-clamp': 1, '-bm': 1, '-imfchan': 1, '-type': 1, '-cc': 1 };
+function mapPath(rest) { var w = rest.split(/\s+/), i = 0; while (i < w.length && OPTN[w[i]] !== undefined) { var n = OPTN[w[i]]; i++; for (var j = 0; j < n && i < w.length - 1 && (j === 0 || isNum(w[i])); j++) i++; } return w.slice(i).join(' '); }
+KP.formats.mtl = {
+  analyze: function (b, ctx) {
+    var L = lines(b), keep = [], junk = 0, maps = [], mats = 0, tail = false;
+    L.forEach(function (l) {
+      var t = l.t.trim();
+      if (!t || t.charAt(0) === '#') { if (GARBAGE.test(t)) junk++; else keep.push(l.t); return; }
+      var m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(t), k = m[1], rest = m[2] || '';
+      if (GARBAGE.test(t) || !MTLKEY.test(k)) { junk++; return; }
+      if (MTLMAP.test(k)) { var p = mapPath(rest); if (!l.nl && !/\.\w{2,4}$/.test(p)) { tail = true; return; } maps.push({ loai: k, duong: U.fromUtf8(U.fromLatin1(p)) }); }
+      else if (/^(Ka|Kd|Ks|Ke|Ns|Ni|d|Tr)$/.test(k) && !l.nl) { tail = true; return; }
+      else if (k.toLowerCase() === 'newmtl') mats++;
+      keep.push(l.t);
+    });
+    ctx.meta.vatLieu = mats; ctx.meta.maps = maps;
+    ctx.add(mats ? 'info' : 'loi', 'mtl-dem', 'MTL: ' + mats + ' vật liệu, ' + maps.length + ' map tham chiếu');
+    maps.forEach(function (m) { ctx.add('info', 'mtl-map', m.loai + ' → ' + m.duong); });
+    var abs = maps.filter(function (m) { return /^([A-Za-z]:|\\\\|\/)/.test(m.duong); });
+    if (abs.length) ctx.add('canh-bao', 'mtl-tuyetdoi', abs.length + ' map dùng đường dẫn tuyệt đối: ' + abs.slice(0, 4).map(function (m) { return m.duong; }).join(', '), 'Sang máy khác sẽ mất map. Chép ảnh cạnh file .mtl và đổi thành đường dẫn tương đối.');
+    if (maps.some(function (m) { return !m.duong; })) ctx.add('loi', 'mtl-thieu', 'Có dòng map thiếu đường dẫn ảnh');
+    if (maps.length) ctx.add('info', 'mtl-kiem', 'Công cụ chỉ đọc file .mtl này, KHÔNG kiểm được ảnh map có còn trên đĩa hay không');
+    if (junk) ctx.add('loi', 'mtl-rac', junk + ' dòng rác bị bỏ');
+    if (tail) ctx.add('canh-bao', 'mtl-cut', 'Dòng cuối dở (file bị cắt)');
+    if (!junk && !tail && mats) ctx.add('ok', 'mtl-ok', 'MTL đúng cấu trúc');
+    ctx.mtl = { keep: keep, dirty: !!(junk || tail), mats: mats, lost: junk + (tail ? 1 : 0) };
+  },
+  repair: function (b, ctx, out) {
+    var m = ctx.mtl; if (!m || !m.dirty || !m.mats) return;
+    out1(out, ctx, 'mtl', U.fromLatin1(m.keep.join('\n') + '\n'), 'MTL đã bỏ dòng rác/dở', m.lost > 3 ? 50 : 75);
+    say(out, 'Bỏ ' + m.lost + ' dòng rác/dở; đường dẫn map giữ nguyên.'); out.partial = true;
+  }
+};
+
+/* ---------- G-code ---------- */
+var GOK = /^\s*($|;|\(|%|[GMT]\d|N\d|[A-Z][A-Z0-9_]+(\s|$)|[XYZEFS]-?[\d.])/;
+var HEATOFF = /^\s*(M10[49]\b[^;]*\bS0(\.0*)?\b|M1[49]0\b[^;]*\bS0(\.0*)?\b|M81\b|TURN_OFF_HEATERS|PRINT_END|END_PRINT|M729\b)/i;
+KP.formats.gcode = {
+  analyze: function (b, ctx) {
+    var L = lines(b), drop = {}, junk = 0, odd = 0, moves = 0, layers = 0, declared = 0, lastLayer = -1;
+    L.forEach(function (l, i) {
+      if (GARBAGE.test(l.t)) { drop[i] = 1; junk++; return; }
+      if (!GOK.test(l.t)) odd++;
+      if (/^\s*G[0-3]\b/.test(l.t)) moves++;
+      var m = /^;\s*(?:LAYER_COUNT|total layer(?:s| number)?(?: count)?)\s*[:=]\s*(\d+)/i.exec(l.t); if (m) declared = +m[1];
+      if ((m = /^;\s*LAYER:\s*(-?\d+)/.exec(l.t))) lastLayer = +m[1];
+      if (/^;LAYER_CHANGE/.test(l.t)) layers++;
+    });
+    var last = L.length - 1; while (last >= 0 && (drop[last] || !L[last].t.trim())) last--;
+    var heatOff = false; for (var i = Math.max(0, L.length - 400); i < L.length; i++) if (!drop[i] && L[i].nl && HEATOFF.test(L[i].t)) heatOff = true;
+    var cutLine = L.length && !L[L.length - 1].nl && !drop[L.length - 1] && !(heatOff && /^\s*;/.test(L[L.length - 1].t));
+    if (cutLine) drop[L.length - 1] = 1;
+    var soLop = lastLayer >= 0 ? lastLayer + 1 : layers;
+    ctx.meta.diChuyen = moves; ctx.meta.lop = soLop; ctx.meta.lopKhaiBao = declared; ctx.meta.tatNhiet = heatOff;
+    ctx.add(moves ? 'info' : 'loi', 'gc-dem', 'G-code: ' + moves + ' lệnh di chuyển' + (soLop ? ', ' + soLop + (declared ? '/' + declared : '') + ' lớp' : ''));
+    if (cutLine) ctx.add(heatOff ? 'canh-bao' : 'loi', 'gc-cut', 'Dòng cuối viết dở: "' + L[L.length - 1].t.slice(0, 40) + '"', 'File bị cắt cụt. Bản sửa bỏ đúng dòng dở này.');
+    if (junk) ctx.add('loi', 'gc-rac', junk + ' dòng chứa byte rác/số 0', 'Bỏ đi thì mất các lệnh trong đó: đường in chỗ ấy có thể sai. NÊN cắt lớp (slice) lại từ mô hình.');
+    if (odd) ctx.add('canh-bao', 'gc-la', odd + ' dòng không đúng dạng G-code (giữ nguyên, hãy kiểm tra)');
+    if (declared && soLop && soLop < declared) ctx.add('loi', 'gc-thieulop', 'Thiếu lớp: chỉ có ' + soLop + '/' + declared + ' lớp', 'Phần sau đã mất, in ra sẽ thiếu phần trên.');
+    if (!heatOff) ctx.add(cutLine || junk ? 'loi' : 'canh-bao', 'gc-nhiet', 'Cuối file KHÔNG thấy lệnh tắt nhiệt đầu in/bàn', 'Máy có thể giữ nhiệt sau khi chạy hết. Công cụ KHÔNG tự thêm lệnh nào: hãy cắt lớp lại, hoặc đứng canh máy và tắt tay.');
+    if (!cutLine && !junk && heatOff) ctx.add('ok', 'gc-ok', 'File kết thúc đủ, có lệnh tắt nhiệt');
+    ctx.gc = { L: L, drop: drop, dirty: !!(cutLine || junk), heatOff: heatOff, junk: junk, moves: moves, frac: declared && soLop ? Math.min(1, soLop / declared) : null };
+  },
+  repair: function (b, ctx, out) {
+    var g = ctx.gc; if (!g || !g.dirty || !g.moves) return;
+    var parts = []; g.L.forEach(function (l, i) { if (!g.drop[i]) parts.push(b.subarray(l.a, l.z)); });
+    var tin = g.heatOff ? (g.junk ? 40 : 75) : (g.frac !== null ? 40 * g.frac : 30);
+    out1(out, ctx, 'gcode', U.concat(parts), 'G-code đã bỏ dòng dở/rác (KHÔNG thêm lệnh nào). Chưa chắc in được trọn mô hình', tin);
+    say(out, 'Chỉ bỏ dòng dở/rác; không sinh thêm chuyển động hay lệnh nhiệt.'); out.partial = true;
+  }
+};
+
+/* ---------- 3MF ---------- */
+var UNIT = { micron: 0.001, millimeter: 1, centimeter: 10, inch: 25.4, foot: 304.8, meter: 1000 };
+function attr(tag, n) { var m = new RegExp('\\s' + n + '\\s*=\\s*["\']([^"\']*)["\']').exec(tag); return m ? m[1] : null; }
+function fixModel(txt, cut, isRoot) {
+  var r = { text: txt, changed: false, tris: 0, lostTris: 0, cut: false, verts: 0, box: box(), ok: true };
+  var wellFormed = KP.xml.check(txt).ok;
+  if (!wellFormed || cut) {
+    var gi = txt.search(/[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFD]/); if (gi >= 0) txt = txt.slice(0, gi);
+    txt = txt.slice(0, txt.lastIndexOf('>') + 1);
+    var c = KP.xml.close(txt, true); txt = c.text; r.cut = r.changed = true;
+  }
+  var unit = UNIT[(/<model\b[^>]*\bunit\s*=\s*["'](\w+)["']/.exec(txt) || [])[1]] || 1;
+  txt = txt.replace(/<object\b[\s\S]*?<\/object>/g, function (obj) {
+    var nv = 0; var vr = /<vertex\b[^>]*>/g, m;
+    while ((m = vr.exec(obj))) { nv++; var x = attr(m[0], 'x'), y = attr(m[0], 'y'), z = attr(m[0], 'z'); if (x !== null && isNum(x) && isNum(y) && isNum(z)) r.box.add(x * unit, y * unit, z * unit); else r.ok = false; }
+    r.verts += nv;
+    return obj.replace(/<triangle\b[^>]*?(\/>|>\s*<\/triangle>)\s*/g, function (t) {
+      var good = ['v1', 'v2', 'v3'].every(function (k) { var v = attr(t, k); return v !== null && /^\d+$/.test(v) && +v < nv; });
+      if (good) { r.tris++; return t; } r.lostTris++; r.changed = true; return '';
+    });
+  });
+  if (isRoot && r.cut) { /* mất phần <build>: khai báo lại từ các object còn tam giác */
+    var items = [], om = /<object\b([^>]*)>([\s\S]*?)<\/object>/g, o;
+    while ((o = om.exec(txt))) if (/<triangle\b|<component\b/.test(o[2]) && attr(o[1] + ' ', 'id') !== null) items.push(attr(o[1], 'id'));
+    var used = {}; var cm = /<component\b[^>]*\bobjectid\s*=\s*["'](\d+)["']/g, q; while ((q = cm.exec(txt))) used[q[1]] = 1;
+    var have = /<item\b/.test(txt);
+    if (!have && items.length) {
+      var build = '<build>' + items.filter(function (i) { return !used[i]; }).map(function (i) { return '<item objectid="' + i + '"/>'; }).join('') + '</build>';
+      txt = txt.replace(/<build\b[^>]*\/>|<build\b[^>]*>\s*<\/build>/, ''); txt = txt.replace(/<\/model>\s*$/, build + '</model>'); r.rebuilt = true;
+    }
+  }
+  r.text = txt; r.check = KP.xml.check(txt).ok; return r;
+}
+KP.formats['3mf'] = {
+  analyze: function (b, ctx) {
+    KP.formats.zip.analyze(b, ctx);
+    var z = ctx.zip; if (!z) return;
+    var models = z.entries.filter(function (e) { return /\.model$/i.test(e.name); }), res = {}, tris = 0, lost = 0, cut = false, B = box(), rootName = null;
+    models.forEach(function (e) { if (/^3D\/[^\/]+\.model$/i.test(e.name) && !rootName) rootName = e.name; });
+    models.forEach(function (e) {
+      if (!e.data || !e.data.length) return;
+      var r = fixModel(U.fromUtf8(e.data), e.status === 'cut' || e.status === 'bad', e.name === rootName);
+      res[e.name] = r; tris += r.tris; lost += r.lostTris; cut = cut || r.cut;
+      var s = r.box.size(); if (s) { B.add(r.box.mn[0], r.box.mn[1], r.box.mn[2]); B.add(r.box.mx[0], r.box.mx[1], r.box.mx[2]); }
+      if (r.cut) ctx.add('loi', '3mf-cut', e.name + ': XML bị cắt/hỏng, cắt tại phần tử trọn cuối cùng rồi đóng thẻ' + (r.rebuilt ? '; khai báo lại <build>' : ''));
+      if (r.lostTris) ctx.add('loi', '3mf-tg', e.name + ': bỏ ' + r.lostTris + ' tam giác trỏ tới đỉnh không tồn tại');
+      if (!r.check || !r.ok) ctx.add('loi', '3mf-xml', e.name + ': vẫn còn lỗi XML/toạ độ sau khi sửa');
+    });
+    if (!rootName || !res[rootName]) ctx.add('loi', '3mf-mat', 'Mất phần mô hình chính 3D/3dmodel.model: không còn hình để khôi phục');
+    ctx.meta.tamGiac = tris; ctx.meta.tamGiacMat = lost;
+    ctx.add(tris ? 'info' : 'loi', '3mf-dem', '3MF: ' + tris + ' tam giác dùng được' + (cut ? ' (phần sau chỗ cắt không đếm được)' : ''));
+    var s = B.size(); if (s) { ctx.meta.hopBao = s; ctx.add('info', '3mf-hopbao', 'Hộp bao đỉnh: ' + s.join(' × ') + ' mm (chưa tính phép biến đổi đặt vật)'); }
+    ctx.m3 = { res: res, root: rootName, tris: tris, cut: cut, lost: lost };
+  },
+  repair: function (b, ctx, out) {
+    var z = ctx.zip, m = ctx.m3; if (!z || !m || !m.root || !m.res[m.root] || !m.tris) return;
+    var items = [], have = {}, droppedE = 0;
+    z.entries.forEach(function (e) {
+      var r = m.res[e.name];
+      if (r) { var d = r.changed ? U.utf8(r.text) : e.data; have[e.name] = 1; items.push({ name: e.name, method: 0, raw: d, usize: d.length, crc: U.crc32(d), time: e.time, date: e.date }); return; }
+      if (e.status === 'ok' || e.status === 'la') { have[e.name] = 1; items.push({ name: e.name, method: e.method, raw: e.raw, usize: e.usize, crc: e.status === 'la' ? e.hdrCrc : e.crc, time: e.time, date: e.date }); }
+      else droppedE++;
+    });
+    function add(n, s) { var d = U.utf8(s); items.unshift({ name: n, method: 0, raw: d, usize: d.length, crc: U.crc32(d) }); }
+    if (!have['_rels/.rels']) add('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel" Target="/' + m.root + '"/></Relationships>');
+    if (!have['[Content_Types].xml']) add('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="png" ContentType="image/png"/></Types>');
+    var tin = m.cut ? 50 : 90 * m.tris / (m.tris + m.lost); if (droppedE) tin = Math.min(tin, 80);
+    out1(out, ctx, '3mf', KP.zip.writeZip(items), '3MF dựng lại: ' + m.tris + ' tam giác' + (droppedE ? ', bỏ ' + droppedE + ' mục phụ hỏng' : ''), tin);
+    say(out, 'Đóng gói lại 3MF từ phần còn đọc được; không tự thêm hình.'); out.partial = m.cut || droppedE > 0 || m.lost > 0;
+  }
+};
+
+/* ---------- EXR ---------- */
+var EXRC = ['không nén', 'RLE', 'ZIPS', 'ZIP', 'PIZ', 'PXR24', 'B44', 'B44A', 'DWAA', 'DWAB'], EXRL = [1, 1, 1, 16, 32, 16, 32, 32, 32, 256];
+function exrHeader(b) {
+  if (b.length < 8) return null;
+  var p = 8, at = {};
+  function cstr() { var e = p; while (e < b.length && b[e] && e - p < 256) e++; if (e >= b.length || b[e]) return null; var s = U.str(b, p, e - p); p = e + 1; return s; }
+  for (var g = 0; g < 1000; g++) {
+    if (p >= b.length) return null;
+    if (!b[p]) { p++; return { at: at, end: p, flags: U.u32(b, 4) >>> 8 }; }
+    var n = cstr(), t = n === null ? null : cstr(); if (t === null || p + 4 > b.length) return null;
+    var sz = U.u32(b, p); p += 4; if (sz > b.length - p) return null;
+    at[n] = { o: p, n: sz, t: t }; p += sz;
+  }
+  return null;
+}
+KP.formats.exr = {
+  analyze: function (b, ctx) {
+    var h = exrHeader(b);
+    if (!h || !h.at.dataWindow || !h.at.channels || !h.at.compression) { ctx.add('loi', 'exr-hdr', 'Header EXR hỏng/cụt: không đọc được kích thước và kênh', 'Không dựng lại được; tìm bản gốc.'); return; }
+    var CAN = { channels: 'chlist', compression: 'compression', dataWindow: 'box2i', displayWindow: 'box2i', lineOrder: 'lineOrder', pixelAspectRatio: 'float', screenWindowCenter: 'v2f', screenWindowWidth: 'float' };
+    var hong = b[4] !== 2 || (h.flags & ~0x1E) || Object.keys(CAN).some(function (k) { return !h.at[k] || h.at[k].t !== CAN[k]; }) || Object.keys(h.at).some(function (k) { return !/^[\x20-\x7E]+$/.test(k) || !/^[\x20-\x7E]+$/.test(h.at[k].t); });
+    if (!hong) { var cl = h.at.channels; hong = !/^([\x20-\x7E]+\0[\s\S]{16})+\0$/.test(U.str(b, cl.o, cl.n)); }
+    if (hong) { ctx.add('loi', 'exr-hdr', 'Header EXR bị đổi byte (thuộc tính bắt buộc sai tên/kiểu/phiên bản)', 'Công cụ không đoán lại header; tìm bản gốc hoặc xuất lại map.'); return; }
+    var D = dv(b), dw = h.at.dataWindow.o, x0 = D.getInt32(dw, true), y0 = D.getInt32(dw + 4, true), W = D.getInt32(dw + 8, true) - x0 + 1, H = D.getInt32(dw + 12, true) - y0 + 1, comp = b[h.at.compression.o];
+    if (!(W > 0 && H > 0 && W <= 65536 && H <= 65536) || comp > 9) { ctx.add('loi', 'exr-hdr', 'Header EXR ghi kích thước/kiểu nén vô lý (' + W + '×' + H + ', nén ' + comp + ')'); return; }
+    var p = h.at.channels.o, end = p + h.at.channels.n, bpp = 0, nch = 0, sampled = false;
+    while (p < end && b[p]) { while (p < end && b[p]) p++; p++; var type = U.u32(b, p); bpp += type === 1 ? 2 : 4; if (U.u32(b, p + 8) !== 1 || U.u32(b, p + 12) !== 1) sampled = true; p += 16; nch++; }
+    ctx.meta.kichThuoc = [W, H]; ctx.meta.kenh = nch;
+    ctx.add('info', 'exr-info', 'EXR ' + W + '×' + H + ', ' + nch + ' kênh, ' + EXRC[comp]);
+    if (h.flags & 0x1A || sampled || !bpp) { ctx.add('info', 'exr-kho', 'EXR dạng ô (tiled)/deep/nhiều phần/lấy mẫu thưa: công cụ chỉ chẩn đoán header, chưa kiểm dữ liệu'); ctx.meta.chiDoc = true; return; }
+    var lpc = EXRL[comp], nc = Math.ceil(H / lpc), tableEnd = h.end + 8 * nc;
+    if (tableEnd > b.length) { ctx.add('loi', 'exr-cut', 'File cụt ngay trong bảng offset: không còn scanline nào'); return; }
+    var good = new Array(nc), ngood = 0, scanned = false;
+    function raw(i) { return W * bpp * Math.min(lpc, H - i * lpc); }
+    function tryAt(o) {
+      if (o < tableEnd || o + 8 > b.length) return -1;
+      var y = D.getInt32(o, true), sz = D.getInt32(o + 4, true), i = (y - y0) / lpc;
+      if (i !== Math.floor(i) || i < 0 || i >= nc || sz <= 0 || sz > raw(i) || o + 8 + sz > b.length) return -1;
+      if (comp === 0 && sz !== raw(i)) return -1;
+      if ((comp === 2 || comp === 3) && sz < raw(i)) { var r = KP.inflateZlib(b.subarray(o + 8, o + 8 + sz), 0); if (!r.complete || r.out.length !== raw(i)) return -1; }
+      return i;
+    }
+    for (var i = 0; i < nc; i++) { var lo = U.u32(b, h.end + 8 * i), hi = U.u32(b, h.end + 8 * i + 4); if (!hi && lo && tryAt(lo) === i) { good[i] = lo; ngood++; } }
+    if (ngood < nc) { /* bảng offset rỗng/hỏng: đi lần lượt từ sau bảng */
+      var o = tableEnd; while (o + 8 <= b.length) { var sz = D.getInt32(o + 4, true), k = tryAt(o); if (k >= 0 && !good[k]) { good[k] = o; ngood++; scanned = true; } if (sz <= 0 || o + 8 + sz > b.length) break; o += 8 + sz; }
+    }
+    var lines = 0; for (var j = 0; j < nc; j++) if (good[j]) lines += Math.min(lpc, H - j * lpc);
+    ctx.meta.scanlineCon = lines; ctx.meta.scanline = H;
+    if (ngood < nc) ctx.add('loi', 'exr-cut', 'EXR cụt/hỏng: còn ' + lines + '/' + H + ' scanline đọc được', 'Phần mềm render thường từ chối cả ảnh.');
+    else if (scanned) ctx.add('loi', 'exr-bang', 'Bảng offset scanline hỏng (dữ liệu vẫn đủ): dựng lại bảng');
+    else ctx.add('ok', 'exr-ok', 'Đủ ' + H + ' scanline, bảng offset khớp' + (comp === 2 || comp === 3 ? ', dữ liệu ZIP giải được' : comp ? ' (dữ liệu nén ' + EXRC[comp] + ' chưa giải kiểm)' : ''));
+    ctx.exr = { h: h, good: good, ngood: ngood, nc: nc, raw: raw, y0: y0, lpc: lpc, lines: lines, H: H, dirty: ngood < nc || scanned };
+  },
+  repair: function (b, ctx, out) {
+    var x = ctx.exr; if (!x || !x.dirty || !x.ngood) return;
+    var total = x.h.end + 8 * x.nc, i; for (i = 0; i < x.nc; i++) total += 8 + (x.good[i] ? U.u32(b, x.good[i] + 4) : x.raw(i));
+    if (total > MAXFILL) { say(out, 'Ảnh quá lớn để dựng lại trong bộ nhớ.'); return; }
+    var o = new Uint8Array(total), D = dv(o); o.set(b.subarray(0, x.h.end));
+    var lo = x.h.at.lineOrder; if (lo) o[lo.o] = 0;
+    var p = x.h.end + 8 * x.nc;
+    for (i = 0; i < x.nc; i++) {
+      U.w32(o, x.h.end + 8 * i, p >>> 0);
+      var s = x.good[i];
+      if (s) { var n = 8 + U.u32(b, s + 4); o.set(b.subarray(s, s + n), p); p += n; }
+      else { D.setInt32(p, x.y0 + i * x.lpc, true); D.setInt32(p + 4, x.raw(i), true); p += 8 + x.raw(i); } /* khối thô toàn 0 = đen */
+    }
+    var miss = x.H - x.lines;
+    out1(out, ctx, 'exr', o, miss ? 'EXR giữ nguyên kích thước; ' + miss + ' scanline mất được lấp ĐEN' : 'EXR dựng lại bảng offset', miss ? 90 * x.lines / x.H : 92);
+    say(out, miss ? 'Giữ ' + x.lines + ' scanline đọc được, lấp đen ' + miss + ' scanline (không phải dữ liệu thật).' : 'Dựng lại bảng offset.'); out.partial = miss > 0;
+  }
+};
+
+/* ---------- HDR Radiance ---------- */
+function hdrLine(b, p, W) { /* trả vị trí sau dòng, hoặc -1 */
+  if (W >= 8 && W <= 32767 && b[p] === 2 && b[p + 1] === 2 && !(b[p + 2] & 128)) {
+    if (((b[p + 2] << 8) | b[p + 3]) !== W) return -1;
+    p += 4;
+    for (var c = 0; c < 4; c++) for (var x = 0; x < W;) { if (p >= b.length) return -1; var n = b[p++]; if (n > 128) { n -= 128; p++; } else p += n; if (!n || x + n > W || p > b.length) return -1; x += n; }
+    return p;
+  }
+  return p + 4 * W <= b.length ? p + 4 * W : -1;
+}
+KP.formats.hdr = {
+  analyze: function (b, ctx) {
+    var head = U.latin1(b.subarray(0, Math.min(b.length, 4096))), m = /\n\r?\n([-+]Y) (\d+) ([-+]X) (\d+)\n/.exec(head);
+    if (!m) { ctx.add('loi', 'hdr-hdr', 'Không đọc được dòng kích thước "-Y cao +X rộng": header hỏng/cụt (hoặc hướng quét lạ)'); return; }
+    var H = +m[2], W = +m[4], start = m.index + m[0].length;
+    if (!(W > 0 && H > 0 && W <= 65536 && H <= 65536)) { ctx.add('loi', 'hdr-hdr', 'Kích thước vô lý ' + W + '×' + H); return; }
+    var rle = b[start] === 2 && b[start + 1] === 2 && W >= 8 && W <= 32767, p = start, n = 0;
+    while (n < H) { if (rle && !(b[p] === 2 && b[p + 1] === 2)) break; var q = hdrLine(b, p, W); if (q < 0) break; p = q; n++; }
+    ctx.meta.kichThuoc = [W, H]; ctx.meta.scanlineCon = n; ctx.meta.scanline = H;
+    ctx.add('info', 'hdr-info', 'Radiance HDR ' + W + '×' + H + (rle ? ', RLE' : ', không nén'));
+    if (n < H) ctx.add('loi', 'hdr-cut', 'Chỉ đọc trọn ' + n + '/' + H + ' scanline (cụt hoặc hỏng từ dòng ' + (n + 1) + ')', 'Bản sửa cắt ảnh còn ' + W + '×' + n + '. Dùng làm môi trường HDRI 2:1 sẽ bị lệch tỉ lệ.');
+    else if (p < b.length) ctx.add('canh-bao', 'hdr-du', (b.length - p) + ' byte dư sau scanline cuối (có thể một scanline bị hỏng mã hóa)');
+    else ctx.add('ok', 'hdr-ok', 'Đủ ' + H + ' scanline');
+    var lineStart = m.index + m[0].indexOf(m[1]);
+    ctx.hdr = { n: n, H: H, W: W, m: m, start: start, end: p, lineStart: lineStart, dirty: n < H || p < b.length };
+  },
+  repair: function (b, ctx, out) {
+    var h = ctx.hdr; if (!h || !h.dirty || !h.n) return;
+    var o = U.concat([b.subarray(0, h.lineStart), U.fromLatin1(h.m[1] + ' ' + h.n + ' ' + h.m[3] + ' ' + h.W + '\n'), b.subarray(h.start, h.end)]);
+    out1(out, ctx, 'hdr', o, 'HDR cắt còn ' + h.W + '×' + h.n + ' (scanline trọn)', 90 * h.n / h.H);
+    say(out, 'Cắt tại scanline trọn cuối cùng, ghi lại chiều cao ' + h.n + ' (gốc ' + h.H + ').'); out.partial = h.n < h.H;
+  }
+};
+
+/* ---------- TGA ---------- */
+function tgaHead(b) {
+  if (b.length < 18) return null;
+  var t = { idlen: b[0], cm: b[1], type: b[2], cmlen: U.u16(b, 5), cmbits: b[7], w: U.u16(b, 12), h: U.u16(b, 14), depth: b[16], desc: b[17] };
+  if ([1, 2, 3, 9, 10, 11].indexOf(t.type) < 0 || t.cm > 1 || [8, 15, 16, 24, 32].indexOf(t.depth) < 0 || !t.w || !t.h) return null;
+  if (t.cm && [15, 16, 24, 32].indexOf(t.cmbits) < 0) return null;
+  t.bpp = Math.ceil(t.depth / 8); t.start = 18 + t.idlen + (t.cm ? t.cmlen * Math.ceil(t.cmbits / 8) : 0);
+  return t;
+}
+var TGAFOOT = 'TRUEVISION-XFILE.\0';
+KP.formats.tga = {
+  analyze: function (b, ctx) {
+    var t = tgaHead(b); if (!t) { ctx.add('loi', 'tga-hdr', 'Header TGA (18 byte) hỏng'); return; }
+    var foot = b.length >= 26 && U.str(b, b.length - 18, 18) === TGAFOOT, end = foot ? b.length - 26 : b.length, total = t.w * t.h, got = 0, rle = t.type > 8, p = t.start, partial = 0;
+    ctx.meta.kichThuoc = [t.w, t.h];
+    ctx.add('info', 'tga-info', 'TGA ' + t.w + '×' + t.h + ', ' + t.depth + ' bit, ' + (rle ? 'RLE' : 'không nén'));
+    if (t.start > end) { ctx.add('loi', 'tga-cut', 'File cụt trước phần điểm ảnh'); return; }
+    if (rle) {
+      while (got < total && p < end) { var c = b[p], n = (c & 127) + 1, need = c & 128 ? t.bpp : n * t.bpp; if (p + 1 + need > end) { if (!(c & 128)) partial = Math.min(total - got, Math.floor((end - p - 1) / t.bpp)); break; } got += n; p += 1 + need; }
+    } else { got = Math.min(total, Math.floor((end - t.start) / t.bpp)); p = t.start + got * t.bpp; }
+    var have = Math.min(total, got + partial);
+    ctx.meta.diemAnhCon = have; ctx.meta.diemAnh = total;
+    if (have < total) ctx.add('loi', 'tga-cut', 'Thiếu dữ liệu: còn ' + have + '/' + total + ' điểm ảnh', 'Bản sửa giữ kích thước, lấp phần thiếu màu đen (TGA thường lưu từ dưới lên nên chỗ đen nằm phía trên).');
+    else if (rle && got > total) ctx.add('loi', 'tga-rle', 'Gói RLE cuối vượt quá kích thước ảnh: dữ liệu RLE hỏng');
+    else ctx.add('ok', 'tga-ok', 'Đủ điểm ảnh');
+    ctx.tga = { t: t, got: got, partial: partial, p: p, total: total, have: have, rle: rle, dirty: have < total || got > total };
+  },
+  repair: function (b, ctx, out) {
+    var x = ctx.tga; if (!x || !x.dirty) return; var t = x.t;
+    if (x.have < x.total * 0.05) { say(out, 'Còn dưới 5% điểm ảnh (hoặc header ghi sai kích thước): không dựng ảnh.'); return; }
+    var px = new Uint8Array(t.bpp); if (t.depth === 32) px[3] = 255;
+    var miss = x.total - x.have, parts = [b.subarray(0, t.start)];
+    if (!x.rle) {
+      if (t.start + x.total * t.bpp > MAXFILL) return;
+      var fill = new Uint8Array(miss * t.bpp); if (t.depth === 32) for (var i = 3; i < fill.length; i += 4) fill[i] = 255;
+      parts.push(b.subarray(t.start, t.start + x.have * t.bpp), fill);
+    } else {
+      /* chỉ giữ gói trọn; gói cuối vượt ảnh thì bỏ rồi lấp */
+      var p = t.start, got = 0;
+      while (p < x.p) { var c = b[p], n = (c & 127) + 1; if (got + n > x.total) break; got += n; p += 1 + (c & 128 ? t.bpp : n * t.bpp); }
+      parts.push(b.subarray(t.start, p));
+      if (x.partial && p === x.p) { parts.push(new Uint8Array([x.partial - 1]), b.subarray(p + 1, p + 1 + x.partial * t.bpp)); got += x.partial; }
+      var left = x.total - got, pk = [];
+      while (left > 0) { var m = Math.min(128, left, t.w - ((x.total - left) % t.w)) /* gói không vượt qua hàng: Pillow và nhiều phần mềm yêu cầu */, pkt = new Uint8Array(1 + t.bpp); pkt[0] = 128 | (m - 1); pkt.set(px, 1); pk.push(pkt); left -= m; }
+      parts.push(U.concat(pk));
+    }
+    var f = new Uint8Array(26); f.set(U.fromLatin1(TGAFOOT), 8); parts.push(f);
+    out1(out, ctx, 'tga', U.concat(parts), 'TGA đủ kích thước ' + t.w + '×' + t.h + (miss ? ', ' + miss + ' điểm ảnh mất được lấp ĐEN' : ''), 90 * x.have / x.total);
+    say(out, 'Giữ ' + x.have + '/' + x.total + ' điểm ảnh, lấp phần thiếu màu đen.'); out.partial = true;
+  }
+};
+
+/* ---------- DDS ---------- */
+var DXGI = [[2, 2, 128], [10, 10, 64], [24, 24, 32], [26, 32, 32], [41, 41, 32], [87, 88, 32], [91, 93, 32], [34, 38, 32], [49, 59, 16], [61, 65, 8], [85, 86, 16]];
+function ddsInfo(b) {
+  if (b.length < 128 || U.str(b, 0, 4) !== 'DDS ' || U.u32(b, 4) !== 124) return null;
+  var d = { h: U.u32(b, 12), w: U.u32(b, 16), mips: Math.max(1, U.u32(b, 28)), faces: 1, hdr: 128, block: 0, bits: 0, fmt: '' };
+  var pf = U.u32(b, 80), cc = U.str(b, 84, 4), ccn = U.u32(b, 84), caps2 = U.u32(b, 112);
+  if (caps2 & 0x200) { d.faces = 0; for (var i = 10; i < 16; i++) if (caps2 & (1 << i)) d.faces++; d.faces = d.faces || 6; d.cube = true; }
+  d.volume = !!(caps2 & 0x200000);
+  if (pf & 4) {
+    d.fmt = cc;
+    if (cc === 'DX10') {
+      if (b.length < 148) return null; d.hdr = 148; var f = U.u32(b, 128); d.fmt = 'DXGI ' + f; var arr = Math.max(1, U.u32(b, 140)); d.faces = arr * (U.u32(b, 136) & 4 ? 6 : 1); if (U.u32(b, 132) === 4) d.volume = true;
+      if ((f >= 70 && f <= 72) || (f >= 79 && f <= 81)) d.block = 8; else if ((f >= 73 && f <= 78) || (f >= 82 && f <= 84) || (f >= 94 && f <= 99)) d.block = 16; else DXGI.forEach(function (r) { if (f >= r[0] && f <= r[1]) d.bits = r[2]; });
+    } else if (/^(DXT1|ATI1|BC4U|BC4S)$/.test(cc)) d.block = 8; else if (/^(DXT[2-5]|ATI2|BC5U|BC5S)$/.test(cc)) d.block = 16; else d.bits = { 36: 64, 110: 64, 111: 16, 112: 32, 113: 64, 114: 32, 115: 64, 116: 128 }[ccn] || 0;
+  } else { d.bits = U.u32(b, 88); d.fmt = d.bits + ' bit'; }
+  return d;
+}
+function mipSize(d, i) { var w = Math.max(1, Math.floor(d.w / Math.pow(2, i))), h = Math.max(1, Math.floor(d.h / Math.pow(2, i))); return d.block ? Math.ceil(w / 4) * Math.ceil(h / 4) * d.block : Math.ceil(w * d.bits / 8) * h; }
+KP.formats.dds = {
+  analyze: function (b, ctx) {
+    var d = ddsInfo(b); if (!d) { ctx.add('loi', 'dds-hdr', 'Header DDS hỏng/cụt'); return; }
+    if (!(d.w > 0 && d.h > 0 && d.w <= 65536 && d.h <= 65536) || d.mips > 17 || d.faces > 2048) { ctx.add('loi', 'dds-hdr', 'Header DDS ghi giá trị vô lý (' + d.w + '×' + d.h + ', ' + d.mips + ' mip)'); return; }
+    ctx.meta.kichThuoc = [d.w, d.h];
+    ctx.add('info', 'dds-info', 'DDS ' + d.w + '×' + d.h + ', ' + d.fmt + ', ' + d.mips + ' mip' + (d.faces > 1 ? ', ' + d.faces + ' mặt/lát' : ''));
+    if (d.volume || (!d.block && !d.bits)) { ctx.add('info', 'dds-kho', 'DDS dạng khối (volume) hoặc định dạng điểm ảnh lạ: chỉ đọc header'); ctx.meta.chiDoc = true; return; }
+    var face = 0, i; for (i = 0; i < d.mips; i++) face += mipSize(d, i);
+    var total = face * d.faces, have = b.length - d.hdr;
+    ctx.meta.mip = d.mips;
+    if (have >= total) { if (have > total) ctx.add('canh-bao', 'dds-du', (have - total) + ' byte dư sau mip cuối'); else ctx.add('ok', 'dds-ok', 'Đủ dữ liệu cho mọi mip'); return; }
+    var k = 0, used = 0; while (k < d.mips && used + mipSize(d, k) <= have) used += mipSize(d, k++);
+    ctx.add('loi', 'dds-cut', 'DDS cụt: cần ' + U.fmtSize(total) + ' dữ liệu, còn ' + U.fmtSize(have) + (d.faces === 1 ? '; còn ' + k + '/' + d.mips + ' mip trọn' : ''));
+    ctx.meta.mipCon = d.faces === 1 ? k : null;
+    ctx.dds = { d: d, k: k, used: used, total: total, have: have };
+  },
+  repair: function (b, ctx, out) {
+    var x = ctx.dds; if (!x) return; var d = x.d;
+    if (d.faces === 1 && x.k >= 1) {
+      var o = U.copy(b.subarray(0, d.hdr + x.used)); U.w32(o, 28, x.k);
+      out1(out, ctx, 'dds', o, 'DDS giữ ' + x.k + '/' + d.mips + ' mip trọn (mip lớn nhất còn nguyên)', 85);
+      say(out, 'Cắt phần mip dở, ghi lại số mip = ' + x.k + '.'); out.partial = true;
+    } else {
+      if (x.have < x.total * 0.05 || d.hdr + x.total > MAXFILL) { say(out, 'Còn quá ít dữ liệu: không dựng ảnh.'); return; }
+      var f = new Uint8Array(d.hdr + x.total); f.set(b);
+      out1(out, ctx, 'dds', f, 'DDS đủ kích thước; phần mất lấp số 0 (đen/trong suốt)', 85 * x.have / x.total);
+      say(out, 'Không còn mip nào trọn (hoặc ảnh nhiều mặt): lấp phần thiếu bằng số 0.'); out.partial = true;
+    }
+  }
+};
+KP.tgaHead = tgaHead;
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+/* Revit (RVT/RFA/RTE/RFT) và D5 Render: CHỈ ĐỌC, không ghi lại RVT, không dựng lại dự án.
+   Nguồn đã đối chiếu:
+   - Revit là OLE/Compound File; RevitPreview4.0 là PNG hoặc JPG; PartAtom là XML: http://fileformats.archiveteam.org/wiki/Revit
+   - Tên các luồng (BasicFileInfo, Contents, Formats/Latest, Global/*, Partitions/N, TransmissionData…): https://github.com/phi-ag/rvt
+   - BasicFileInfo có khối chữ UTF-16LE, dòng cách nhau CRLF, có thể không bắt đầu ở byte chẵn:
+     https://github.com/pyrevitlabs/pyRevit/blob/master/dev/pyRevitLabs/pyRevitLabs.TargetApps.Revit/RevitModelFile.cs
+   - Sao lưu tên.NNNN.rvt: https://help.autodesk.com/cloudhelp/2023/ENU/Revit-GetStarted/files/GUID-E79353E9-CC57-4ECE-93B8-5D12D9B3B135.htm
+   - Thư mục "<tên central>_backup": https://help.autodesk.com/cloudhelp/2023/ENU/Revit-Collaborate/files/GUID-473A5A7F-A752-4FE3-945B-354BD32EADAB.htm
+   - D5: dự án là CẢ THƯ MỤC chứa .drs: https://docs.d5render.com/user-guide/resource/drs và
+     https://support.d5render.com/support/solutions/articles/72000643539 ; Auto Save giữ 3 bản gần nhất:
+     https://support.d5render.com/support/solutions/articles/72000643540
+   SUY LUẬN (không xác minh được): dữ liệu trong Global/Partitions nén gzip (rvt-rs chỉ nói "truncated-gzip");
+   định dạng bên trong .drs/.d5a KHÔNG được công bố; đuôi .d5s không tìm thấy tài liệu. */
+
+var MAXTXT = 200000, MAXGZ = 48e6;
+var PNG = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+/* ----- cây thư mục OLE (giữ đúng đường dẫn Global/…, Partitions/…) ----- */
+function tree(b, cf) {
+  var dd = cf.readSectors(cf.chain(U.u32(b, 48))), byId = {}, seen = {}, out = [], rootId = cf.root ? cf.root.id : 0;
+  cf.entries.forEach(function (e) { byId[e.id] = e; });
+  function link(id, o) { return U.u32(dd, id * 128 + o); }
+  var stack = cf.root ? [[link(rootId, 76), '']] : [];
+  while (stack.length) {
+    var it = stack.pop(), e = byId[it[0]]; if (!e || seen[e.id] || e.type === 5) continue; seen[e.id] = 1;
+    var path = it[1] + e.name;
+    stack.push([link(e.id, 68), it[1]], [link(e.id, 72), it[1]]);
+    if (e.type === 1) stack.push([link(e.id, 76), path + '/']); else out.push({ path: path, e: e });
+  }
+  cf.entries.forEach(function (e) { if (e.type === 2 && !seen[e.id]) out.push({ path: '_khong-ro-thu-muc/' + e.name, e: e }); });
+  out.forEach(function (s) { s.data = cf.read(s.e); s.cut = !!s.data.cut; });
+  return out.sort(function (a, c) { return a.path < c.path ? -1 : a.path > c.path ? 1 : 0; });
+}
+/* Mất bảng thư mục/header: dò các mục thư mục 128 byte còn sót (chỉ để biết file từng có gì). */
+function rawNames(b) {
+  var names = [], o, i;
+  for (o = 512; o + 128 <= b.length && names.length < 400; o += 128) {
+    var nl = U.u16(b, o + 64), t = b[o + 66];
+    if ((t !== 1 && t !== 2) || nl < 4 || nl > 64 || (nl & 1) || U.u16(b, o + nl - 2) !== 0 || b[o + 67] > 1) continue;
+    for (i = 0; i < nl - 2; i += 2) if (b[o + i] < 32 || b[o + i] > 126 || b[o + i + 1] !== 0) break;
+    if (i >= nl - 2) { var n = U.utf16le(b, o, nl - 2); if (names.indexOf(n) < 0) names.push(n); }
+  }
+  return names;
+}
+/* ----- BasicFileInfo ----- */
+var KEYS = /(Worksharing|Username|Central Model Path|Format|Build|Revit Build|Last Save Path|Open Workset Default|Unique Document GUID)\s*:/g;
+function infoText(d) {
+  var best = '', n = 0;
+  [U.utf16le(d, 0, d.length), U.utf16le(d, 1, d.length - 1), U.latin1(d)].forEach(function (t) { var c = (t.match(KEYS) || []).length; if (c > n) { n = c; best = t; } });
+  return best.replace(/\u0000/g, '');
+}
+function parseInfo(t) {
+  function get(k) { var m = new RegExp('(?:^|[\\r\\n])[^\\r\\n]{0,8}?' + k + ':[ \\t]*([^\\r\\n]*)').exec(t); return m ? m[1].replace(/[\x00-\x1F\uFFFD].*$/, '').trim() : ''; }
+  var m, o = { worksharing: get('Worksharing'), duong: get('Last Save Path'), central: get('Central Model Path'), build: get('Revit Build') || get('Build'), nguoi: get('Username'), guid: get('Unique Document GUID') };
+  o.nam = ((m = /^(\d{4})/.exec(get('Format'))) || (m = /Autodesk Revit (\d{4})/.exec(t)) || [])[1] || '';
+  o.laWorkshared = !!o.worksharing && !/not/i.test(o.worksharing);
+  return o;
+}
+/* Khi mất cấu trúc: tìm chữ "Worksharing:" UTF-16LE ở bất kỳ đâu trong file */
+function rawInfo(b) {
+  var pat = []; 'Worksharing:'.split('').forEach(function (c) { pat.push(c.charCodeAt(0), 0); });
+  var p = U.indexOf(b, pat, 0); if (p < 0) return '';
+  var end = p; while (end + 1 < b.length && end < p + 4096 && (b[end] || b[end + 1])) end += 2;
+  return U.utf16le(b, p, end - p);
+}
+/* ----- ảnh xem trước ----- */
+function pngAt(d, p) { // trả độ dài nếu PNG đủ chunk và đúng CRC, ngược lại 0
+  var q = p + 8;
+  while (q + 12 <= d.length) {
+    var l = U.be32(d, q); if (q + 12 + l > d.length) return 0;
+    if (U.crc32(d, q + 4, q + 8 + l) !== U.be32(d, q + 8 + l)) return 0;
+    var t = U.str(d, q + 4, 4); q += 12 + l; if (t === 'IEND') return q - p;
+  }
+  return 0;
+}
+function imageIn(d) {
+  var p = U.indexOf(d, PNG, 0), n;
+  while (p >= 0) { n = pngAt(d, p); if (n) return { ext: 'png', bytes: U.copy(d.subarray(p, p + n)) }; p = U.indexOf(d, PNG, p + 8); }
+  p = U.indexOf(d, [0xFF, 0xD8, 0xFF], 0);
+  if (p >= 0 && KP.jpegScan) { var r = KP.jpegScan(d, p, d.length); if (r.eoi && r.scans) return { ext: 'jpg', bytes: U.copy(d.subarray(p, r.end)) }; }
+  return null;
+}
+/* ----- chữ đọc được ----- */
+function strings(d, seen, out, st) {
+  function push(s) { s = s.trim(); if (s.length >= 4 && st.n < MAXTXT && !seen['$' + s] && /[A-Za-zÀ-ỹ]{3}/.test(s)) { seen['$' + s] = 1; out.push(s); st.n += s.length + 1; } }
+  [0, 1].forEach(function (off) {
+    var cur = '';
+    for (var i = off; i + 1 < d.length && st.n < MAXTXT; i += 2) {
+      var c = d[i] | (d[i + 1] << 8);
+      if ((c >= 32 && c < 127) || (c >= 0xC0 && c <= 0x1B0) || (c >= 0x1EA0 && c <= 0x1EF9)) cur += String.fromCharCode(c); else { if (cur.length >= 4) push(cur); cur = ''; }
+    }
+    push(cur);
+  });
+}
+function gzipBlocks(d, st, fn) {
+  var p = U.indexOf(d, [0x1F, 0x8B, 8], 0), n = 0;
+  while (p >= 0 && n++ < 200 && st.gz < MAXGZ) {
+    var fl = d[p + 3], q = p + 10;
+    if (!(fl & 0xE0)) {
+      if (fl & 4) q += 2 + U.u16(d, q);
+      if (fl & 8) { while (q < d.length && d[q]) q++; q++; }
+      if (fl & 16) { while (q < d.length && d[q]) q++; q++; }
+      if (fl & 2) q += 2;
+      var r = KP.inflateRaw(d, q, Math.min(8e6, MAXGZ - st.gz)); if (r.out.length) { st.gz += r.out.length; fn(r.out, r.complete); }
+    }
+    p = U.indexOf(d, [0x1F, 0x8B, 8], p + 3);
+  }
+}
+
+/* ===== Revit ===== */
+var ole = KP.formats.ole, oleKind = KP.oleKind, RVEXT = /^(rvt|rfa|rte|rft)$/;
+KP.oleKind = function (b, name, r) {
+  var d = oleKind(b, name, r);
+  if (d.id === 'ole' && !d.hint && !d.mahoaOffice && RVEXT.test(U.extOf(name))) return r('rvt', 'đoán theo đuôi: cấu trúc OLE hỏng hoặc thiếu', false);
+  return d;
+};
+var HUONGDAN = 'Cách mở: (1) COPY file ra chỗ khác, mở bản sao; (2) Revit → Open → chọn file, tích "Audit" (file worksharing tích thêm "Detach from Central"); (3) không được thì lấy bản sao lưu "tên.0001.rvt/.rfa" cùng thư mục (số lớn hơn là mới hơn) hoặc thư mục "<tên central>_backup"; (4) mở được thì Save As ra tên mới.';
+function analyzeRvt(b, ctx) {
+  ole.analyze(b, ctx);
+  var cf = ctx.cfb, streams = [], info = '';
+  try { if (cf) streams = tree(b, cf); } catch (e) { ctx.add('canh-bao', 'rvt-cay', 'Không đọc hết cây thư mục OLE: ' + e.message); }
+  ctx.revit = { streams: streams };
+  ctx.meta.revitLuong = streams.map(function (s) { return { ten: s.path, co: s.e.size, doc: s.data.length, cut: s.cut }; });
+  if (streams.length) ctx.add('info', 'rvt-luong', streams.length + ' luồng trong file', streams.slice(0, 30).map(function (s) { return s.path + ' (' + U.fmtSize(s.e.size) + (s.cut ? ', CỤT còn ' + U.fmtSize(s.data.length) : '') + ')'; }).join('; ') + (streams.length > 30 ? '; …' : ''));
+  else { var rn = rawNames(b); if (rn.length) ctx.add('info', 'rvt-luong-sot', 'Dò được tên ' + rn.length + ' mục còn sót trong file (mất bảng liên kết)', rn.slice(0, 30).join(', ')); }
+  var bi = streams.filter(function (s) { return s.e.name === 'BasicFileInfo'; })[0];
+  if (bi) info = infoText(bi.data);
+  if (!info) info = rawInfo(b);
+  ctx.revit.info = info;
+  if (info) {
+    var o = parseInfo(info); ctx.meta.revit = o;
+    ctx.findings = ctx.findings.filter(function (f) { return f.ma !== 'rvt-ver' && !(f.ma === 'rvt-info'); });
+    ctx.add('info', 'rvt-ver', 'Lưu bằng Revit ' + (o.nam || '?') + (o.build ? ', build ' + o.build : '') + (o.worksharing ? ', Worksharing: ' + o.worksharing : ''), 'Mở bằng Revit cùng năm hoặc mới hơn ' + (o.nam || 'bản đã lưu') + '.' + (o.duong ? ' Đường dẫn lúc lưu: ' + o.duong : '') + (o.central ? ' Central: ' + o.central : ''));
+    if (o.laWorkshared) ctx.add('info', 'rvt-ws', 'File worksharing: ưu tiên lấy bản Central hoặc bản local của người khác trong nhóm', 'Mở với "Detach from Central"; bản sao lưu nằm trong thư mục "<tên central>_backup".');
+    if (!bi) ctx.add('info', 'rvt-info-sot', 'Thông tin phiên bản lấy bằng cách dò thô trong file (không qua cấu trúc OLE)');
+  }
+  ctx.add('info', 'rvt-huong-dan', 'Công cụ không ghi lại file Revit; việc mở/sửa phải làm trong Revit', HUONGDAN);
+}
+function repairRvt(b, ctx, out) {
+  var rv = ctx.revit || { streams: [], info: '' }, stem = U.stem(ctx.name), acts = [];
+  function file(suf, bytes, mota, tin) { out.push({ name: stem + suf, bytes: bytes, mota: mota, tin: tin }); }
+  var pv = rv.streams.filter(function (s) { return s.e.name === 'RevitPreview4.0'; })[0], img = pv && imageIn(pv.data);
+  var raw = false; if (!img) { img = imageIn(b); raw = !!img; }
+  if (img) { file('.xem-truoc.' + img.ext, img.bytes, raw ? 'Ảnh tìm được bằng dò thô (có thể không phải ảnh xem trước của mô hình)' : 'Ảnh xem trước nhúng (RevitPreview4.0), không phải bản dựng lại', raw ? 35 : 70); acts.push('Trích ảnh xem trước ra ' + img.ext.toUpperCase() + '.'); }
+  if (rv.info) { var o = parseInfo(rv.info); file('.thong-tin-revit.txt', U.utf8('Phiên bản: ' + (o.nam || '?') + '\nBuild: ' + o.build + '\nWorksharing: ' + o.worksharing + '\nLần lưu cuối: ' + o.duong + '\nCentral: ' + o.central + '\n\n--- Nguyên văn BasicFileInfo ---\n' + rv.info), 'Phiên bản, đường dẫn, worksharing (từ BasicFileInfo)', 90); acts.push('Trích BasicFileInfo.'); }
+  var pa = rv.streams.filter(function (s) { return s.e.name === 'PartAtom' && s.data.length; })[0];
+  if (pa) { file('.part-atom.xml', U.copy(pa.data), 'PartAtom (thông tin family dạng XML)' + (pa.cut ? ', bị cụt' : ''), pa.cut ? 40 : 90); acts.push('Trích PartAtom.'); }
+  var seen = {}, txt = [], st = { n: 0, gz: 0 };
+  rv.streams.forEach(function (s) {
+    if (st.n >= MAXTXT || s.e.name === 'RevitPreview4.0' || s.e.name === 'BasicFileInfo') return;
+    var before = txt.length;
+    if (/^(TransmissionData|ProjectInformation|PartAtom|Contents)$/.test(s.e.name)) strings(s.data.subarray(0, 2e6), seen, txt, st);
+    gzipBlocks(s.data, st, function (d) { strings(d, seen, txt, st); });
+    if (txt.length > before) txt.splice(before, 0, '', '=== ' + s.path + ' ===');
+  });
+  if (txt.length) { file('.chu-doc-duoc.txt', U.utf8(txt.join('\n')), 'Chữ đọc được trong file (tên family, ghi chú, đường dẫn…), lẫn rác, không phải mô hình', 30); acts.push('Liệt kê chữ đọc được (giới hạn ' + U.fmtSize(MAXTXT) + ').'); }
+  var live = rv.streams.filter(function (s) { return s.data.length; });
+  if (live.length) {
+    file('.luong-con-doc-duoc.zip', KP.zip.writeZip(live.map(function (s) { return { name: s.path, method: 0, raw: s.data, usize: s.data.length, crc: U.crc32(s.data) }; })), 'Các luồng OLE còn đọc được, giữ đúng thư mục bên trong (cho chuyên viên; KHÔNG mở bằng Revit)', 20);
+    var bad = live.filter(function (s) { return s.cut; }).length;
+    acts.push('Đóng gói ' + live.length + ' luồng theo đúng đường dẫn gốc' + (bad ? ' (' + bad + ' luồng bị cụt)' : '') + '.');
+  }
+  acts.push(HUONGDAN);
+  out.actions = (out.actions || []).concat(acts); out.partial = true; out.khongVaDuoc = 'Revit không thể dựng lại offline: dùng thư mục Backup, Audit/Detach, hoặc bản trung tâm.';
+}
+KP.formats.rvt = { analyze: analyzeRvt, repair: repairRvt };
+KP.revit = { tree: tree, parseInfo: parseInfo, infoText: infoText };
+
+/* ===== D5 Render ===== */
+var D5DIR = 'Dự án D5 là CẢ THƯ MỤC chứa file .drs (kèm các thư mục con): chép/khôi phục nguyên thư mục, giữ đúng vị trí; chỉ có riêng .drs thì D5 báo hỏng.';
+var D5BAK = 'D5: Welcome → Recent → chuột phải dự án → "View history version" (hoặc Menu → File → View History Version). Auto Save chỉ giữ 3 bản gần nhất và chỉ chạy sau khi đã Save tay ít nhất một lần.';
+function sqliteShort(b) { var ps = U.be16(b, 16); if (ps === 1) ps = 65536; var n = U.be32(b, 28); return ps >= 512 && n && U.be32(b, 24) === U.be32(b, 92) ? ps * n - b.length : 0; }
+KP.formats.d5 = {
+  analyze: function (b, ctx) {
+    var kind = U.startsWith(b, [0x50, 0x4B, 3, 4]) ? 'zip' : U.startsWith(b, U.ascii('SQLite format 3')) ? 'sqlite' : /^(\xEF\xBB\xBF)?\s*[\{\[]/.test(U.str(b, 0, 64)) ? 'json' : 'khong-ro';
+    ctx.d5 = kind; ctx.meta.d5Vo = kind;
+    if (kind === 'zip') { ctx.add('info', 'd5-zip', 'Nội dung có cấu trúc ZIP: kiểm và cứu từng mục'); KP.formats.zip.analyze(b, ctx); }
+    else if (kind === 'sqlite') { var miss = b.length >= 100 ? sqliteShort(b) : 1; if (miss > 0) ctx.add('loi', 'd5-sqlite-cut', 'Cơ sở dữ liệu SQLite bị cụt (thiếu khoảng ' + U.fmtSize(miss) + ')'); else ctx.add('canh-bao', 'd5-sqlite', 'Nội dung là SQLite; công cụ không kiểm được từng bảng'); }
+    else if (kind === 'json') { try { JSON.parse(U.fromUtf8(b).replace(/^\uFEFF/, '')); ctx.add('ok', 'd5-json', 'Nội dung là JSON hợp lệ'); } catch (e) { ctx.add('loi', 'd5-json-loi', 'Nội dung dạng JSON nhưng hỏng/cụt'); } }
+    else ctx.add('canh-bao', 'd5-khong-kiem', 'D5 không công bố định dạng: công cụ KHÔNG kiểm được file này lành hay hỏng', 'Chỉ cắt tìm được ảnh/texture nhúng (nếu có). ' + D5BAK);
+    ctx.add('info', 'd5-thu-muc', 'Khôi phục D5 theo thư mục', D5DIR);
+    ctx.add('info', 'd5-bak', 'Bản tự lưu / lịch sử phiên bản', D5BAK);
+  },
+  repair: function (b, ctx, out) {
+    if (ctx.d5 === 'zip') { KP.formats.zip.repair(b, ctx, out); out.actions = (out.actions || []).concat([D5DIR, D5BAK]); return; }
+    var found = KP.carve(b, { max: 2000 }).filter(function (r) { return /^(jpg|png|webp|gif|bmp)$/.test(r.loai) && r.length > 0 && !r.uocLuong; });
+    if (found.length) {
+      var items = found.map(function (r) { var d = b.subarray(r.offset, r.offset + r.length); return { name: 'vi-tri-' + ('000000000' + r.offset).slice(-10) + '.' + r.loai, method: 0, raw: d, usize: d.length, crc: U.crc32(d) }; });
+      out.push({ name: U.stem(ctx.name) + '.anh-nhung.zip', bytes: KP.zip.writeZip(items), mota: found.length + ' ảnh/texture nhúng, đặt tên theo vị trí trong file (không còn tên gốc; không phải dự án D5)', tin: 30 });
+      out.partial = true;
+    }
+    out.actions = (out.actions || []).concat([found.length ? 'Cắt được ' + found.length + ' ảnh nhúng.' : 'Không tìm thấy ảnh nhúng nào cắt ra được.', D5DIR, D5BAK]);
+  }
+};
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+(function (root) {
+'use strict';
+var KP = root.KP, U = KP.util;
+KP.formats = KP.formats || {};
+/* ===== PSD / PSB =====
+   Phân tích từng khối (đầu, màu, resources, layer & mask, ảnh gộp) rồi dựng lại PSD hợp lệ từ phần đọc trọn.
+   Không bao giờ sửa mảng đầu vào. Bộ ghi/đọc viết theo đặc tả Adobe PSD; CHƯA thử trên Photoshop thật (xem README). */
 var MODES = { 0: 'Bitmap', 1: 'Grayscale', 2: 'Indexed', 3: 'RGB', 4: 'CMYK', 7: 'Multichannel', 8: 'Duotone', 9: 'Lab' };
+var PSD_BLEND = { 'norm': 'Normal', 'pass': 'Pass through', 'diss': 'Dissolve', 'dark': 'Darken', 'mul ': 'Multiply', 'idiv': 'Color Burn', 'lbrn': 'Linear Burn', 'dkCl': 'Darker Color', 'lite': 'Lighten', 'scrn': 'Screen', 'div ': 'Color Dodge', 'lddg': 'Linear Dodge', 'lgCl': 'Lighter Color', 'over': 'Overlay', 'sLit': 'Soft Light', 'hLit': 'Hard Light', 'vLit': 'Vivid Light', 'lLit': 'Linear Light', 'pLit': 'Pin Light', 'hMix': 'Hard Mix', 'diff': 'Difference', 'smud': 'Exclusion', 'fsub': 'Subtract', 'fdiv': 'Divide', 'hue ': 'Hue', 'sat ': 'Saturation', 'colr': 'Color', 'lum ': 'Luminosity' };
+var PSD_BIG8 = { LMsk: 1, Lr16: 1, Lr32: 1, Layr: 1, Mt16: 1, Mt32: 1, Mtrn: 1, Alph: 1, FMsk: 1, lnk2: 1, FEid: 1, FXid: 1, PxSD: 1 };
+var PSD_ADJ = { brit: 1, levl: 1, curv: 1, expA: 1, vibA: 1, hue2: 1, blnc: 1, blwh: 1, phfl: 1, mixr: 1, clrL: 1, nvrt: 1, post: 1, thrs: 1, grdm: 1, selc: 1, SoCo: 1, GdFl: 1, PtFl: 1, SoLd: 1, PlLd: 1, lfx2: 1, lrFX: 1 };
+var PSD_CHDROP = { 1006: 1, 1007: 1, 1045: 1, 1053: 1, 1077: 1 }; // resource nói về kênh alpha: bỏ khi đổi số kênh
+function rd64(b, o) { return U.be32(b, o) * 4294967296 + U.be32(b, o + 4); }
+function i32(b, o) { return U.be32(b, o) | 0; }
+function i16(b, o) { var v = U.be16(b, o); return v > 32767 ? v - 65536 : v; }
+function utf16be(b, o, n) { var s = ''; for (var i = 0; i + 1 < n && o + i + 1 < b.length; i += 2) s += String.fromCharCode((b[o + i] << 8) | b[o + i + 1]); return s; }
+function rowBytes(w, depth) { return Math.ceil(w * depth / 8); }
+
+/* Giải một kênh (RAW/RLE/ZIP/ZIP+dự đoán) dài len byte tại off (gồm 2 byte kiểu nén).
+   Trả { ok, rows (số hàng giải được), px (rb*h byte, các hàng sau `rows` là 0), why, comp }. Chịu cắt cụt: giải phần còn lại. */
+function psdDecode(b, off, len, w, h, depth, big, lite) {
+  var res = { ok: false, rows: 0, comp: U.be16(b, off), why: '' }, rb = rowBytes(w, depth), data = off + 2, end = off + len, comp = res.comp, cutOff = end > b.length, avail = Math.min(end, b.length);
+  if (!w || !h || w < 0 || h < 0) { res.ok = len >= 2 && !cutOff; res.px = new Uint8Array(0); return res; }
+  if (rb * h > 1.5e9) { res.ok = !cutOff; res.big = true; return res; }
+  var out = new Uint8Array(rb * h), y;
+  if (cutOff) res.why = 'bị cắt';
+  if (comp === 0) { var rr = Math.max(0, Math.min(h, Math.floor((avail - data) / rb))); out.set(b.subarray(data, data + rr * rb)); res.rows = rr; if (rr < h && !cutOff) res.why = 'dữ liệu thô thiếu ' + U.fmtSize(rb * h - (avail - data)); }
+  else if (comp === 1) {
+    var cw = big ? 4 : 2, q = data + h * cw; if (q > avail) { res.why = res.why || 'bảng độ dài hàng RLE vượt kênh'; res.px = out; return res; }
+    for (y = 0; y < h; y++) {
+      var n = cw === 2 ? U.be16(b, data + 2 * y) : U.be32(b, data + 4 * y), e = q + n, o = y * rb, w0 = 0; if (e > avail) { res.why = res.why || ('hàng ' + y + ' RLE vượt kênh'); break; }
+      while (q < e && w0 < rb) { var t = b[q++]; if (t > 127) t -= 256; if (t >= 0) { var k = t + 1; if (q + k > e) { res.why = 'hàng ' + y + ' RLE lỗi'; w0 = -1; break; } while (k-- && w0 < rb) out[o + w0++] = b[q++]; } else if (t > -128) { var k2 = 1 - t; if (q >= e) { res.why = 'hàng ' + y + ' RLE lỗi'; w0 = -1; break; } var v = b[q++]; while (k2-- && w0 < rb) out[o + w0++] = v; } }
+      if (w0 !== rb) { res.why = res.why || ('hàng ' + y + ' RLE giải thiếu'); for (var zz = o; zz < o + rb; zz++) out[zz] = 0; break; }
+      q = e; res.rows = y + 1;
+    }
+  } else if (comp === 2 || comp === 3) {
+    if (depth === 32 && comp === 3) { res.ok = !cutOff; res.big = true; return res; }
+    var z = KP.inflateZlib(b.subarray(data, avail), 0), got = Math.min(h, Math.floor(z.out.length / rb)); out.set(z.out.subarray(0, got * rb)); res.rows = got;
+    if (!z.complete || got < h) { res.why = res.why || 'luồng ZIP hỏng/thiếu'; }
+    if (comp === 3) {
+      if (depth === 8) { for (y = 0; y < got; y++) for (var x = 1; x < w; x++) out[y * rb + x] = (out[y * rb + x] + out[y * rb + x - 1]) & 255; }
+      else if (depth === 16) { for (y = 0; y < got; y++) for (var x2 = 1; x2 < w; x2++) { var p = y * rb + x2 * 2, v2 = ((out[p] << 8) | out[p + 1]) + ((out[p - 2] << 8) | out[p - 1]); out[p] = (v2 >> 8) & 255; out[p + 1] = v2 & 255; } }
+    }
+    if (z.complete && got >= h && !cutOff) res.rows = h;
+  } else { res.why = 'kiểu nén ' + comp + ' lạ'; return res; }
+  res.ok = res.rows === h && !cutOff && !res.why; res.px = out; return res;
+}
+
+/* Khối tagged (8BIM/8B64 + khoá + độ dài [8 byte với khoá lớn trong PSB] + dữ liệu) trong b[p..end) */
+function psdBlocks(b, p, end, big, align) {
+  var L = [];
+  while (p + 12 <= end) {
+    var sg = U.str(b, p, 4); if (sg !== '8BIM' && sg !== '8B64') break;
+    var key = U.str(b, p + 4, 4), w8 = big && PSD_BIG8[key], ln = w8 ? rd64(b, p + 8) : U.be32(b, p + 8), d = p + (w8 ? 16 : 12), e = d + ln;
+    if (e > end) { L.push({ key: key, bs: p, off: d, len: ln, be: e, cut: true }); break; }
+    var bko = { key: key, bs: p, off: d, len: ln, be: e }; L.push(bko); p = e;
+    if (align && !(p + 4 <= end && /^8B(IM|64)$/.test(U.str(b, p, 4)))) { for (var a = 1; a <= 3; a++) if (p + a + 4 <= end && /^8B(IM|64)$/.test(U.str(b, p + a, 4))) { p += a; break; } }
+    bko.nx = p;
+  }
+  L.endPos = p; return L;
+}
+
+/* Khối "Layer info" (đếm layer, bản ghi, dữ liệu kênh) bắt đầu tại off */
+function psdLayers(b, r, off, big) {
+  var n = b.length, L = { off: off, layers: [], count: 0, neg: false, recsOk: true, dataOk: true, dataComplete: true, nGood: 0 };
+  if (off + 2 > n) { L.recsOk = false; L.bad = 'không còn chỗ cho số layer'; return L; }
+  var cnt = i16(b, off); L.neg = cnt < 0; cnt = Math.abs(cnt); L.count = cnt;
+  if (cnt > 20000) { L.recsOk = false; L.bad = 'số layer vô lý (' + cnt + ')'; L.count = 0; return L; }
+  var p = off + 2, cw = big ? 8 : 4, i, lay;
+  for (i = 0; i < cnt; i++) {
+    if (p + 18 > n) { L.recsOk = false; L.bad = 'bản ghi layer #' + (i + 1) + ' bị cắt'; break; }
+    var nch = U.be16(b, p + 16); lay = { i: i, recOff: p, top: i32(b, p), left: i32(b, p + 4), bottom: i32(b, p + 8), right: i32(b, p + 12), chans: [], blocks: [] };
+    if (nch > 64) { L.recsOk = false; L.bad = 'bản ghi layer #' + (i + 1) + ' có ' + nch + ' kênh (vô lý)'; break; }
+    var q = p + 18; if (q + nch * (2 + cw) + 16 > n) { L.recsOk = false; L.bad = 'bản ghi layer #' + (i + 1) + ' bị cắt'; break; }
+    for (var c = 0; c < nch; c++) { lay.chans.push({ id: i16(b, q), len: big ? rd64(b, q + 2) : U.be32(b, q + 2) }); q += 2 + cw; }
+    if (U.str(b, q, 4) !== '8BIM') { L.recsOk = false; L.bad = 'bản ghi layer #' + (i + 1) + ' sai chữ ký'; break; }
+    lay.blend = U.str(b, q + 4, 4); lay.op = b[q + 8]; lay.clip = b[q + 9]; lay.flags = b[q + 10]; lay.vis = !(lay.flags & 2); q += 12;
+    var xl = U.be32(b, q); q += 4; lay.extraOff = q; var xEnd = q + xl; if (xEnd > n || xl < 8) { L.recsOk = false; L.bad = 'phần mở rộng layer #' + (i + 1) + ' sai độ dài'; break; }
+    var ml = U.be32(b, q); if (q + 4 + ml > xEnd) lay.recBad = 'độ dài mặt nạ layer sai'; else if (ml >= 20) { lay.mask = { t: i32(b, q + 4), l: i32(b, q + 8), b: i32(b, q + 12), r: i32(b, q + 16), def: b[q + 20], flags: b[q + 21] }; } q += 4 + ml;
+    var br = q + 4 <= xEnd ? U.be32(b, q) : 0; if (q + 4 + br > xEnd) lay.recBad = lay.recBad || 'độ dài blending ranges sai'; q += 4 + br;
+    if (q < xEnd) { var pl = b[q]; lay.pname = U.str(b, q + 1, pl); q += (1 + pl + 3) & ~3; if (q > xEnd) lay.recBad = lay.recBad || 'tên layer vượt bản ghi'; }
+    lay.blocks = q < xEnd && !lay.recBad ? psdBlocks(b, q, xEnd, big, true) : [];
+    lay.blocks.forEach(function (bk) {
+      if (bk.cut) return;
+      if (bk.key === 'luni' && bk.len >= 4) lay.uni = utf16be(b, bk.off + 4, Math.min(bk.len - 4, U.be32(b, bk.off) * 2));
+      if (bk.key === 'lsct' && bk.len >= 4) lay.lsct = U.be32(b, bk.off);
+      if (PSD_ADJ[bk.key]) lay.feat = (lay.feat || []).concat(bk.key);
+      if (bk.key === 'vmsk' || bk.key === 'vsms') lay.vmask = true;
+    });
+    lay.name = lay.uni || lay.pname || ('Layer ' + (i + 1)); lay.recEnd = xEnd; lay.w = lay.right - lay.left; lay.h = lay.bottom - lay.top;
+    L.layers.push(lay); p = xEnd;
+  }
+  if (L.layers.length < cnt) L.recsOk = false;
+  L.recsEnd = p;
+  if (!L.recsOk) { L.dataOk = false; L.dataComplete = false; L.layers.forEach(function (l) { l.status = 'mat'; l.why = 'dữ liệu điểm ảnh không còn'; }); return L; }
+  var cut = false, lite = r.w * r.h > 4e8;
+  L.layers.forEach(function (l) {
+    var hasBad = false, hasCut = false, why = '', minRows = l.h > 0 ? l.h : 0, maskBad = false, partOk = l.h > 0 && l.w > 0;
+    l.chans.forEach(function (ch) {
+      ch.off = p; p += ch.len;
+      var first = !cut && ch.off + ch.len > n && ch.off + 2 <= n && ch.len >= 2;
+      if (cut || ch.off + ch.len > n || ch.len < 2) { var wasCut = cut; cut = true; ch.st = 'cut'; hasCut = true; ch.rows = 0;
+        if (!wasCut && first && ch.id >= -1 && l.w > 0 && l.h > 0) { var dp = psdDecode(b, ch.off, ch.len, l.w, l.h, r.depth, big, lite); ch.rows = dp.rows; if (dp.rows < minRows) minRows = dp.rows; } else if (ch.id >= -1) minRows = 0; else if (ch.id === -2) maskBad = true;
+        return; }
+      ch.comp = U.be16(b, ch.off);
+      var cw2 = l.w, ch2 = l.h; if (ch.id === -2) { cw2 = l.mask ? l.mask.r - l.mask.l : 0; ch2 = l.mask ? l.mask.b - l.mask.t : 0; } else if (ch.id < -2) { ch.st = 'ok'; return; }
+      if (cw2 < 0 || ch2 < 0 || cw2 > 300000 || ch2 > 300000) { ch.st = 'bad'; hasBad = true; why = why || 'hộp bao vô lý'; if (ch.id >= -1) minRows = 0; return; }
+      var d = psdDecode(b, ch.off, ch.len, cw2, ch2, r.depth, big, lite); ch.st = d.ok ? 'ok' : 'bad'; ch.why = d.why; ch.rows = d.rows; if (!d.ok) { hasBad = true; why = why || ('kênh ' + ch.id + ': ' + d.why); if (ch.id >= -1 && d.rows < minRows) minRows = d.rows; else if (ch.id === -2) maskBad = true; }
+    });
+    if (l.recBad) { hasBad = true; why = l.recBad; partOk = false; }
+    l.status = hasCut ? 'cut' : hasBad ? 'hong' : 'tron'; l.why = hasCut ? 'dữ liệu điểm ảnh bị cắt khỏi file' : why; if (l.status === 'tron') L.nGood++;
+    else if (partOk && !maskBad && minRows > 0 && minRows < l.h && l.chans.some(function (c) { return c.id >= 0; })) l.partRows = minRows;
+  });
+  L.dataEnd = p; L.dataComplete = !cut; L.dataOk = !cut;
+  return L;
+}
+
+/* Kiểm mục ảnh gộp bắt đầu tại pos (2 byte kiểu nén rồi dữ liệu) */
+function psdMergedCheck(b, r, pos) {
+  var m = { pos: pos, ok: false }, big = r.ver === 2, n = b.length;
+  if (pos + 2 > n) { m.cut = true; m.why = 'thiếu mục dữ liệu ảnh gộp'; return m; }
+  m.comp = U.be16(b, pos); m.dataStart = pos + 2; var rows = r.h * r.ch, rb = rowBytes(r.w, r.depth); m.have = n - m.dataStart;
+  if (m.comp === 0) { m.need = rows * rb; if (m.have < m.need) { m.cut = true; m.why = 'ảnh gộp thiếu ' + U.fmtSize(m.need - m.have); } else { m.ok = true; m.slack = m.have - m.need; } }
+  else if (m.comp === 1) {
+    var cw = big ? 4 : 2, cs = rows * cw; if (m.dataStart + cs > n) { m.cut = true; m.why = 'bảng độ dài hàng RLE bị cắt'; return m; }
+    var tot = 0, bad = 0; for (var i = 0; i < rows; i++) { var c = cw === 2 ? U.be16(b, m.dataStart + 2 * i) : U.be32(b, m.dataStart + 4 * i); tot += c; if (c > rb * 2 + 8) bad++; }
+    m.need = cs + tot; if (bad > rows / 4) { m.why = 'bảng độ dài hàng RLE vô lý'; m.insane = true; } else if (m.have < m.need) { m.cut = true; m.why = 'ảnh gộp (RLE) thiếu ' + U.fmtSize(m.need - m.have); } else {
+      m.ok = true; m.slack = m.have - m.need; var qq = m.dataStart + cs; // mỗi hàng phải giải đúng rb byte và dùng hết đúng số byte khai báo
+      for (var y = 0; y < rows; y++) { var cn = cw === 2 ? U.be16(b, m.dataStart + 2 * y) : U.be32(b, m.dataStart + 4 * y), ee = qq + cn, w0 = 0, z = qq; while (z < ee && w0 < rb) { var t = b[z++]; if (t > 127) t -= 256; if (t >= 0) { z += t + 1; w0 += t + 1; } else if (t > -128) { z++; w0 += 1 - t; } } if (w0 !== rb || z !== ee) { m.ok = false; m.bad = true; m.why = 'hàng ' + y + ' của ảnh gộp RLE hỏng'; break; } qq = ee; }
+    }
+  } else if (m.comp === 2 || m.comp === 3) {
+    var z = rows * rb < 1.5e9 ? KP.inflateZlib(b, m.dataStart) : { complete: false, out: [] };
+    if (z.complete && z.out.length >= rows * rb) { m.ok = true; m.need = (z.end || 0) - m.dataStart + 4; m.zip = z.out; } else { m.cut = true; m.why = 'ảnh gộp (ZIP) hỏng/thiếu'; }
+  } else { m.why = 'kiểu nén ảnh gộp ' + m.comp + ' không hợp lệ'; m.insane = true; }
+  return m;
+}
+
+/* Phân tích một giả thiết phiên bản (1 = PSD, 2 = PSB) */
+function psdParseV(b, h, ver) {
+  var r = { ver: ver, hdrVer: h.hdrVer, ch: h.ch, h: h.h, w: h.w, depth: h.depth, mode: h.mode, errs: [], score: 0 }, big = ver === 2, p = 26, n = b.length;
+  var cm = U.be32(b, p); r.cmLen = cm; p += 4 + cm; r.cmEnd = p; if (p > n) { r.errs.push('mục Color Mode Data vượt file'); r.cut = 'cm'; return r; }
+  var ir = U.be32(b, p); r.irStart = p + 4; p += 4 + ir; r.irEnd = p; if (p > n) { r.errs.push('mục Image Resources vượt file'); r.cut = 'ir'; r.irEnd = n; psdRes(b, r); return r; }
+  psdRes(b, r);
+  var lmL = big ? rd64(b, p) : U.be32(b, p); r.lmStart = p + (big ? 8 : 4); r.lmLen = lmL; p = r.lmStart + lmL; r.lmEnd = p;
+  r.layerKey = '';
+  if (r.lmStart > n) { r.errs.push('thiếu mục Layer and Mask Info'); r.cut = 'lm'; r.lmEnd = n; return r; }
+  // khối layer info (nằm trong lm hoặc trong khối Lr16/Lr32/Layr)
+  if (lmL > 0) {
+    var liLen = big ? rd64(b, r.lmStart) : U.be32(b, r.lmStart), cwid = big ? 8 : 4, limit = Math.min(r.lmEnd, n); r.liLen = liLen; r.liStart = r.lmStart + cwid;
+    if (liLen > 0) { r.lay = psdLayers(b, r, r.liStart, big); r.liDeclEnd = r.liStart + liLen; }
+    else {
+      var gs = r.lmStart + cwid, g = gs + 4 <= limit ? U.be32(b, gs) : 0, bl = psdBlocks(b, gs + 4 + g, limit, big, true); r.tblocks = bl; r.lmSlack = gs + 4 + g > limit ? limit - gs : limit - Math.max(bl.endPos || 0, gs + 4 + g); r.gmask = [gs, gs + 4 + g];
+      var lb = bl.filter(function (x) { return x.key === 'Lr16' || x.key === 'Lr32' || x.key === 'Layr'; })[0];
+      if (lb) { r.layerKey = lb.key; r.lay = psdLayers(b, r, lb.off, big); r.liStart = lb.off; r.liDeclEnd = lb.off + lb.len; r.liLen = lb.len; }
+    }
+  }
+  if (r.lmEnd > n) { r.errs.push('mục Layer and Mask Info (các LAYER) dài ' + U.fmtSize(r.lmLen) + ' nhưng file chỉ còn ' + U.fmtSize(n - r.lmStart)); r.cut = 'lm'; r.score = 0; return r; }
+  r.score += 2;
+  r.imgStart = r.lmEnd;
+  var m = psdMergedCheck(b, r, r.imgStart); r.merged = m; r.comp = m.comp; r.dataStart = m.dataStart; r.need = m.need; r.have = m.have;
+  if (m.ok) r.score += 2;
+  return r;
+}
+function psdRes(b, r) {
+  var p = r.irStart, end = Math.min(r.irEnd, b.length), L = []; r.res = L; r.resBad = false;
+  while (p + 12 <= end && U.str(b, p, 4) === '8BIM') {
+    var id = U.be16(b, p + 4), nl = b[p + 6], np = 7 + nl; if (np % 2) np++;
+    if (p + np + 4 > end) { r.resBad = true; break; }
+    var sz = U.be32(b, p + np), d = p + np + 4, full = d + sz <= end;
+    L.push({ id: id, bs: p, off: d, len: sz, be: d + sz + (sz % 2), full: full }); if (!full) { r.resBad = true; break; }
+    p = d + sz + (sz % 2);
+  }
+  r.resEnd = p; if (!r.resBad && end - p >= 12 && !/^\0*$/.test(U.str(b, p, Math.min(64, end - p)))) r.resBad = true;
+}
+/* Dò ảnh gộp ngay sau dữ liệu layer khi độ dài khối Layer and Mask ghi sai */
+function psdLocate(b, r) {
+  var n = b.length, big = r.ver === 2, de = r.lay.dataEnd;
+  for (var k = 0; k <= 3; k++) {
+    var s = de + k, g = U.be32(b, s), pos, bl, mm;
+    if (g < 4e6 && s + 4 + g + 2 <= n) { pos = s + 4 + g; bl = psdBlocks(b, pos, n, big, true); if (bl.length && !bl[bl.length - 1].cut) pos = bl.endPos; mm = psdMergedCheck(b, r, pos); if (mm.ok) return { pos: pos, m: mm }; }
+    bl = psdBlocks(b, s, n, big, true); if (bl.length && !bl[bl.length - 1].cut) { mm = psdMergedCheck(b, r, bl.endPos); if (mm.ok) return { pos: bl.endPos, m: mm }; }
+    mm = psdMergedCheck(b, r, s); if (mm.ok && mm.comp <= 1) return { pos: s, m: mm };
+  }
+  return null;
+}
 function psdParse(b) {
-  var r = { ver: U.be16(b, 4), ch: U.be16(b, 12), h: U.be32(b, 14), w: U.be32(b, 18), depth: U.be16(b, 22), mode: U.be16(b, 24), errs: [] }, big = r.ver === 2, p = 26;
-  if (b.length < 30) { r.errs.push('file ngắn hơn phần đầu'); return r; }
-  var cm = U.be32(b, p); p += 4 + cm; r.cmEnd = p; if (p > b.length) { r.errs.push('mục Color Mode Data vượt file'); r.cut = 'cm'; return r; }
-  var ir = U.be32(b, p); r.irStart = p + 4; p += 4 + ir; r.irEnd = p; if (p > b.length) { r.errs.push('mục Image Resources vượt file'); r.cut = 'ir'; return r; }
-  var lm = big ? U.be32(b, p + 4) : U.be32(b, p), hi = big ? U.be32(b, p) : 0; r.lmStart = p + (big ? 8 : 4); r.lmLen = lm + hi * 4294967296; p = r.lmStart + r.lmLen; r.lmEnd = p;
-  if (p > b.length) { r.errs.push('mục Layer and Mask Info (các LAYER) dài ' + U.fmtSize(r.lmLen) + ' nhưng file chỉ còn ' + U.fmtSize(b.length - r.lmStart)); r.cut = 'lm'; return r; }
-  r.imgStart = p; if (p + 2 > b.length) { r.errs.push('thiếu mục dữ liệu ảnh gộp'); r.cut = 'img'; return r; }
-  r.comp = U.be16(b, p); p += 2; r.dataStart = p;
-  var rows = r.h * r.ch, bytesPer = Math.ceil(r.w * r.depth / 8);
-  if (r.comp === 0) { r.need = rows * bytesPer; r.have = b.length - p; if (r.have < r.need) { r.cut = 'img'; r.errs.push('ảnh gộp thiếu ' + U.fmtSize(r.need - r.have)); } }
-  else if (r.comp === 1) { var cw = big ? 4 : 2, cs = rows * cw; if (p + cs > b.length) { r.cut = 'img'; r.errs.push('bảng độ dài hàng RLE bị cắt'); return r; } var tot = 0; for (var i = 0; i < rows; i++) tot += cw === 2 ? U.be16(b, p + 2 * i) : U.be32(b, p + 4 * i); r.need = cs + tot; r.have = b.length - p; if (r.have < r.need) { r.cut = 'img'; r.errs.push('ảnh gộp (RLE) thiếu ' + U.fmtSize(r.need - r.have)); } }
-  else r.errs.push('kiểu nén ảnh gộp ' + r.comp + ' (ZIP) không tự giải được');
+  var h = { hdrVer: U.be16(b, 4), ch: U.be16(b, 12), h: U.be32(b, 14), w: U.be32(b, 18), depth: U.be16(b, 22), mode: U.be16(b, 24) };
+  if (b.length < 34) { return { ver: h.hdrVer, hdrVer: h.hdrVer, ch: h.ch, h: h.h, w: h.w, depth: h.depth, mode: h.mode, errs: ['file ngắn hơn phần đầu'], cut: 'cm' }; }
+  var first = h.hdrVer === 2 ? 2 : 1, other = first === 2 ? 1 : 2, r = psdParseV(b, h, first), okHdr = h.hdrVer === 1 || h.hdrVer === 2;
+  if (!okHdr || r.score < 4) {
+    if (h.w && h.h && h.w < 300000 && h.h < 300000) {
+      var r2 = psdParseV(b, h, other);
+      if (!okHdr ? r2.score > r.score : (r2.score >= 4 && r.score < 4)) { r2.verFix = true; r = r2; } 
+    }
+  }
+  if (!r.lay && r.cut == null && r.lmStart && r.lmStart + 40 < b.length && (r.score < 4 || r.lmSlack > 16 || (r.merged && r.merged.slack > 8192))) { // độ dài khối bị ghi 0/sai nên không thấy layer: thử đọc layer ngay sau trường độ dài
+    var t0 = psdLayers(b, r, r.lmStart + (r.ver === 2 ? 8 : 4), r.ver === 2);
+    if (t0.count && t0.recsOk && t0.dataComplete && t0.nGood === t0.count) { r.lay = t0; r.liStart = r.lmStart + (r.ver === 2 ? 8 : 4); r.layerKey = ''; r.liDeclEnd = undefined; r.forceLocate = true; r.lenBad = r.liLen === 0 ? 'li0' : 'lm'; }
+  }
+  var layDone = r.lay && r.lay.recsOk && r.lay.dataComplete && r.lay.dataEnd;
+  if ((r.score < 4 || r.forceLocate) && layDone && r.cut !== 'cm' && r.cut !== 'ir') {
+    var loc = psdLocate(b, r);
+    if (loc) { r.errs = []; r.cut = null; r.lenBad = r.lenBad || 'lm'; r.merged = loc.m; r.imgStart = loc.pos; r.comp = loc.m.comp; r.dataStart = loc.m.dataStart; r.need = loc.m.need; r.have = loc.m.have; r.score = 4; }
+  }
+  if (r.score < 4 && !r.cut && r.merged && !r.merged.ok) { if (r.merged.cut) { r.cut = 'img'; } r.errs.push(r.merged.why || 'ảnh gộp không đọc được'); }
+  if (r.lay && r.lay.dataComplete && r.liDeclEnd && !r.cut && !r.lenBad) {
+    var act = r.lay.dataEnd, decl = r.liDeclEnd; if (!(decl >= act && decl - act <= 3)) { r.lenBad = 'li'; }
+  }
+  if (r.ver !== r.hdrVer) r.verFix = true;
+  if (r.cut === 'lm' && r.lay && !r.errs.some(function (e) { return /Layer and Mask/.test(e); })) { }
+  r.thumb = psdThumb(b, r);
   return r;
 }
 function psdThumb(b, r) {
-  var p = r.irStart, end = r.irEnd; if (!p) return null;
-  while (p + 12 <= end && U.str(b, p, 4) === '8BIM') { var id = U.be16(b, p + 4), nl = b[p + 6], np = 7 + nl; if (np % 2) np++; var sz = U.be32(b, p + 4 + 2 + np - 2 + 0 - 0 + 0); sz = U.be32(b, p + np); var d = p + np + 4; if ((id === 1036 || id === 1033) && d + 28 < b.length && sz > 28) { var jp = b.subarray(d + 28, Math.min(d + sz, b.length)); if (jp[0] === 0xFF && jp[1] === 0xD8) return jp; } p = d + sz + (sz % 2); }
+  var L = r.res || []; for (var i = 0; i < L.length; i++) { var x = L[i]; if ((x.id === 1036 || x.id === 1033) && x.full && x.len > 28) { var jp = b.subarray(x.off + 28, x.off + x.len); if (jp[0] === 0xFF && jp[1] === 0xD8) return jp; } }
   return null;
 }
-function psdComposite(b, r) { // trả { w,h,ch,px } RGB 8-bit hoặc null
+
+/* Giải ảnh gộp thành các mặt phẳng (mảng Uint8Array mỗi kênh, rb*h byte). Dùng được cả khi cắt: trả số hàng đủ */
+function psdMergedPlanes(b, r, mm) {
+  mm = mm || r.merged || { comp: r.comp, dataStart: r.dataStart }; var big = r.ver === 2, rb = rowBytes(r.w, r.depth), planes = [], p = mm.dataStart, ch = r.ch, c, y;
+  if (r.w * r.h * ch > 6e8) return null;
+  if (mm.comp === 0) { for (c = 0; c < ch; c++) { var o = p + c * rb * r.h; if (o + rb * r.h > b.length) return null; planes.push(b.subarray(o, o + rb * r.h)); } return planes; }
+  if (mm.comp === 1) {
+    var cw = big ? 4 : 2, rows = r.h * ch, cur = p + rows * cw;
+    for (c = 0; c < ch; c++) { var pl = new Uint8Array(rb * r.h); for (y = 0; y < r.h; y++) { var cnt = cw === 2 ? U.be16(b, p + 2 * (c * r.h + y)) : U.be32(b, p + 4 * (c * r.h + y)), q = cur, e = cur + cnt, o2 = y * rb, w0 = 0; if (e > b.length) return null; while (q < e && w0 < rb) { var t = b[q++]; if (t > 127) t -= 256; if (t >= 0) { var k = t + 1; while (k-- && w0 < rb) pl[o2 + w0++] = b[q++]; } else if (t > -128) { var k2 = 1 - t, v = b[q++]; while (k2-- && w0 < rb) pl[o2 + w0++] = v; } } cur = e; } planes.push(pl); }
+    return planes;
+  }
+  if (mm.comp === 2 || mm.comp === 3) {
+    var z = mm.zip || KP.inflateZlib(b, mm.dataStart).out; if (z.length < rb * r.h * ch) return null; var all = z;
+    for (c = 0; c < ch; c++) { var pl2 = new Uint8Array(rb * r.h); pl2.set(all.subarray(c * rb * r.h, (c + 1) * rb * r.h));
+      if (mm.comp === 3) { if (r.depth === 8) { for (y = 0; y < r.h; y++) for (var x = 1; x < r.w; x++) pl2[y * rb + x] = (pl2[y * rb + x] + pl2[y * rb + x - 1]) & 255; } else if (r.depth === 16) { for (y = 0; y < r.h; y++) for (var x2 = 1; x2 < r.w; x2++) { var pp = y * rb + x2 * 2, vv = ((pl2[pp] << 8) | pl2[pp + 1]) + ((pl2[pp - 2] << 8) | pl2[pp - 1]); pl2[pp] = (vv >> 8) & 255; pl2[pp + 1] = vv & 255; } } }
+      planes.push(pl2); }
+    return planes;
+  }
+  return null;
+}
+/* Ảnh gộp RLE hỏng/cụt: lấy các hàng đầu còn đủ ở mọi kênh màu → { rows, px (8 bit, nc kênh xen kẽ) } hoặc null */
+function psdMergedRleRows(b, r) {
+  var m = r.merged, nc = r.mode === 3 ? 3 : r.mode === 1 ? 1 : 0; if (!m || m.comp !== 1 || !nc || r.ch < nc || (r.depth !== 8 && r.depth !== 16) || r.w * r.h > 120e6) return null;
+  var cw = r.ver === 2 ? 4 : 2, tot = r.h * r.ch, rb = rowBytes(r.w, r.depth), q = m.dataStart + tot * cw, off = [], len = [], i;
+  if (q > b.length) return null;
+  for (i = 0; i < tot; i++) { var n = cw === 2 ? U.be16(b, m.dataStart + 2 * i) : U.be32(b, m.dataStart + 4 * i); off.push(q); len.push(n); q += n; }
+  var planes = [], goods = [], okRows = r.h, c, y;
+  for (c = 0; c < nc; c++) { var pl = new Uint8Array(rb * r.h), good = 0;
+    for (y = 0; y < r.h; y++) { var o = off[c * r.h + y], e = o + len[c * r.h + y], w0 = 0, z = o, oo = y * rb; if (e > b.length) break; while (z < e && w0 < rb) { var t = b[z++]; if (t > 127) t -= 256; if (t >= 0) { var k = t + 1; if (z + k > e) { w0 = -1; break; } while (k-- && w0 < rb) pl[oo + w0++] = b[z++]; } else if (t > -128) { var k2 = 1 - t; if (z >= e) { w0 = -1; break; } var v = b[z++]; while (k2-- && w0 < rb) pl[oo + w0++] = v; } } if (w0 !== rb || z !== e) break; good++; }
+    goods.push(good); if (good < okRows) okRows = good; planes.push(pl); }
+  if (okRows <= 0) { if (nc === 3 && goods[0] > 0) { var g1 = goods[0], gp = new Uint8Array(r.w * g1), s1 = r.depth === 16 ? 2 : 1; for (i = 0; i < r.w * g1; i++) gp[i] = planes[0][i * s1]; return { rows: g1, px: gp, nc: 1, onlyRed: true }; } return null; }
+  var s = r.depth === 16 ? 2 : 1, px = new Uint8Array(r.w * okRows * nc);
+  for (c = 0; c < nc; c++) for (i = 0; i < r.w * okRows; i++) px[i * nc + c] = planes[c][i * s];
+  return { rows: okRows, px: px, nc: nc };
+}
+/* Ảnh gộp có sẵn trong file → { w,h,ch,px } RGB/xám 8 bit (CMYK đổi gần đúng sang RGB) hoặc null */
+function psdComposite(b, r) {
   var ch = r.mode === 3 ? 3 : r.mode === 1 ? 1 : r.mode === 4 ? 4 : 0; if (!ch || r.ch < ch || (r.depth !== 8 && r.depth !== 16) || r.w * r.h > 120e6) return null;
-  var bytesPer = r.depth === 16 ? 2 : 1, planes = [], p = r.dataStart, big = r.ver === 2;
-  if (r.comp === 0) { var ps = r.w * r.h * bytesPer; for (var c = 0; c < ch; c++) { var o = p + c * ps; planes.push(b.subarray(o, o + ps)); } }
-  else if (r.comp === 1) {
-    var cw = big ? 4 : 2, rows = r.h * r.ch, dp = p + rows * cw, rowBytes = r.w * bytesPer, counts = [];
-    for (var i = 0; i < rows; i++) counts.push(cw === 2 ? U.be16(b, p + 2 * i) : U.be32(b, p + 4 * i));
-    var cur = dp;
-    for (var c2 = 0; c2 < r.ch; c2++) { var pl = new Uint8Array(r.h * rowBytes); for (var y = 0; y < r.h; y++) { var n = counts[c2 * r.h + y], q = cur, e = cur + n, o2 = y * rowBytes, w = 0; while (q < e && w < rowBytes) { var t = b[q++]; if (t > 127) t -= 256; if (t >= 0) { var k = t + 1; while (k-- && w < rowBytes) pl[o2 + w++] = b[q++]; } else if (t > -128) { var k2 = 1 - t, v = b[q++]; while (k2-- && w < rowBytes) pl[o2 + w++] = v; } } cur = e; } if (c2 < ch) planes.push(pl); }
-  } else return null;
-  var np = r.w * r.h, px = new Uint8Array(np * (ch === 4 ? 3 : ch)), s = bytesPer === 2 ? 2 : 1;
-  if (ch === 3) for (var k3 = 0; k3 < np; k3++) { px[k3 * 3] = planes[0][k3 * s]; px[k3 * 3 + 1] = planes[1][k3 * s]; px[k3 * 3 + 2] = planes[2][k3 * s]; }
-  else if (ch === 1) for (var k4 = 0; k4 < np; k4++) px[k4] = planes[0][k4 * s];
-  else for (var k5 = 0; k5 < np; k5++) { var K = planes[3][k5 * s]; px[k5 * 3] = (planes[0][k5 * s] * K / 255) | 0; px[k5 * 3 + 1] = (planes[1][k5 * s] * K / 255) | 0; px[k5 * 3 + 2] = (planes[2][k5 * s] * K / 255) | 0; }
+  if (r.merged && !r.merged.ok) return null;
+  var mm = r.merged || { comp: r.comp, dataStart: r.dataStart }; if (!mm.dataStart || (mm.comp !== 0 && mm.comp !== 1 && mm.comp !== 2 && mm.comp !== 3)) return null;
+  var planes = psdMergedPlanes(b, r, mm); if (!planes) return null;
+  var np = r.w * r.h, px = new Uint8Array(np * (ch === 4 ? 3 : ch)), s = r.depth === 16 ? 2 : 1, k3, i;
+  if (ch === 3) for (k3 = 0; k3 < np; k3++) { px[k3 * 3] = planes[0][k3 * s]; px[k3 * 3 + 1] = planes[1][k3 * s]; px[k3 * 3 + 2] = planes[2][k3 * s]; }
+  else if (ch === 1) for (k3 = 0; k3 < np; k3++) px[k3] = planes[0][k3 * s];
+  else for (i = 0; i < np; i++) { var K = planes[3][i * s]; px[i * 3] = ((255 - planes[0][i * s]) * (255 - K) / 255) | 0; px[i * 3 + 1] = ((255 - planes[1][i * s]) * (255 - K) / 255) | 0; px[i * 3 + 2] = ((255 - planes[2][i * s]) * (255 - K) / 255) | 0; }
   return { w: r.w, h: r.h, ch: ch === 4 ? 3 : ch, px: px };
 }
 KP._psdComposite = psdComposite;
+
+/* ----- Dựng ảnh gộp từ các layer đọc trọn (Normal + vài chế độ đơn giản, opacity, mặt nạ layer, nhóm ẩn) ----- */
+function blendFn(key) {
+  switch (key) {
+    case 'mul ': return function (cb, cs) { return cb * cs; };
+    case 'scrn': return function (cb, cs) { return cb + cs - cb * cs; };
+    case 'dark': return function (cb, cs) { return Math.min(cb, cs); };
+    case 'lite': return function (cb, cs) { return Math.max(cb, cs); };
+    case 'diff': return function (cb, cs) { return Math.abs(cb - cs); };
+    case 'smud': return function (cb, cs) { return cb + cs - 2 * cb * cs; };
+    case 'lddg': return function (cb, cs) { return Math.min(1, cb + cs); };
+    case 'lbrn': return function (cb, cs) { return Math.max(0, cb + cs - 1); };
+    case 'over': return function (cb, cs) { return cb <= 0.5 ? 2 * cb * cs : 1 - 2 * (1 - cb) * (1 - cs); };
+    case 'hLit': return function (cb, cs) { return cs <= 0.5 ? 2 * cb * cs : 1 - 2 * (1 - cb) * (1 - cs); };
+  }
+  return null;
+}
+function psdCompose(b, r, lay, warn) {
+  var nc = r.mode === 3 ? 3 : r.mode === 1 ? 1 : 0, W = r.w, H = r.h, np = W * H, big = r.ver === 2;
+  if (!nc || (r.depth !== 8 && r.depth !== 16)) return null;
+  if (np > (r.depth === 8 ? 60e6 : 30e6)) return null;
+  var M = r.depth === 8 ? 255 : 65535, Buf = r.depth === 8 ? Uint8Array : Uint16Array, col = new Buf(np * nc), al = new Buf(np), ls = lay.layers, hidden = {}, stack = [], i, c;
+  for (i = 0; i < ls.length; i++) { if (ls[i].lsct === 3) stack.push(i); else if (ls[i].lsct === 1 || ls[i].lsct === 2) { var d0 = stack.pop(); if (d0 !== undefined) for (var j = d0; j < i; j++) { if (!ls[i].vis) hidden[j] = 1; if (ls[i].op < 255) ls[j].gop = (ls[j].gop === undefined ? 1 : ls[j].gop) * ls[i].op / 255; } } }
+  var skipped = { blend: {}, clip: 0, feat: {}, vmask: 0, group: 0 };
+  ls.forEach(function (l, li) {
+    if ((l.status !== 'tron' && !l.partRows) || l.lsct === 1 || l.lsct === 2 || l.lsct === 3) return;
+    if (l.status !== 'tron') skipped.part = (skipped.part || 0) + 1;
+    if (l.feat) l.feat.forEach(function (f) { skipped.feat[f] = 1; });
+    if (l.vmask) skipped.vmask++;
+    if (!l.vis || hidden[li] || !l.w || !l.h) return;
+    var bf = blendFn(l.blend), nm = l.blend === 'norm' || l.blend === 'pass';
+    if (!nm && !bf) skipped.blend[PSD_BLEND[l.blend] || l.blend] = 1;
+    if (l.clip) skipped.clip++;
+    if (l.gop !== undefined) skipped.group++;
+    var planes = {}, w = l.w, h = l.status === 'tron' ? l.h : l.partRows, hFull = l.h, mp = null, mw = 0, mh = 0;
+    l.chans.forEach(function (ch) {
+      if ((ch.st !== 'ok' && (l.status === 'tron' || ch.id < -1 || ch.off + 2 > b.length)) || (ch.id < -2)) return;
+      var cw2 = w, ch2 = h; if (ch.id === -2) { if (!l.mask || (l.mask.flags & 2)) return; cw2 = l.mask.r - l.mask.l; ch2 = l.mask.b - l.mask.t; }
+      var d = psdDecode(b, ch.off, ch.len, cw2, ch === l.chans[0] || ch.id >= -1 ? hFull : ch2, r.depth, big); if ((d.ok || (ch.id >= -1 && d.rows >= h)) && d.px) { if (ch.id === -2) { mp = d.px; mw = cw2; mh = ch2; } else planes[ch.id] = d.px; }
+    });
+    for (c = 0; c < nc; c++) if (!planes[c]) { return; }
+    var A = planes[-1], mt = 0, ml = 0, mdef = 255, minv = false;
+    if (mp) { mt = l.mask.t; ml = l.mask.l; if (l.mask.flags & 1) { mt += l.top; ml += l.left; } mdef = l.mask.def; minv = !!(l.mask.flags & 4); }
+    var op = l.op / 255 * (l.gop === undefined ? 1 : l.gop), s16 = r.depth === 16;
+    function smp(pl, idx) { return s16 ? ((pl[idx * 2] << 8) | pl[idx * 2 + 1]) / 65535 : pl[idx] / 255; }
+    for (var y = 0; y < h; y++) {
+      var cy = l.top + y; if (cy < 0 || cy >= H) continue;
+      for (var x = 0; x < w; x++) {
+        var cx = l.left + x; if (cx < 0 || cx >= W) continue;
+        var sa = (A ? smp(A, y * w + x) : 1) * op;
+        if (mp) { var my = cy - mt, mx = cx - ml, mv = (my >= 0 && my < mh && mx >= 0 && mx < mw) ? smp(mp, my * mw + mx) : mdef / 255; sa *= minv ? 1 - mv : mv; }
+        if (sa <= 0) continue;
+        var idx = cy * W + cx, ba = al[idx] / M, ao = sa + ba * (1 - sa);
+        for (c = 0; c < nc; c++) {
+          var cs = smp(planes[c], y * w + x), cb = col[idx * nc + c] / M, cs2 = cs;
+          if (bf && ba > 0) cs2 = (1 - ba) * cs + ba * bf(cb, cs);
+          var co = (sa * cs2 + (1 - sa) * ba * cb) / ao; col[idx * nc + c] = Math.round(co * M);
+        }
+        al[idx] = Math.round(ao * M);
+      }
+    }
+  });
+  // thành 8 bit trên nền trắng cho PNG; ảnh gộp PSD (mặt phẳng): trắng nếu không có kênh alpha gộp
+  var px = new Uint8Array(np * nc), planesOut = [], hasA = lay.neg;
+  for (c = 0; c < nc + (hasA ? 1 : 0); c++) planesOut.push(new Buf(np));
+  for (i = 0; i < np; i++) {
+    var a = al[i] / M;
+    for (c = 0; c < nc; c++) { var v = col[i * nc + c] / M, ov = v * a + (1 - a); px[i * nc + c] = Math.round(ov * 255); planesOut[c][i] = Math.round((hasA ? (a > 0 ? v : 1) : ov) * M); }
+    if (hasA) planesOut[nc][i] = al[i];
+  }
+  var notes = [];
+  if (skipped.part) notes.push(skipped.part + ' layer chỉ còn một phần phía trên (phần dưới trong suốt)');
+  var kb = Object.keys(skipped.blend); if (kb.length) notes.push('chế độ hòa trộn chưa mô phỏng (dựng như Normal): ' + kb.join(', '));
+  if (skipped.clip) notes.push(skipped.clip + ' layer dùng Clipping Mask (chưa áp dụng)');
+  var kf = Object.keys(skipped.feat); if (kf.length) notes.push('layer chỉnh màu/hiệu ứng/smart object/fill (' + kf.join(', ') + ') không được mô phỏng');
+  if (skipped.vmask) notes.push(skipped.vmask + ' layer có mặt nạ vector (chưa áp dụng)');
+  if (skipped.group) notes.push('opacity của nhóm được nhân xấp xỉ vào từng layer con');
+  notes.push('Fill opacity, layer style và smart filter không được mô phỏng');
+  return { w: W, h: H, ch: nc, px: px, planes: planesOut, depth: r.depth, notes: notes, hasAlpha: hasA, unfaithful: kb.length + skipped.clip + kf.length + skipped.vmask > 0 };
+}
+
+/* ----- Ghi PSD ----- */
+function be4(v) { var a = new Uint8Array(4); U.wbe32(a, 0, v); return a; }
+function be8(v) { var a = new Uint8Array(8); U.wbe32(a, 0, Math.floor(v / 4294967296)); U.wbe32(a, 4, v >>> 0); return a; }
+function be2(v) { return new Uint8Array([(v >> 8) & 255, v & 255]); }
+function packRow(row) {
+  var o = [], i = 0, n = row.length;
+  while (i < n) { var j = i; while (j + 1 < n && row[j + 1] === row[i] && j - i < 127) j++; if (j > i) { o.push(257 - (j - i + 1), row[i]); i = j + 1; } else { var k = i; while (k + 1 < n && (k + 2 >= n || row[k + 1] !== row[k + 2]) && k - i < 127) k++; o.push(k - i); for (var t = i; t <= k; t++) o.push(row[t]); i = k + 1; } }
+  return new Uint8Array(o);
+}
+function psdMergedBytes(planes, W, H, depth, big) { // planes: Uint8/16Array theo pixel, RLE
+  var rows = [], counts = [], s16 = depth === 16, rowB = new Uint8Array(W * (s16 ? 2 : 1));
+  for (var c = 0; c < planes.length; c++) for (var y = 0; y < H; y++) {
+    if (s16) { for (var x = 0; x < W; x++) { var v = planes[c][y * W + x]; rowB[2 * x] = v >> 8; rowB[2 * x + 1] = v & 255; } } else { for (var x2 = 0; x2 < W; x2++) rowB[x2] = planes[c][y * W + x2]; }
+    var e = packRow(rowB); rows.push(e); counts.push(e.length);
+  }
+  var tbl = new Uint8Array(counts.length * (big ? 4 : 2)); counts.forEach(function (n, i) { if (big) U.wbe32(tbl, i * 4, n); else { tbl[i * 2] = n >> 8; tbl[i * 2 + 1] = n & 255; } });
+  return U.concat([be2(1), tbl].concat(rows));
+}
+function psdPlaceholder(b, l, big, label) {
+  var pn = (label + ' ' + (l.pname || l.name)).replace(/[^\x20-\x7e]/g, '?').slice(0, 250), pb = new Uint8Array((1 + pn.length + 3) & ~3); pb[0] = pn.length; for (var i = 0; i < pn.length; i++) pb[1 + i] = pn.charCodeAt(i);
+  var un = label + ' ' + l.name, ub = new Uint8Array(4 + un.length * 2); U.wbe32(ub, 0, un.length); for (i = 0; i < un.length; i++) { ub[4 + 2 * i] = un.charCodeAt(i) >> 8; ub[5 + 2 * i] = un.charCodeAt(i) & 255; }
+  var tg = [U.concat([U.ascii('8BIM'), U.ascii('luni'), be4(ub.length + (ub.length % 2)), ub, new Uint8Array(ub.length % 2)])];
+  l.blocks.forEach(function (bk) { if (!bk.cut && bk.key !== 'luni' && bk.key !== 'lyid' && bk.key !== 'lfx2' && bk.key !== 'lrFX') tg.push(b.subarray(bk.bs, bk.nx || bk.be)); });
+  var extra = U.concat([be4(0), be4(0), pb].concat(tg)), rec = [new Uint8Array(16), be2(l.chans.length)];
+  l.chans.forEach(function (ch) { rec.push(be2(ch.id & 0xFFFF), big ? be8(2) : be4(2)); });
+  rec.push(U.ascii('8BIM'), U.ascii('norm'), new Uint8Array([l.op, 0, l.flags, 0]), be4(extra.length), extra);
+  var chd = []; l.chans.forEach(function () { chd.push(be2(0)); });
+  return { rec: U.concat(rec), data: U.concat(chd) };
+}
+
+function psdRebuild(b, r, lay, comp, opts) {
+  var big = r.ver === 2, parts = [], depth = r.depth, supported = comp && !comp.unfaithfulBlank, i;
+  var chOut = comp ? (comp.ch + (comp.hasAlpha ? 1 : 0)) : r.ch, dropRes = chOut !== r.ch;
+  var hdr = U.copy(b.subarray(0, 26)); hdr[4] = 0; hdr[5] = big ? 2 : 1; for (i = 6; i < 12; i++) hdr[i] = 0; hdr[12] = chOut >> 8; hdr[13] = chOut & 255; parts.push(hdr);
+  parts.push(b.subarray(26, r.cmEnd));
+  var resp = []; (r.res || []).forEach(function (x) { if (x.full && !(dropRes && PSD_CHDROP[x.id])) resp.push(b.subarray(x.bs, x.be)); });
+  var resB = U.concat(resp); parts.push(be4(resB.length), resB);
+  // layer
+  var recs = [], datas = [], nKeep = 0; r.salvaged = 0;
+  lay.layers.forEach(function (l) {
+    if (l.status === 'tron') { recs.push(b.subarray(l.recOff, l.recEnd)); l.chans.forEach(function (ch) { datas.push(b.subarray(ch.off, ch.off + ch.len)); }); nKeep++; }
+    else if (l.partRows) { // layer chỉ còn các hàng trên cùng: cắt hộp bao, ghi lại kênh dạng RAW
+      var rc = U.copy(b.subarray(l.recOff, l.recEnd)), cwid = big ? 8 : 4, rbp = rowBytes(l.w, depth), dd = []; U.wbe32(rc, 8, (l.top + l.partRows) >>> 0);
+      l.chans.forEach(function (ch, k) { var base = 18 + k * (2 + cwid) + 2, data; if (ch.id >= -1) { var dc = psdDecode(b, ch.off, ch.len, l.w, l.h, depth, big); data = U.concat([be2(0), dc.px.subarray(0, l.partRows * rbp)]); } else data = b.subarray(ch.off, ch.off + ch.len); if (big) { U.wbe32(rc, base, Math.floor(data.length / 4294967296)); U.wbe32(rc, base + 4, data.length >>> 0); } else U.wbe32(rc, base, data.length); dd.push(data); });
+      recs.push(rc); datas.push.apply(datas, dd); r.salvaged = (r.salvaged || 0) + 1; }
+    else { var ph = psdPlaceholder(b, l, big, '[MẤT]'); recs.push(ph.rec); datas.push(ph.data); }
+  });
+  var cnt = lay.layers.length, body = U.concat([be2((lay.neg ? -cnt : cnt) & 0xFFFF)].concat(recs, datas)); if (body.length % 2) body = U.concat([body, new Uint8Array(1)]);
+  var gm = be4(0), rest = [], key = r.layerKey, W8 = function (n) { return big ? be8(n) : be4(n); }, lmB;
+  if (opts.keepRest && r.gmask && key) { gm = b.subarray(r.gmask[0], r.gmask[1]); (r.tblocks || []).forEach(function (bk) { if (!bk.cut && bk.key !== 'Lr16' && bk.key !== 'Lr32' && bk.key !== 'Layr') rest.push(b.subarray(bk.bs, bk.nx || bk.be)); }); }
+  else if (opts.keepRest && !key && r.liDeclEnd && r.lmEnd >= r.liDeclEnd) rest.push(b.subarray(r.liDeclEnd, r.lmEnd));
+  if (key) { var bkLen = body.length, bk2 = U.concat([U.ascii('8BIM'), U.ascii(key), W8(bkLen), body, new Uint8Array((4 - bkLen % 4) % 4)]); lmB = U.concat([W8(0), gm, bk2].concat(rest)); }
+  else { lmB = U.concat([W8(body.length), body].concat(rest.length ? rest : [gm])); }
+  parts.push(W8(lmB.length), lmB);
+  // ảnh gộp
+  var mergedB, how;
+  if (opts.useOrig && r.merged && r.merged.ok && r.merged.need !== undefined && r.merged.comp <= 1) { mergedB = U.copy(b.subarray(r.merged.pos, r.merged.dataStart + r.merged.need)); how = 'orig'; if (r.merged.pos !== r.imgStart) how = 'orig'; }
+  else if (comp) { mergedB = psdMergedBytes(comp.planes, r.w, r.h, depth, big); how = 'layers'; }
+  else { var blank = []; for (i = 0; i < chOut; i++) blank.push(new (depth === 16 ? Uint16Array : Uint8Array)(1)); mergedB = null; how = 'blank'; }
+  if (how === 'blank') { // ảnh gộp trắng (chỉ khi không dựng được): RLE của hàng toàn 255
+    var rb = rowBytes(r.w, depth), row = packRow(new Uint8Array(rb).fill(255)), nrows = r.h * chOut, tbl = new Uint8Array(nrows * (big ? 4 : 2)), rows = [];
+    for (i = 0; i < nrows; i++) { if (big) U.wbe32(tbl, i * 4, row.length); else { tbl[i * 2] = row.length >> 8; tbl[i * 2 + 1] = row.length & 255; } rows.push(row); }
+    mergedB = U.concat([be2(1), tbl].concat(rows));
+  }
+  parts.push(mergedB);
+  return { bytes: U.concat(parts), nKeep: nKeep, total: cnt, how: how, dropRes: dropRes };
+}
+
+function layerDesc(l, r) {
+  var chs = l.chans.map(function (c) { return c.id; }).join(','), cp = {}; l.chans.forEach(function (c) { if (c.comp !== undefined) cp[({ 0: 'RAW', 1: 'RLE', 2: 'ZIP', 3: 'ZIP+dự đoán' })[c.comp] || c.comp] = 1; });
+  var kind = l.lsct === 3 ? 'điểm kết thúc nhóm' : l.lsct === 1 || l.lsct === 2 ? 'nhóm' : '';
+  return (l.i + 1) + '. "' + l.name + '"' + (kind ? ' [' + kind + ']' : '') + ' ' + (l.w > 0 && l.h > 0 ? l.w + '×' + l.h + ' tại (' + l.left + ',' + l.top + ')' : 'rỗng') + ', kênh [' + chs + '] ' + Object.keys(cp).join('/') + ', ' + (PSD_BLEND[l.blend] || l.blend) + ' ' + Math.round(l.op * 100 / 255) + '%' + (l.vis ? '' : ', ẨN') + (l.mask ? ', có mặt nạ' : '') + (l.status === 'tron' ? '' : ' → ' + (l.status === 'cut' ? 'BỊ CẮT' : l.status === 'mat' ? 'MẤT' : 'HỎNG') + (l.why ? ' (' + l.why + ')' : '') + (l.partRows ? ', cứu được ' + l.partRows + '/' + l.h + ' hàng trên cùng' : ''));
+}
+
 KP.formats.psd = {
   analyze: function (b, ctx) {
     var r = psdParse(b); ctx.psd = r;
-    if (r.ver !== 1 && r.ver !== 2) { ctx.add('loi', 'psd-ver', 'Số phiên bản PSD sai (' + r.ver + ')'); return; }
+    if (!r.w || !r.h) { if (r.hdrVer !== 1 && r.hdrVer !== 2) { ctx.add('loi', 'psd-ver', 'Số phiên bản PSD sai (' + r.hdrVer + ')'); return; } }
+    if (r.hdrVer !== 1 && r.hdrVer !== 2 && !r.verFix) { ctx.add('loi', 'psd-ver', 'Số phiên bản PSD sai (' + r.hdrVer + ')'); return; }
     if (!r.w || !r.h || r.w > 300000 || r.h > 300000 || r.ch < 1 || r.ch > 56 || [1, 8, 16, 32].indexOf(r.depth) < 0) { ctx.add('loi', 'psd-hdr', 'Thông số đầu PSD vô lý (' + r.w + '×' + r.h + ', ' + r.ch + ' kênh, ' + r.depth + ' bit)', 'Đầu file bị ghi đè.'); return; }
+    if (r.ver === 1 && (r.w > 30000 || r.h > 30000)) ctx.add('loi', 'psd-hdr', 'Kích thước ' + r.w + '×' + r.h + ' vượt giới hạn PSD (30000), có thể là PSB bị ghi sai số phiên bản');
+    if (r.verFix) ctx.add('loi', 'psd-ver', 'Số phiên bản ở đầu file (' + r.hdrVer + ') không khớp cấu trúc: file thật là ' + (r.ver === 2 ? 'PSB (độ dài 8 byte)' : 'PSD (độ dài 4 byte)'), 'Chỉ cần sửa 2 byte phiên bản; các khối sau đọc được khi dùng đúng phiên bản.');
     ctx.add('ok', 'psd-hdr', (r.ver === 2 ? 'PSB' : 'PSD') + ' ' + r.w + '×' + r.h + ', ' + (MODES[r.mode] || 'mode ' + r.mode) + ', ' + r.depth + ' bit, ' + r.ch + ' kênh');
-    r.errs.forEach(function (e) { ctx.add('loi', 'psd-cut', e, r.cut === 'lm' ? 'Các layer nằm ở đây: file bị cắt cụt khi lưu nên LAYER mất/thiếu. Không dựng lại được layer từ phần còn lại.' : 'Phần ảnh gộp (xem trước đầy đủ) không còn để trích.'); });
-    if (!r.errs.length) ctx.add('ok', 'psd-cau-truc', 'Các mục (màu, resources, layer, ảnh gộp) khớp độ dài file');
+    // khối: Color Mode Data
+    if (r.cut === 'cm') ctx.add('loi', 'psd-cut', 'Color Mode Data: cụt (vượt file)', 'File bị cắt rất sớm; từ đây không còn dữ liệu nào.');
+    else if (r.cmLen !== undefined) ctx.add(r.mode === 2 && r.cmLen !== 768 ? 'loi' : 'ok', 'psd-cm', 'Color Mode Data: nguyên vẹn (' + r.cmLen + ' byte' + (r.mode === 2 ? ', bảng màu Indexed' : '') + ')');
+    // Image resources
+    if (r.cut === 'ir') ctx.add('loi', 'psd-cut', 'Image Resources: cụt (mục dài hơn phần file còn lại)', 'Các layer nằm sau mục này nên không còn.');
+    else if (r.res) { var ids = r.res.map(function (x) { return x.id; }); ctx.add(r.resBad ? 'loi' : 'ok', 'psd-res', 'Image Resources: ' + (r.resBad ? 'có mục hỏng/cụt, đọc được ' : '') + r.res.length + ' mục (id ' + ids.join(', ') + ')', r.resBad ? 'Cấu trúc resources lệch ở byte ' + r.resEnd + '.' : ''); }
+    // Layer and mask
+    var lay = r.lay;
+    if (lay && lay.count) {
+      var n = lay.layers.length, good = lay.nGood, list = lay.layers.map(function (l) { return layerDesc(l, r); });
+      if (lay.neg) list.unshift('(số layer âm: ảnh gộp có kênh trong suốt)');
+      var detail = list.slice(0, 60).join('\n') + (list.length > 60 ? '\n… (' + (list.length - 60) + ' layer nữa)' : '');
+      var allOk = good === lay.count && lay.recsOk && lay.dataComplete;
+      if (allOk) ctx.add('ok', 'psd-layer', 'Layer: ' + lay.count + ' layer, tất cả đọc trọn' + (r.layerKey ? ' (trong khối ' + r.layerKey + ')' : ''), detail);
+      else ctx.add('loi', 'psd-layer', 'Layer: đọc trọn ' + good + '/' + lay.count + ' layer' + (lay.bad ? ' (' + lay.bad + ')' : ''), 'Layer nằm cuối (trên cùng) mất trước. ' + (n < lay.count ? 'Chỉ còn tên/hộp bao của ' + n + ' layer.' : '') + '\n' + detail);
+    } else if (r.lmLen === 0 || (lay && !lay.count)) ctx.add('info', 'psd-layer', 'Không có layer (ảnh phẳng, hoặc layer đã mất)');
+    if (r.lenBad === 'li') ctx.add('loi', 'psd-len', 'Độ dài khối Layer Info ghi ' + U.fmtSize(r.liDeclEnd - r.liStart) + ' nhưng dữ liệu layer thực dài ' + U.fmtSize(r.lay.dataEnd - r.liStart), 'Độ dài khối bị ghi sai: Photoshop sẽ đọc lệch và báo lỗi.');
+    if (r.lenBad === 'li0') ctx.add('loi', 'psd-len', 'Độ dài khối Layer Info ghi 0 nhưng sau đó còn ' + r.lay.count + ' layer nguyên vẹn', 'Photoshop sẽ coi file không có layer và bỏ qua toàn bộ layer. Công cụ ghi lại độ dài đúng.');
+    if (r.lenBad === 'lm') ctx.add('loi', 'psd-len', 'Độ dài mục Layer and Mask Info ghi sai (ảnh gộp thật bắt đầu ở byte ' + r.imgStart + ')', 'Khối đọc đúng sẽ nằm ở vị trí khác với độ dài ghi trong file.');
+    r.errs.forEach(function (e) { ctx.add('loi', 'psd-cut', e, r.cut === 'lm' ? (r.lay && r.lay.layers.length ? 'File bị cắt khi lưu; công cụ đọc được ' + r.lay.nGood + ' layer trọn vẹn và sẽ dựng lại PSD từ chúng.' : 'Các layer nằm ở đây: file bị cắt cụt khi lưu nên LAYER mất/thiếu.') : 'Phần ảnh gộp (xem trước đầy đủ) không còn để trích.'); });
+    if (!r.errs.length && !r.lenBad && !r.verFix && !(lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete))) ctx.add('ok', 'psd-cau-truc', 'Các mục (màu, resources, layer, ảnh gộp) khớp độ dài file');
+    if (r.merged && r.merged.ok) ctx.add('ok', 'psd-gop', 'Ảnh gộp (Image Data): nguyên vẹn, ' + ({ 0: 'RAW', 1: 'RLE', 2: 'ZIP', 3: 'ZIP+dự đoán' }[r.merged.comp]));
     var tz = U.zeroRun(b, true); if (tz > 1024) ctx.add('loi', 'psd-0', 'Đuôi ' + U.fmtSize(tz) + ' toàn số 0: lưu bị gián đoạn', 'Photoshop thường chỉ báo "ảnh gộp không hợp lệ"; thử mở bằng Photoshop mới hơn hoặc Affinity/GIMP/Paint.NET để lấy layer.');
-    r.thumb = psdThumb(b, r); if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)');
+    if (r.thumb) ctx.add('ok', 'psd-tn', 'Còn ảnh thu nhỏ nhúng (thumbnail)');
     if (r.mode !== 3 && r.mode !== 1 && r.mode !== 4) ctx.add('info', 'psd-mode', 'Chế độ màu ' + (MODES[r.mode] || r.mode) + ': công cụ chưa trích được ảnh gộp, dùng thumbnail');
     if (r.depth === 32) ctx.add('info', 'psd-32', 'Ảnh 32 bit/kênh: chưa trích ảnh gộp, dùng thumbnail');
     ctx.meta.chiDoc = !!r.cut;
   },
   repair: function (b, ctx, out) {
-    var r = ctx.psd; if (!r || !r.w || (r.ver !== 1 && r.ver !== 2) || [1, 8, 16, 32].indexOf(r.depth) < 0) return; var acts = [];
-    if (!r.cut && !(U.zeroRun(b, true) > 1024)) return;
-    if (!r.cut || r.cut === 'lm' && false) { }
-    if (r.dataStart && !r.cut) { var c = psdComposite(b, r); if (c) { out.push({ name: U.stem(ctx.name) + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) trích từ PSD, không có layer', tin: 75 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + (r.comp ? 'RLE' : 'thô') + ') ra PNG; layer không dựng lại được.'); } }
-    if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6) {
-      var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
-      if (okRows === 0 && chn === 3) { var g0 = Math.min(r.h, Math.floor((b.length - r.dataStart) / r.w)); if (g0 > 0) { out.push({ name: U.stem(ctx.name) + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, g0, 1, U.copy(b.subarray(r.dataStart, r.dataStart + r.w * g0))), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + g0 + '/' + r.h + ' hàng, hiện thành ảnh xám', tin: Math.round(10 + 25 * g0 / r.h) }); acts.push('PSD thô bị cắt sớm: chỉ cứu được kênh đỏ (ảnh xám).'); } }
-      if (okRows > 0) { var px0 = new Uint8Array(r.w * okRows * chn); for (var k0 = 0, np0 = r.w * okRows; k0 < np0; k0++) for (var c0 = 0; c0 < chn; c0++) px0[k0 * chn + c0] = b[r.dataStart + c0 * ps0 + k0]; out.push({ name: U.stem(ctx.name) + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, okRows, chn, px0), mota: 'Ảnh gộp PSD còn ' + okRows + '/' + r.h + ' hàng (phần cuối file bị mất), không có layer', tin: Math.round(30 + 60 * okRows / r.h) }); acts.push('PSD thô bị cắt đuôi: giải ảnh gộp được ' + okRows + '/' + r.h + ' hàng đủ cả kênh màu ra PNG.'); }
+    var r = ctx.psd; if (!r || !r.w || [1, 2].indexOf(r.ver) < 0 || [1, 8, 16, 32].indexOf(r.depth) < 0 || r.w > 300000 || r.h > 300000) return; var acts = [], big = r.ver === 2, lay = r.lay, stem = U.stem(ctx.name), notes = [];
+    var tailZero = U.zeroRun(b, true) > 1024, layerBad = lay && lay.count && !(lay.nGood === lay.count && lay.recsOk && lay.dataComplete), structBad = !!(r.cut || r.lenBad || r.verFix || layerBad || r.errs.length);
+    if (!structBad && !tailZero) return;
+    var mergedOk = r.merged && r.merged.ok && !r.cut, ext = big ? '.psb' : '.psd';
+    // (1) ảnh gộp có sẵn nguyên vẹn
+    if (mergedOk) { var c = psdComposite(b, r); if (c) { out.push({ name: stem + '.anh-gop.png', bytes: KP.png.encode(c.w, c.h, c.ch, c.px), mota: 'Ảnh gộp (flatten) đọc nguyên từ file, không có layer', tin: 90 }); acts.push('Giải mã ảnh gộp ' + r.w + '×' + r.h + ' (' + ({ 0: 'thô', 1: 'RLE', 2: 'ZIP', 3: 'ZIP' }[r.merged.comp]) + ') ra PNG để xem; PNG này không có layer.'); } }
+    // (2) layer đọc được → dựng lại PSD hợp lệ
+    var psdDone = false;
+    if (lay && lay.count && lay.layers.length) {
+      var good = lay.nGood, total = lay.count, comp = null, canComp = (r.mode === 3 || r.mode === 1) && (r.depth === 8 || r.depth === 16);
+      if ((good > 0 || lay.layers.some(function (l) { return l.partRows; })) && canComp) { try { comp = psdCompose(b, r, lay); } catch (e) { comp = null; } }
+      var useOrig = mergedOk && r.merged.comp <= 1 && !r.cut, keepRest = !r.cut && !r.lenBad && !layerBad;
+      var anyPart = lay.layers.some(function (l) { return l.partRows; });
+      if (good > 0 || useOrig || anyPart) {
+        var rb2 = null; try { rb2 = psdRebuild(b, r, lay, useOrig ? null : comp, { useOrig: useOrig, keepRest: keepRest }); } catch (e2) { acts.push('Dựng lại PSD gặp lỗi: ' + e2.message); }
+        if (rb2) {
+          var salv = r.salvaged || 0, lost = total - good - salv, frac = total ? (good + salv * 0.5) / total : 1, tin;
+          if (rb2.how === 'orig') tin = (lost + salv) ? Math.round(25 + 35 * frac) : 85;
+          else if (rb2.how === 'layers') tin = (lost + salv) ? Math.round(15 + 45 * frac) : (comp && comp.unfaithful ? 55 : 70);
+          else tin = Math.round(15 + 35 * frac);
+          var desc = 'PSD dựng lại: ' + good + '/' + total + ' layer đọc trọn' + (salv ? ', ' + salv + ' layer chỉ cứu được các hàng trên cùng' : '') + (lost ? ', ' + lost + ' layer mất giữ chỗ rỗng "[MẤT]"' : '') + '; ảnh gộp ' + (rb2.how === 'orig' ? 'giữ nguyên từ file' : rb2.how === 'layers' ? 'dựng lại từ các layer' : 'để TRẮNG (không dựng được)');
+          out.push({ name: stem + '.khoi-phuc' + ext, bytes: rb2.bytes, mota: desc, tin: tin });
+          acts.push(desc + '. Độ dài các khối đã ghi lại khớp; ' + (r.verFix ? 'đã sửa số phiên bản về ' + (big ? 'PSB' : 'PSD') + '. ' : '') + (rb2.dropRes ? 'Đã bỏ các resource tên kênh alpha cũ. ' : '') + (keepRest ? '' : 'Các khối phụ sau layer (mặt nạ toàn cục, pattern…) không giữ được. ') + 'Bản này CHƯA mở thử bằng Photoshop thật.');
+          if (lost + salv) acts.push('Layer mất/hỏng (thường nằm cuối danh sách = trên cùng): ' + lay.layers.filter(function (l) { return l.status !== 'tron'; }).map(function (l) { return '"' + l.name + '"' + (l.partRows ? ' (một phần)' : ''); }).join(', ') + '.');
+          if (lay.count > lay.layers.length) acts.push('Còn ' + (lay.count - lay.layers.length) + ' layer nữa chỉ biết số lượng, không còn tên (bản ghi cụt).');
+          psdDone = true; r.rebuilt = rb2.bytes;
+          if (comp && !mergedOk) { out.push({ name: stem + '.anh-gop-dung-lai.png', bytes: KP.png.encode(comp.w, comp.h, comp.ch, comp.px), mota: 'Ảnh phẳng DỰNG LẠI từ ' + good + '/' + total + ' layer (xem nhanh, không phải ảnh gộp gốc)', tin: (lost + salv) ? Math.round(15 + 40 * frac) : (comp.unfaithful ? 50 : 65) }); acts.push('Dựng ảnh phẳng từ ' + good + ' layer đọc trọn' + (salv ? ' + ' + salv + ' layer một phần' : '') + ' (xếp dưới lên trên, nền trắng) ra PNG.'); notes = comp.notes; }
+          else if (!comp && !mergedOk) acts.push('Không dựng được ảnh gộp từ layer (chế độ màu ' + (MODES[r.mode] || r.mode) + ' / ' + r.depth + ' bit chưa hỗ trợ): ảnh gộp trong PSD mới để trắng, Photoshop vẫn mở được các layer.');
+        }
+      }
+      if (notes.length) acts.push('Giới hạn khi dựng ảnh gộp: ' + notes.join('; ') + '.');
+      acts.push('Danh sách layer:\n' + lay.layers.map(function (l) { return layerDesc(l, r); }).join('\n'));
     }
-    if (r.thumb) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e) { ta = null; }
-      if (ta && ta.suckhoe === 'tot') { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD', tin: 60 }); acts.push('Trích thumbnail nhúng.'); }
-      else if (tr) { out.push({ name: U.stem(ctx.name) + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(40, tr.tin || 40) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
-    if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: U.stem(ctx.name) + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
+    // (2b) chỉ sai số phiên bản, không layer
+    if (!psdDone && r.verFix && !r.cut && mergedOk) { var fx = U.copy(b); fx[4] = 0; fx[5] = big ? 2 : 1; out.push({ name: stem + '.khoi-phuc' + ext, bytes: fx, mota: 'Bản sao đã vá số phiên bản ' + (big ? 'PSB' : 'PSD'), tin: 80 }); acts.push('Sửa 2 byte phiên bản ở đầu file cho khớp cấu trúc thật.'); }
+    // (3) ảnh phẳng cụt như bản cũ
+    if (r.cut === 'img' && r.comp === 0 && r.dataStart && r.depth === 8 && (r.mode === 3 || r.mode === 1) && r.ch >= (r.mode === 3 ? 3 : 1) && r.w * r.h <= 120e6 && !(lay && lay.count)) {
+      var chn = r.mode === 3 ? 3 : 1, ps0 = r.w * r.h, okRows = Math.max(0, Math.min(r.h, Math.floor((b.length - r.dataStart - (chn - 1) * ps0) / r.w)));
+      if (okRows === 0 && chn === 3) { var g0 = Math.min(r.h, Math.floor((b.length - r.dataStart) / r.w)); if (g0 > 0) { out.push({ name: stem + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, g0, 1, U.copy(b.subarray(r.dataStart, r.dataStart + r.w * g0))), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + g0 + '/' + r.h + ' hàng, hiện thành ảnh xám', tin: Math.round(10 + 25 * g0 / r.h) }); acts.push('PSD thô bị cắt sớm: chỉ cứu được kênh đỏ (ảnh xám).'); } }
+      if (okRows > 0) { var px0 = new Uint8Array(r.w * okRows * chn); for (var k0 = 0, np0 = r.w * okRows; k0 < np0; k0++) for (var c0 = 0; c0 < chn; c0++) px0[k0 * chn + c0] = b[r.dataStart + c0 * ps0 + k0]; out.push({ name: stem + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, okRows, chn, px0), mota: 'Ảnh gộp PSD còn ' + okRows + '/' + r.h + ' hàng (phần cuối file bị mất), không có layer', tin: Math.round(30 + 60 * okRows / r.h) }); acts.push('PSD thô bị cắt đuôi: giải ảnh gộp được ' + okRows + '/' + r.h + ' hàng đủ cả kênh màu ra PNG.'); }
+    }
+    if (!(lay && lay.count) && r.comp === 1 && (r.cut === 'img' || (r.merged && r.merged.bad))) { var pr = psdMergedRleRows(b, r); if (pr && (pr.rows < r.h || pr.onlyRed)) { if (pr.onlyRed) { out.push({ name: stem + '.chi-kenh-do.png', bytes: KP.png.encode(r.w, pr.rows, 1, pr.px), mota: 'Chỉ còn kênh màu đầu (đỏ) của ' + pr.rows + '/' + r.h + ' hàng, hiện thành ảnh xám (các kênh xanh lá/lam đã mất)', tin: Math.round(10 + 25 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE: chỉ cứu được kênh đỏ (ảnh xám), kênh xanh lá/lam mất.'); } else { out.push({ name: stem + '.anh-gop-con-lai.png', bytes: KP.png.encode(r.w, pr.rows, pr.nc, pr.px), mota: 'Ảnh gộp PSD (RLE) còn ' + pr.rows + '/' + r.h + ' hàng đầu đọc được, không có layer', tin: Math.round(30 + 60 * pr.rows / r.h) }); acts.push('Ảnh gộp RLE hỏng/cụt: giải được ' + pr.rows + '/' + r.h + ' hàng đầu đủ cả kênh màu ra PNG.'); } } }
+    // (4) thumbnail nhúng (chất lượng thấp)
+    if (r.thumb && !psdDone || (r.thumb && !mergedOk)) { var tb = U.copy(r.thumb), ta = null, tr = null; try { ta = KP.analyze(tb, 'thu-nho.jpg'); if (ta.suckhoe !== 'tot') { var rr = KP.repair(tb, 'thu-nho.jpg', ta); tr = rr && rr[0]; } } catch (e3) { ta = null; }
+      if (ta && ta.suckhoe === 'tot') { out.push({ name: stem + '.thu-nho.jpg', bytes: tb, mota: 'Ảnh thu nhỏ nhúng trong PSD (độ phân giải thấp, chỉ để nhận diện)', tin: 40 }); acts.push('Trích thumbnail nhúng (thấp, thường ≤ 256 px).'); }
+      else if (tr) { out.push({ name: stem + '.thu-nho.jpg', bytes: tr.bytes, mota: 'Ảnh thu nhỏ nhúng trong PSD (đã sửa phần hỏng)', tin: Math.min(30, tr.tin || 30) }); acts.push('Thumbnail nhúng bị hỏng, đã sửa lại phần đọc được.'); } }
+    if (!out.length && r.cut) { var cs = KP.carveJpegs(b, 2, 1); if (cs.length) { out.push({ name: stem + '.anh-nhung.jpg', bytes: cs[0].bytes, mota: 'Ảnh JPEG nhúng lớn nhất', tin: 45 }); acts.push('Tìm thấy ảnh JPEG nhúng và lấy ra.'); } }
     if (out.length) { out.actions = (out.actions || []).concat(acts); out.partial = true; }
+    else if (lay && lay.layers && lay.layers.length) { out.actions = (out.actions || []).concat(['Không dựng lại được file; danh sách layer còn đọc được:\n' + lay.layers.map(function (l) { return layerDesc(l, r); }).join('\n')]); }
   }
 };
 
@@ -2356,7 +4036,11 @@ var NHOM = [
     return ['SketchUp: file "' + stem + '.skb" cùng thư mục (đổi đuôi thành .skp), là bản sao lưu tự động của SketchUp.',
       'SketchUp: thư mục AutoSave (file AutoSave_*.skp) trong thư mục dữ liệu SketchUp của máy (%LocalAppData%\\SketchUp).'];
   } },
-  { duoi: ['rvt', 'rfa'], goiY: function (ten, stem, duoi) {
+  { duoi: ['drs', 'd5a', 'd5s'], goiY: function () {
+    return ['D5: phải khôi phục NGUYÊN THƯ MỤC dự án chứa file .drs (kèm thư mục con), không chỉ riêng file .drs.',
+      'D5: Welcome → Recent → chuột phải dự án → "View history version"; Auto Save giữ 3 bản gần nhất (cần đã Save tay ít nhất một lần).'];
+  } },
+  { duoi: ['rvt', 'rfa', 'rte', 'rft'], goiY: function (ten, stem, duoi) {
     return ['Revit: thư mục "Backup" cùng thư mục file, chứa "' + stem + '.0001.' + duoi + '" (số tăng dần 0002, 0003… là bản lưu sau hơn).',
       'Revit: nếu là file worksharing thì bản trung tâm (Central) nằm trên máy chủ; thử Audit khi mở.'];
   } },
@@ -2548,8 +4232,10 @@ var KP = root.KP, U = KP.util;
 KP.CATS = [
   { id: 'anh', ten: 'Ảnh', loai: ['jpg', 'png', 'gif', 'bmp', 'tif', 'webp', 'heic', 'raw'] },
   { id: 'tailieu', ten: 'Tài liệu (PDF, Office)', loai: ['pdf', 'docx', 'xlsx', 'pptx', 'ole', 'rtf', 'txt', 'xml', 'ifc'] },
-  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp', 'r3dm', 'ifc'] },
+  { id: 'cad', ten: 'CAD, BIM, mô hình', loai: ['dwg', 'dxf', 'rvt', 'skp', 'r3dm', 'ifc', 'd5'] },
   { id: 'thietke', ten: 'Thiết kế (Photoshop)', loai: ['psd'] },
+  { id: 'in3d', ten: 'In 3D (STL, OBJ, 3MF, G-code)', loai: ['stl', 'obj', 'mtl', '3mf', 'gcode'] },
+  { id: 'map', ten: 'Map vật liệu (EXR, HDR, TGA, DDS)', loai: ['exr', 'hdr', 'tga', 'dds'] },
   { id: 'luutru', ten: 'Lưu trữ, nén', loai: ['zip', 'z7', 'rar', 'gz'] },
   { id: 'media', ten: 'Video, âm thanh', loai: ['mp4', 'mp3'] },
   { id: 'rong', ten: 'Rỗng / toàn số 0', loai: ['zero'] },

@@ -19,6 +19,7 @@ var TYPES = KP.types = {
   zip:  { nhan: 'ZIP / gói nén', ext: ['zip', 'rbz', '3mf', 'kmz', 'odt', 'ods', 'odp', 'jar', 'epub', 'apk', 'vsix', 'skp_zip'], nhom: 'zip' },
   ole:  { nhan: 'Tài liệu OLE (DOC/XLS/PPT cũ)', ext: ['doc', 'xls', 'ppt', 'msg', 'pub', 'vsd', 'mpp', 'dot', 'xlt', 'pps'], nhom: 'ole' },
   rvt:  { nhan: 'Revit (RVT/RFA/RTE/RFT)', ext: ['rvt', 'rfa', 'rte', 'rft'], nhom: 'ole' },
+  d5:   { nhan: 'D5 Render (.drs/.d5a)', ext: ['drs', 'd5a', 'd5s'], nhom: 'd5' },
   dwg:  { nhan: 'AutoCAD (DWG)', ext: ['dwg'], nhom: 'cad' },
   dxf:  { nhan: 'AutoCAD (DXF)', ext: ['dxf'], nhom: 'cad' },
   skp:  { nhan: 'SketchUp (SKP)', ext: ['skp', 'skb'], nhom: 'skp' },
@@ -54,6 +55,8 @@ KP.detect = function (b, name) {
   if (!b.length) return r('zero', 'File 0 byte');
   if (U.allSame(b.subarray(0, Math.min(b.length, 1 << 16))) && b[0] === 0 && U.zeroRun(b, true) > b.length / 2) return r('zero', 'Toàn số 0 (dữ liệu bị xóa/sạch)');
   var h = b, m;
+  // D5 Render: định dạng không công bố nên nhận theo đuôi, trừ khi nội dung rõ là loại khác (ảnh, PDF, OLE, PSD)
+  if (TYPES.d5.ext.indexOf(ext) >= 0 && !(U.startsWith(b, [0xFF, 0xD8, 0xFF]) || U.startsWith(b, [0x89, 0x50, 0x4E, 0x47]) || U.startsWith(b, U.ascii('%PDF-')) || U.startsWith(b, U.ascii('8BPS')) || U.startsWith(b, [0xD0, 0xCF, 0x11, 0xE0]))) return r('d5', 'đoán theo đuôi .' + ext, false);
   // tìm %PDF- trong 1 KB đầu (có rác phía trước)
   if (U.startsWith(h, [0x25, 0x50, 0x44, 0x46, 0x2D])) return r('pdf');
   if (U.startsWith(h, [0xFF, 0xD8, 0xFF])) return r('jpg');
@@ -130,5 +133,31 @@ KP.duoiDung = function (det, ext) {
   if (d === 'xml') return ext || 'xml';
   if (d === 'zip') return ext || 'zip';
   var t = TYPES[d]; return t && t.ext.length ? t.ext[0] : '';
+};
+/* ===== THÊM (in 3D + map vật liệu): chỉ xen vào khi nhận diện cũ ra "unknown"/"txt" (riêng 3MF: "zip"). ===== */
+[['stl', 'STL (in 3D)', ['stl']], ['obj', 'OBJ (mô hình 3D)', ['obj'], 'text'], ['mtl', 'MTL (vật liệu OBJ)', ['mtl'], 'text'],
+ ['gcode', 'G-code (máy in 3D/CNC)', ['gcode', 'gco', 'gc'], 'text'], ['3mf', '3MF (in 3D)', ['3mf'], 'zip'],
+ ['exr', 'Map EXR', ['exr']], ['hdr', 'Map HDR (Radiance)', ['hdr', 'pic']], ['tga', 'Map TGA', ['tga', 'icb', 'vda', 'vst']], ['dds', 'Map DDS', ['dds']]
+].forEach(function (x) { TYPES[x[0]] = { nhan: x[1], ext: x[2], nhom: x[3] || x[0] }; });
+var detectCu = KP.detect;
+KP.detect = function (b, name) {
+  var d = detectCu(b, name), ext = U.extOf(name), id = null;
+  var r = function (i) { var t = TYPES[i]; return { id: i, nhan: t.nhan, nhom: t.nhom, chiTiet: '', chacChan: true }; };
+  if (d.id === 'zip') {
+    if (ext === '3mf' || (KP.zipNames && KP.zipNames(b).some(function (n) { return /^3D\/[^\/]+\.model$/i.test(n); }))) return r('3mf');
+    return d;
+  }
+  if (d.id !== 'unknown' && d.id !== 'txt') return d;
+  if (U.startsWith(b, [0x76, 0x2F, 0x31, 0x01])) id = 'exr';
+  else if (/^#\?(RADIANCE|RGBE)/.test(U.str(b, 0, 10))) id = 'hdr';
+  else if (U.str(b, 0, 4) === 'DDS ' && U.u32(b, 4) === 124) id = 'dds';
+  else if (ext === 'stl') id = 'stl';
+  else if (ext === 'obj') id = 'obj';
+  else if (ext === 'mtl') id = 'mtl';
+  else if (ext === 'gcode' || ext === 'gco' || ext === 'gc') id = 'gcode';
+  else if ((b.length > 26 && U.str(b, b.length - 18, 17) === 'TRUEVISION-XFILE.') || (TYPES.tga.ext.indexOf(ext) >= 0 && KP.tgaHead && KP.tgaHead(b))) id = 'tga';
+  else if (/^\s*solid\b[\s\S]*facet\s+normal/.test(U.str(b, 0, 2048))) id = 'stl';
+  else if (d.id === 'unknown' && b.length >= 134 && (b.length - 84) % 50 === 0 && U.u32(b, 80) === (b.length - 84) / 50) id = 'stl';
+  return id ? r(id) : d;
 };
 })(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));
