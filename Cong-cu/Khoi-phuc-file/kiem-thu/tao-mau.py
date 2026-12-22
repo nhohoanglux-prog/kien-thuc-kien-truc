@@ -171,3 +171,10 @@ with _zf.ZipFile(f'{out}/ho-so.zip', 'w') as z:
     z.write(f'{out}/anh.jpg', 'anh/anh.jpg', _zf.ZIP_STORED)
     z.write(f'{out}/ban-ve.pdf', 'pdf/ban-ve.pdf', _zf.ZIP_DEFLATED)
     z.write(f'{out}/mat-bang.dxf', 'cad/mat-bang.dxf', _zf.ZIP_DEFLATED)
+
+# ifc (STEP text, kiểu BIM): có tham chiếu chéo giữa các đối tượng
+L = ["ISO-10303-21;", "HEADER;", "FILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');", "FILE_NAME('mau.ifc','2026-12-22T10:00:00',('Tac gia'),('To chuc'),'KP','KP','');", "FILE_SCHEMA(('IFC4'));", "ENDSEC;", "DATA;", "#1=IFCPROJECT('0YvctVUKr0kugbFTf53O9L',#2,'Du an mau',$,$,$,$,$,$);", "#2=IFCOWNERHISTORY($,$,$,$,$,$,$,0);"]
+for i in range(3, 2003):
+    L.append("#%d=IFCWALL('%022d',#2,'Tuong %d',$,$,#%d,$,$,$);" % (i, i, i, max(2, i - 1)))
+L += ["ENDSEC;", "END-ISO-10303-21;"]
+open(f'{out}/mo-hinh.ifc', 'w').write('\n'.join(L) + '\n')

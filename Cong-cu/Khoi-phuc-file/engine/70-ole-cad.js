@@ -123,6 +123,38 @@ KP.formats.dwg = {
   }
 };
 
+
+/* ===== IFC (BIM, STEP text) ===== */
+function ifcParse(b) {
+  var txt = U.latin1(b), di = txt.search(/^DATA;/m), head = di >= 0 ? txt.slice(0, di) : txt, body = di >= 0 ? txt.slice(di + 5) : '';
+  var endData = body.search(/^ENDSEC;/m), data = endData >= 0 ? body.slice(0, endData) : body, closedData = endData >= 0, hasEnd = /END-ISO-10303-21;\s*$/.test(txt);
+  var stm = data.split(/;\s*\n/), partial = '', last = data.replace(/\s+$/, '');
+  if (!/;$/.test(last) && last.length) { partial = stm.pop(); } else if (stm.length && !stm[stm.length - 1].trim()) stm.pop();
+  var ids = {}, ents = []; stm.forEach(function (x) { var m = /^\s*#(\d+)\s*=/.exec(x); if (m) { ids[m[1]] = 1; ents.push({ id: m[1], t: x }); } });
+  return { head: head, hasHead: /FILE_SCHEMA/.test(head), di: di, closedData: closedData, hasEnd: hasEnd, ents: ents, ids: ids, partial: partial, schema: (/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/.exec(head) || [])[1] };
+}
+function dangling(ents, ids) { var n = 0, bad = {}; ents.forEach(function (e) { var body = e.t.replace(/^\s*#\d+\s*=/, ''), re = /#(\d+)/g, m; while ((m = re.exec(body))) if (!ids[m[1]]) { n++; bad[e.id] = 1; } }); return { n: n, bad: bad }; }
+KP.formats.ifc = {
+  analyze: function (b, ctx) {
+    var p = ifcParse(b); ctx.ifc = p; ctx.meta.soDoiTuong = p.ents.length;
+    if (p.schema) ctx.add('ok', 'ifc-schema', 'Lược đồ ' + p.schema + ', ' + p.ents.length + ' đối tượng'); if (!p.hasHead || p.di < 0) ctx.add('loi', 'ifc-dau', 'Thiếu phần HEADER/DATA', 'Phần đầu IFC bị hỏng hoặc đây không phải IFC trọn vẹn.');
+    if (p.partial) ctx.add('loi', 'ifc-cut', 'Đối tượng cuối chưa kết thúc dấu ";"', 'File bị cắt cụt giữa chừng (tải/ghi dở).');
+    if (!p.closedData || !p.hasEnd) ctx.add('loi', 'ifc-cuoi', 'Thiếu ENDSEC; hoặc END-ISO-10303-21; ở cuối', 'Viewer/IfcOpenShell sẽ từ chối. Công cụ cắt phần dở dang và đóng file đúng chuẩn.');
+    var dg = dangling(p.ents, p.ids); if (dg.n) ctx.add('canh-bao', 'ifc-treo', dg.n + ' tham chiếu #n trỏ tới đối tượng không còn', 'Thường do mất đoạn cuối file. Công cụ bỏ các đối tượng bị treo (lặp lại), nên mô hình có thể thiếu một số phần.');
+    if (!p.partial && p.closedData && p.hasEnd && !dg.n) ctx.add('ok', 'ifc-ok', 'Cấu trúc IFC khép kín, không tham chiếu treo');
+    ctx.meta.chiDoc = false;
+  },
+  repair: function (b, ctx, out) {
+    var p = ctx.ifc; if (!p || p.di < 0 || !p.hasHead) return; var dg = dangling(p.ents, p.ids);
+    if (!p.partial && p.closedData && p.hasEnd && !dg.n) return;
+    var ents = p.ents.slice(), ids = {}, i = 0; ents.forEach(function (e) { ids[e.id] = 1; }); var removed = 0;
+    while (i++ < 6) { var d2 = dangling(ents, ids); if (!d2.n) break; ents = ents.filter(function (e) { if (d2.bad[e.id]) { delete ids[e.id]; removed++; return false; } return true; }); }
+    var txt = p.head + 'DATA;\n' + ents.map(function (e) { return e.t.replace(/^\s+/, '') + ';'; }).join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n';
+    out.push({ name: U.stem(ctx.name) + '.khoi-phuc.ifc', bytes: U.utf8(txt), mota: 'IFC đã đóng đúng chuẩn' + (removed ? ', bỏ ' + removed + ' đối tượng tham chiếu treo' : ''), tin: removed ? 55 : 75 });
+    out.actions = (out.actions || []).concat(['Giữ ' + ents.length + ' đối tượng đầy đủ, cắt phần dở dang, đóng ENDSEC;/END-ISO-10303-21;' + (removed ? ', bỏ ' + removed + ' đối tượng có tham chiếu tới phần đã mất' : '') + '.']); out.partial = !!(p.partial || removed);
+  }
+};
+
 /* ===== DXF ===== */
 KP.formats.dxf = {
   analyze: function (b, ctx) {
