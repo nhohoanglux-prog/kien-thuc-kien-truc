@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.47: ca cực khó của phần mềm kiến trúc (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.46: thẻ trình chiếu giá trị quy đổi (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.45: thẻ trình chiếu độ khó và chi phí; đọc ổ có đoạn hỏng (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.44: chữ VNI/TCVN3 trong docx/xlsx/pptx/pdf sang Unicode (đồng bộ từ kho riêng).

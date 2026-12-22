@@ -11,13 +11,13 @@ function cfbOpen(b) {
   var nsect = Math.floor((b.length - 512) / ss), difat = [], i;
   ndif = Math.min(ndif, Math.ceil(nsect / (ss / 4)) + 2); // header hỏng: không cho vòng DIFAT chạy vô hạn
   for (i = 0; i < 109; i++) { var v = U.u32(b, 76 + 4 * i); if (v !== FREE) difat.push(v); }
-  var d = dif0, g = 0; while (d !== ENDC && d !== FREE && g++ < ndif + 2) { var o = 512 + d * ss; if (o + ss > b.length) break; for (i = 0; i < ss / 4 - 1; i++) { var vv = U.u32(b, o + 4 * i); if (vv !== FREE) difat.push(vv); } d = U.u32(b, o + ss - 4); }
+  var d = dif0, g = 0; while (d !== ENDC && d !== FREE && g++ < ndif + 2) { var o = (d + 1) * ss; if (o + ss > b.length) break; for (i = 0; i < ss / 4 - 1; i++) { var vv = U.u32(b, o + 4 * i); if (vv !== FREE) difat.push(vv); } d = U.u32(b, o + ss - 4); }
   var fat = [], badFat = 0;
-  difat.forEach(function (s) { var o = 512 + s * ss; if (o + ss > b.length) { badFat++; return; } for (var k = 0; k < ss / 4; k++) fat.push(U.u32(b, o + 4 * k)); });
+  difat.forEach(function (s) { var o = (s + 1) * ss; if (o + ss > b.length) { badFat++; return; } for (var k = 0; k < ss / 4; k++) fat.push(U.u32(b, o + 4 * k)); });
   var cf = { b: b, ss: ss, ms: ms, fat: fat, nsect: nsect, cutoff: cutoff, badFat: badFat, nfat: nfat, entries: [], errs: [] };
   function chain(start) { var out = [], s = start, n = 0; while (s !== ENDC && s !== FREE && n++ < fat.length + 5) { if (s >= fat.length) { out.broken = true; break; } out.push(s); s = fat[s]; } if (s !== ENDC && !out.broken && n >= fat.length) out.broken = true; return out; }
   cf.chain = chain;
-  function readSectors(list, size) { var parts = [], got = 0; for (var k = 0; k < list.length; k++) { var o = 512 + list[k] * ss; if (o >= b.length) { parts.__cut = true; break; } var e = Math.min(b.length, o + ss); parts.push(b.subarray(o, e)); got += e - o; if (e - o < ss) { parts.__cut = true; break; } } var all = U.concat(parts); all.cut = parts.__cut; return size !== undefined ? all.subarray(0, Math.min(size, all.length)) : all; }
+  function readSectors(list, size) { var parts = [], got = 0; for (var k = 0; k < list.length; k++) { var o = (list[k] + 1) * ss; if (o >= b.length) { parts.__cut = true; break; } var e = Math.min(b.length, o + ss); parts.push(b.subarray(o, e)); got += e - o; if (e - o < ss) { parts.__cut = true; break; } } var all = U.concat(parts); all.cut = parts.__cut; return size !== undefined ? all.subarray(0, Math.min(size, all.length)) : all; }
   cf.readSectors = readSectors;
   // thư mục
   var dch = chain(dir0); if (dch.broken) cf.errs.push('chuỗi sector thư mục bị đứt');

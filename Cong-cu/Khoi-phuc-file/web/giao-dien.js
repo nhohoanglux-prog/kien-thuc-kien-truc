@@ -179,6 +179,17 @@ KP.mountUI = function (el, opts) {
             if (more && r.cut && r.offset + r.length >= b.length - 8) return f.slice(go, Math.min(f.size, go + 192 * 1048576)).arrayBuffer().then(function (x2) { var r2 = KP.carve(new Uint8Array(x2), { minKB: 1, max: 4 }).filter(function (q) { return q.offset === 0; })[0]; if (r2) r = r2; });
           }).then(function () { addItem(r, go); });
         });
+        if (KP.ghepManh) p = p.then(function () { // ghép file phân mảnh (chỉ nhận khi tổng kiểm đúng), chạy từng phần 50 ms
+          var v = KP.ghepManh.taoViec(b);
+          status.textContent = 'Đang thử ghép file bị phân mảnh…';
+          return new Promise(function (xong) { (function lat() { if (st.stop || v.buoc(50)) return xong(); setTimeout(lat, 0); })(); }).then(function () {
+            v.ketQua.forEach(function (r) {
+              if (r.offset >= CH && off + CH < f.size) return; // cửa sổ sau sẽ lo
+              var manh = r.ghepManh.map(function (m) { return [off + m[0], off + m[0] + m[1]]; }), x = KP.carveExtract(b, r); found++;
+              st.items.push({ id: st.nid++, name: 'ghep-manh-' + ('00000' + found).slice(-5) + '@' + (off + r.offset).toString(16) + '.' + x.name.split('.').pop(), size: r.length, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all(manh.map(function (m) { return f.slice(m[0], m[1]).arrayBuffer(); })).then(function (a) { return U.concat(a.map(function (y) { return new Uint8Array(y); })); }); } });
+            });
+          });
+        });
         return p;
       }).then(function () {
         off += CH; showProg(Math.min(1, off / f.size), 'Đã quét ' + U.fmtSize(Math.min(off, f.size)) + ' / ' + U.fmtSize(f.size) + ' – tìm thấy ' + found + ' file'); st.tong = st.items.length; setTimeout(step, 0);

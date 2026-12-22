@@ -80,7 +80,7 @@ function moOle(b) {
       var d = null; if (cf && !sot) { try { d = cf.read(e); } catch (x) { d = null; } }
       var cut = !d || !!d.cut || d.length < e.size;
       if (cut && e.size >= 4096 && e.start < 0x1000000) { // chuỗi FAT đứt: giả định luồng nằm liền nhau
-        var at = 512 + e.start * ss, lt = at < b.length ? b.subarray(at, Math.min(b.length, at + e.size)) : null;
+        var at = (e.start + 1) * ss, lt = at < b.length ? b.subarray(at, Math.min(b.length, at + e.size)) : null;
         if (lt && (!d || lt.length > d.length)) return { b: lt, size: e.size, cut: lt.length < e.size, doan: true };
       }
       return d && d.length ? { b: d, size: e.size, cut: cut } : null;
