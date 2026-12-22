@@ -8,6 +8,8 @@ WINDOWS (chính)
 2. Bấm đôi KhoiPhucFile.bat. Cửa sổ app mở ra (dùng Edge/Chrome có sẵn, không cài gì vào máy).
    - Windows có thể hỏi "SmartScreen": chọn More info > Run anyway (file .bat do chính bạn tải).
    - File .bat dùng "-ExecutionPolicy Bypass" CHỈ cho lần chạy này (không đổi cài đặt máy).
+BIỂU TƯỢNG: sau lần mở đầu, trên Desktop có "Recover File - Nho Phuc", bấm đôi là mở (không hiện cửa sổ đen).
+   Đổi hình nền: bỏ ảnh tên hinh-nen.jpg (hoặc .png) vào thư mục app rồi mở lại.
 3. Thả file hoặc cả thư mục vào khung. Xem chẩn đoán, bấm vào file để xem trước/hex/báo cáo,
    chọn file rồi "Lưu vào thư mục" (nên chọn thư mục KHÁC ổ đang hỏng).
 4. Ổ đã format / file đã xóa: nút "Ổ đã format / file đã xóa" (nạp ảnh ổ .img), hoặc trong app Windows

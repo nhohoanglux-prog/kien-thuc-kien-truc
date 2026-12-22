@@ -1,17 +1,22 @@
 {
  "ten": "Recover File vạn năng – Nho Phúc",
- "phienBan": "0.2.52",
+ "phienBan": "0.2.53",
  "ngay": "2026-12-22",
  "files": [
   {
    "duongDan": "dist/khoiphuc.bundle.js",
-   "sha256": "101c148e5d250cf646c3c0b02265bfee74cd60e795bacd5802b266314e0c4f16",
-   "bytes": 679376
+   "sha256": "e5d5d36e3f559b5f91a1c8cf40b3ac6ac50963864dfbc182ee6e067918778ff5",
+   "bytes": 680242
   },
   {
    "duongDan": "dist/index.html",
-   "sha256": "683dd0f855ba64aa5cc9719e85e1baff86c57b82bc0724b2a20f72f9e5c84514",
-   "bytes": 1299
+   "sha256": "da5ce074728a7ba865e8aede5209748df65e1df569fc340d7eb383a1f3f00a45",
+   "bytes": 13007
+  },
+  {
+   "duongDan": "dist/app.ico",
+   "sha256": "770c7cb38b2cde5dcd1c7dd74f46a95952618a4345443f318ab4e571c4fbc9f0",
+   "bytes": 24707
   },
   {
    "duongDan": "windows/KhoiPhucFile.bat",
@@ -25,8 +30,8 @@
   },
   {
    "duongDan": "windows/launcher.ps1",
-   "sha256": "50e227e16113061ff3ebb2bba794d63035149e4a27789abdb1dc34c4ad9b0ce9",
-   "bytes": 15959
+   "sha256": "d33ee007bbb3f81abc60286990f005ac28d393e41ae2f65df9b5af602d2c95af",
+   "bytes": 18179
   },
   {
    "duongDan": "mac/KhoiPhucFile.command",
@@ -35,8 +40,8 @@
   },
   {
    "duongDan": "HUONG-DAN.txt",
-   "sha256": "b5dcd45275a5e5be847b0456bf171bdfed6a39a6a9acb2adffb9ba70a7c9a37d",
-   "bytes": 3549
+   "sha256": "453738ec26165ac8ca76bf65f1340213085263034f18c1334c16a5d05c582594",
+   "bytes": 3792
   }
  ]
 }

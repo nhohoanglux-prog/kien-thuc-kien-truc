@@ -1,12 +1,12 @@
-/* Recover File vạn năng – Nho Phúc v0.2.52 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Recover File vạn năng – Nho Phúc v0.2.53 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Recover File vạn năng – Nho Phúc – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.52';
+KP.VERSION = '0.2.53';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '00:53 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '00:58 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -6758,6 +6758,7 @@ var CSS = /* chặn CSS của trang chứa (vd. trang Kiến thức kiến trúc
 + '.kp .the .quy{margin-top:10px;border-radius:14px;padding:18px 14px;text-align:center;color:#fff;background:linear-gradient(135deg,#0d2b20,#1f5c46 60%,#8a6a1f);border:1px solid #d9b65a}.kp .the .quy>*{display:block}.kp .the .quy small{letter-spacing:.08em;color:#f1d58a;font-weight:700}.kp .the .quy b{font-size:34px;line-height:1.3;color:#ffe9a8}.kp .the .quy span{font-size:13px;margin-top:2px}.kp .the .quy em{font-size:11.5px;opacity:.75;margin-top:8px}'
 + '.kp .tbl{overflow:auto;max-height:360px}.kp .tbl table{border-collapse:collapse;font-size:12.5px}.kp .tbl td{border:1px solid var(--kline);padding:2px 8px;white-space:nowrap}'
 + '.kp .modal{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}.kp .modal .khung{background:var(--kcard);border-radius:12px;padding:14px;width:min(900px,100%);max-height:90vh;overflow:auto}.kp .modal .dau{display:flex;gap:8px;align-items:center;margin-bottom:8px}.kp .modal .dau b{flex:1;min-width:0;word-break:break-all}'
++ 'div.kp.laapp .drop{background:transparent;border:2px solid transparent;padding:4px 0}div.kp.laapp .drop.on{border-color:var(--kacc);border-style:dashed}div.kp.laapp .kph{font-size:26px}div.kp.laapp .kpo{background:var(--kcard);box-shadow:0 8px 24px rgba(20,60,45,.14)}div.kp.nha .kpo{padding:22px;min-height:230px}div.kp.nha .kpo>b{font-size:18px;margin-bottom:6px}div.kp.nha .kpo .btn{font-size:15px;padding:10px 16px}div.kp.nha>div>.main,div.kp.nha .foot{display:none}div.kp.nha .drop{margin-top:18px}'
 + 'div.kp .drop>.kph{display:block;width:100%;margin:0 0 8px;font-size:18px}div.kp .drop>.kpc{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;width:100%;margin:0;text-align:left}.kp .kpo{border:1px solid var(--kline);border-radius:10px;padding:12px;min-width:0;overflow-wrap:anywhere}.kp .kpo>b{display:block}.kp .drop .kpo p{display:block;margin:4px 0 8px;font-size:13.5px;width:auto}.kp .kpo .btn{margin:0 8px 8px 0}.kp .kpd{display:flex;gap:8px;align-items:center;margin:4px 0}.kp .kpd .btn{margin:0;flex:none}.kp .kpd span{min-width:0}@media(max-width:760px){.kp .bar,.kp .foot,.kp .app.on,.kp .drop{display:block}.kp .bar>*,.kp .foot>*,.kp .app.on>*,.kp .drop>*{display:inline-block;vertical-align:middle;margin:0 8px 8px 0;max-width:100%;box-sizing:border-box}.kp .bar>.seg{display:inline-flex}.kp .bar input[type=search]{display:block;width:100%;margin-right:0}.kp .secbar .note,.kp .foot .note,.kp .drop p{display:block;width:100%;margin-right:0}.kp .foot .sp{display:none}.kp .foot{position:static}.kp .drop{text-align:center}.kp .drop p{margin:6px 0 0}.kp .grid.list .it{flex-wrap:wrap}.kp .grid.list .nm{flex:1 1 calc(100% - 110px);min-width:0;white-space:normal;word-break:break-all}.kp .grid.list .meta{flex:1 1 100%}.kp .grid.list .th{width:48px}}';
 function h(tag, at, ch) { var e = document.createElement(tag); if (at) for (var k in at) { if (k === 'text') e.textContent = at[k]; else if (k === 'html') e.innerHTML = at[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), at[k]); else if (at[k] !== false && at[k] !== null && at[k] !== undefined) e.setAttribute(k, at[k] === true ? '' : at[k]); } (ch || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
 var LABEL = { tot: 'Tốt', nhe: 'Lưu ý', hong: 'Hỏng', 'khong-cuu': 'Khó cứu', cho: 'Đang chờ' };
@@ -6884,7 +6885,7 @@ KP.mountUI = function (el, opts) {
   // ---- cắt tìm file trong ảnh ổ ----
   function diskFirst(f) {
     st.busy = true; st.stop = false; var rd = KP.disk.fileReader(f);
-    diskEl.style.display = 'block'; diskEl.textContent = 'Đang đọc bảng phân vùng và hệ tệp của ' + f.name + '…';
+    diskEl.style.display = 'block'; nha(); diskEl.textContent = 'Đang đọc bảng phân vùng và hệ tệp của ' + f.name + '…';
     KP.disk.survey(rd, f.size, { stop: function () { return st.stop; }, onProg: function (p, m) { showProg(p, m); } }).then(function (rep) {
       var L = ['<b>Phân tích ổ/ảnh ổ (chỉ đọc)</b>', '<ul style="margin:6px 0 0 18px">'].concat(rep.ghi.map(function (x) { return '<li>' + esc(x) + '</li>'; }));
       if (rep.dem) L.push('<li><b>' + rep.dem.tong + ' file còn thấy được tên</b> (' + rep.dem.daXoa + ' đã xóa, ' + rep.dem.conGhi + ' còn trong bảng cũ/đã bị format). Tên đầy đủ có thể mất nếu chỉ còn mục tên ngắn.</li>');
@@ -7321,7 +7322,9 @@ KP.mountUI = function (el, opts) {
     }, function () { });
   }
   function download(name, bytes) { var u = URL.createObjectURL(new Blob([bytes])), a = h('a', { href: u, download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(u); }, 2000); }
-  function render() { renderSide(); renderBar(); renderCuu(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
+  // màn hình chính của app: chưa có file, chưa quét thì chỉ hiện các ô lớn "Bạn bị gì?"
+  function nha() { root.classList.toggle('nha', root.classList.contains('laapp') && !st.items.length && !st.busy && diskEl.style.display === 'none'); }
+  function render() { nha(); renderSide(); renderBar(); renderCuu(); renderList(); renderDetail(); renderFoot(); if (!running && !st.busy) updateStatus(); }
 
   // ---- chế độ app (có máy chủ cục bộ do launcher mở) ----
   function appMode() {
@@ -7329,6 +7332,7 @@ KP.mountUI = function (el, opts) {
     var ctl = new AbortController(); setTimeout(function () { ctl.abort(); }, 800);
     fetch('/api/ping', { signal: ctl.signal }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || !j.app) return; appBar.classList.add('on');
+      root.classList.add('laapp'); document.body.classList.add('kpnen'); nha();
       appBar.appendChild(h('span', { html: '<b>App Windows</b> · phiên bản ' + esc(j.version) }));
       var out = h('span', { 'class': 'note' });
       var TAT = 'Phần chạy nền của app đã tắt (không phải lỗi mạng). Đóng cửa sổ này rồi mở lại app: lúc mở app tự cập nhật.';
