@@ -3,9 +3,25 @@
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.57';
+KP.VERSION = '0.2.58';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '01:11 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '01:45 ngày 23/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+/* Tìm nhiều tên một lúc (cách nhau dấu phẩy): không kể hoa/thường, dấu tiếng Việt, gạch nối. "7950-7965" = khoảng số ảnh.
+   Tên máy ảnh khi xóa bị mất chữ đầu nên từ khóa có số (DSC_7347) còn khớp theo số cuối của tên. Trả null nếu không gõ gì. */
+KP.timTen = function (q) {
+  var bo = function (s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); };
+  var soCuoi = function (s) { var m = s.replace(/\.[a-z0-9]{1,5}$/, '').match(/\d+/g); return m ? +m[m.length - 1] : -1; };
+  var tu = String(q || '').split(/[,;\n]+/).map(function (x) { return bo(x.trim()); }).filter(Boolean);
+  if (!tu.length) return null;
+  return function (ten) {
+    var n = bo(ten.replace(/^(\[[^\]]*\] )+/, '')), goc = n.replace(/^.*\//, ''), lien = n.replace(/[\s_\-]+/g, ''), so = soCuoi(goc);
+    return tu.some(function (t) {
+      var k = /^(\d{2,})\s*-\s*(\d{2,})$/.exec(t); if (k) return so >= +k[1] && so <= +k[2];
+      if (t.split(/[\s_\-]+/).filter(Boolean).every(function (w) { return lien.indexOf(w) >= 0; })) return true;
+      var d = /\d{3,}(?=(\.[a-z0-9]+)?$)/.exec(t); return !!d && so === +d[0];
+    });
+  };
+};
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };

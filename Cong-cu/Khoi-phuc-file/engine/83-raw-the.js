@@ -138,10 +138,40 @@ function bangCum(rd, base, boot) {
   var s = U.u16(boot, 11), spc = boot[13], rsv = U.u16(boot, 14), fsz = U.u16(boot, 22) || U.u32(boot, 36), rootSec = Math.ceil(U.u16(boot, 17) * 32 / s), dataSec = rsv + boot[16] * fsz + rootSec,
     clusters = Math.floor(((U.u16(boot, 19) || U.u32(boot, 32)) - dataSec) / spc), f32 = clusters >= 65525 || !U.u16(boot, 22), w = f32 ? 4 : 2;
   return rd(base + rsv * s, Math.min(fsz * s, (clusters + 2) * w)).then(function (fat) {
-    return { cb: s * spc, heap: base + dataSec * s, dung: function (c) { var o = c * w; return o + w <= fat.length && (f32 ? (U.u32(fat, o) & 0x0FFFFFFF) : U.u16(fat, o)) !== 0; } };
+    return { cb: s * spc, heap: base + dataSec * s, f32: f32, so: clusters, dung: function (c) { var o = c * w; return o + w <= fat.length && (f32 ? (U.u32(fat, o) & 0x0FFFFFFF) : U.u16(fat, o)) !== 0; } };
   });
 }
 var DUOI_KIEM = /\.(cr2|cr3|nef|nrw|arw|dng|raf|orf|rw2|pef|srw|jpe?g)$/i;
+/* Ngày giờ máy ảnh ghi trong đầu file (Exif/TIFF), đổi ra mili giây giờ địa phương */
+function ngayTrong(h) { var m = /((?:19|20)\d\d):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(U.latin1(h)); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; }
+/* FAT32: nhiều máy khi xóa file làm mất NỬA CAO của số cụm đầu, nên vị trí tính ra sai (đúng ở 65536, 131072… cụm sau đó).
+   Thử từng vị trí có thể; chỉ nhận khi đầu file đúng loại VÀ ngày giờ trong ảnh khớp mục thư mục. Video không có ngày: nhận khi cùng nửa cao
+   với file trước trong thư mục, hoặc chỉ có đúng một chỗ hợp lệ. shortcut: vẫn đọc liền khối; file bị phân mảnh thì không khớp được. */
+function timViTri(rd, bc, ents) {
+  if (!bc.f32 || bc.so <= 65536) return Promise.resolve(0);
+  var truoc = {}, dem = 0;
+  return ents.reduce(function (pr, e) {
+    var c0 = (e.off - bc.heap) / bc.cb + 2;
+    if (e.inuse || c0 >= 65536 || !(DUOI_KIEM.test(e.name) || /\.(mov|mp4)$/i.test(e.name))) return pr;
+    return pr.then(function () {
+      var ks = [], top = Math.floor((bc.so + 1 - c0) / 65536), k0 = truoc[e.dirCl], hop = [];
+      for (var k = 0; k <= top; k++) ks.push(k);
+      if (k0 > 0 && k0 <= top) { ks.splice(ks.indexOf(k0), 1); ks.unshift(k0); }
+      function nhan(k) { truoc[e.dirCl] = k; if (k) { e.off += k * 65536 * bc.cb; e.timLai = true; dem++; } }
+      var i = 0; return (function nx() {
+        if (i >= ks.length) { if (hop.length === 1) nhan(hop[0]); return; }
+        var k = ks[i++];
+        return rd(e.off + k * 65536 * bc.cb, 4096).then(function (h) {
+          if (h.length < 16 || !dauFile(h, 0)) return nx();
+          var t = ngayTrong(h);
+          if (t) { if ([e.ctime, e.mtime].some(function (x) { return x && Math.abs(x - t) <= 180000; })) return nhan(k); return nx(); }
+          if (k === k0) return nhan(k);
+          hop.push(k); return nx();
+        });
+      })();
+    });
+  }, Promise.resolve()).then(function () { return dem; });
+}
 function danhDau(rd, rep) {
   var nhom = [];
   rep.ents.forEach(function (e) { if (e.kind !== 'fat' || !e.phan) return; var g = nhom.filter(function (x) { return x.p === e.phan; })[0]; if (!g) nhom.push(g = { p: e.phan, ents: [] }); g.ents.push(e); });
@@ -149,6 +179,8 @@ function danhDau(rd, rep) {
   return nhom.reduce(function (pr, g) {
     return pr.then(function () { return rd(g.p.start, 512); }).then(function (boot) { return bangCum(rd, g.p.start, boot); }).then(function (bc) {
       if (!bc) return;
+      return timViTri(rd, bc, g.ents).then(function (dem) {
+      if (dem) rep.ghi.push('✔ Tìm lại đúng vị trí cho ' + dem + ' file đã xóa (máy đã xóa mất một nửa số thứ tự cụm).');
       var dau = g.ents.map(function (e) { return e.off; }).sort(function (x, y) { return x - y; });
       var conSong = {}; g.ents.forEach(function (e) { if (e.inuse) conSong[e.off + '/' + e.size] = 1; });
       return g.ents.reduce(function (p2, e) {
@@ -168,6 +200,7 @@ function danhDau(rd, rep) {
           })();
         });
       }, Promise.resolve());
+      });
     });
   }, Promise.resolve()).then(function () { if (tong) rep.ghi.push('⚠ ' + tong + ' file đã xóa có dấu hiệu bị ghi đè (xem nhãn trong tên); nội dung đọc liền khối nên có thể hỏng.'); return rep; });
 }
