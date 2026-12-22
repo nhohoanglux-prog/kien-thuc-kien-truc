@@ -1,0 +1,20 @@
+var fs=require('fs');var KP=require('../../cli/nap.js')();
+var dng=fs.readFileSync('/tmp/kp-mau/anh-may.dng'),tif=fs.readFileSync('/tmp/kp-mau/anh.tif'),jpg=fs.readFileSync('/tmp/kp-mau/anh.jpg');
+// RAW giả "thật hơn": IFD0 có JPEG nhúng (273/279) + dải RAW, cỡ 600 KB, đầu CR2
+function mkraw(sz){var b=Buffer.alloc(sz,0x5A);b.write('II*\0',0,'latin1');b.writeUInt32LE(16,4);b.write('CR',8,'latin1');b[10]=2;b[11]=0;b.writeUInt32LE(0,12);
+ var tags=[[256,4,1,4000],[257,4,1,3000],[259,3,1,6],[273,4,1,2000],[279,4,1,sz-2000]];b.writeUInt16LE(tags.length,16);
+ tags.forEach(function(t,k){var o=18+k*12;b.writeUInt16LE(t[0],o);b.writeUInt16LE(t[1],o+2);b.writeUInt32LE(t[2],o+4);b.writeUInt32LE(t[3],o+8)});b.writeUInt32LE(0,18+tags.length*12);
+ jpg.copy(b,2000);return b}
+var raw=mkraw(600000),raw2=mkraw(450000);
+var parts=[Buffer.alloc(5000,0x11),raw,Buffer.alloc(3000,0),dng,Buffer.alloc(4096,7),raw2,Buffer.alloc(100),tif];
+var img=Buffer.concat(parts);var r=KP.carve(new Uint8Array(img),{minKB:0});
+r.forEach(function(x){console.log(x.loai,x.offset,x.length,x.uocLuong?'ước':'chính xác',x.cr2?'cr2':'')});
+// cắt cụt: thẻ chỉ còn 70% file RAW cuối
+var r2=KP.carve(new Uint8Array(img.subarray(0,img.length-2e5)),{minKB:0});console.log('cụt:',r2.map(function(x){return x.loai+':'+x.length+(x.cut?'(cụt)':'')}).join(' '));
+var ex=KP.carveExtract(new Uint8Array(img),r.filter(function(x){return x.loai==='raw'})[0]);console.log(ex.name,ex.bytes.length);
+// CR3 giả: ftyp + moov + mdat
+function box(t,n){var b=Buffer.alloc(n,0x33);b.writeUInt32BE(n,0);b.write(t,4,'latin1');return b}
+var ftyp=box('ftyp',24);ftyp.write('crx ',8,'latin1');
+var cr3=Buffer.concat([ftyp,box('moov',5000),box('mdat',300000)]);
+var im2=Buffer.concat([Buffer.alloc(7777,9),cr3,Buffer.alloc(900,0),Buffer.from('FUJIFILMCCD-RAW 0201'),Buffer.alloc(5000,2),cr3]);
+var q=KP.carve(new Uint8Array(im2),{minKB:0});console.log(q.map(function(x){return x.loai+'@'+x.offset+':'+x.length}).join(' '),'cr3 len',cr3.length);
