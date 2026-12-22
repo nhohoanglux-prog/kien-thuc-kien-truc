@@ -269,6 +269,9 @@ function repairZip(b, ctx, out) {
   if (enc) acts.push('Có ' + enc + ' mục đặt mật khẩu: giữ nguyên, không giải mã.');
   if (lost.length) acts.push('Không cứu được ' + lost.length + ' mục: ' + lost.slice(0, 6).join(', ') + (lost.length > 6 ? '…' : '') + '.');
   var conf = 92; conf -= Math.min(55, lost.length * 6 + partial.length * 8 + rep.length * 4);
+  var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !q.e.usize) return; totB += q.e.usize; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, q.e.usize - (q.data ? q.data.length : 0)); });
+  ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
+  if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
   if (ok && !parts['word/document.xml'] && kind === 'docx') conf = Math.min(conf, 10);
   var nm = U.stem(ctx.name) + '.khoi-phuc.' + (ok ? kind : (U.extOf(ctx.name) === 'skp_zip' ? 'zip' : (KP.types[ctx.det.id] && U.extOf(ctx.name)) || 'zip'));
