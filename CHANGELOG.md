@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: thêm skill thi-cuoc-kien-truc (quy trình chuẩn bị, làm, nộp bài thi kiến trúc).
 - 22.12.2026: Khôi phục file 0.2.41: in 3D, map vật liệu, Revit, D5 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.40: Photoshop và CAD (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.39: giữ đúng cấu trúc thư mục gốc (đồng bộ từ kho riêng).
