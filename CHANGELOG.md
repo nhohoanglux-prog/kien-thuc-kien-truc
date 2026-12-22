@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 22.12.2026: Khôi phục file 0.2.7: ToUnicode PDF + kiểm adler32 (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.6: trích bảng Excel hỏng + kiểm trích chữ (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.5: trích chữ từ Office hỏng (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.4: trích chữ từ PDF hỏng (đồng bộ từ kho riêng).

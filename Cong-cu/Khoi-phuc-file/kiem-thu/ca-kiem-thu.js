@@ -144,6 +144,9 @@ module.exports = function (KP) {
   // ----- PDF nhiều trang (kiểm số trang cứu được) -----
   add('pdf30-lanh', 'ho-so-30-trang.pdf', 'PDF 30 trang lành', function (b) { return b; }, null, { loai: 'pdf', suckhoe: 'tot', coFile: false });
   [30, 60, 90].forEach(function (pc) { add('pdf30-cut-' + pc, 'ho-so-30-trang.pdf', 'PDF 30 trang cắt còn ' + pc + '%', cut(pc / 100), 'pdf', { loai: 'pdf', suckhoe: 'hong', coFile: true }); });
+  add('pdfvn-lanh', 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt (font nhúng) lành', function (b) { return b; }, null, { loai: 'pdf', suckhoe: 'tot', coFile: false });
+  [40, 70].forEach(function (pc) { add('pdfvn-cut-' + pc, 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt cắt còn ' + pc + '%', cut(pc / 100), 'pdf', { loai: 'pdf', suckhoe: 'hong', coFile: true }); });
+  add('pdfvn-giua-0', 'ho-so-tieng-viet.pdf', 'PDF tiếng Việt: 3 KB giữa file ghi 0', zeroRange(12000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
   add('pdf30-giua-0', 'ho-so-30-trang.pdf', 'PDF 30 trang: 3 KB giữa file ghi 0', zeroRange(40000, 3000), 'pdf', { loai: 'pdf', suckhoe: ['hong', 'nhe'], coFile: true });
   add('pdf30-rac-sau', 'ho-so-30-trang.pdf', 'PDF 30 trang: thêm 2000 byte rác phía sau %%EOF', function (b) { var o = new Uint8Array(b.length + 2000); o.set(b); for (var i = 0; i < 2000; i++) o[b.length + i] = (i * 7) & 255; return o; }, 'pdf', { loai: 'pdf', coFile: true });
   add('3dm-lanh', 'mo-hinh.3dm', 'Rhino 3DM (giả) lành', function (b) { return b; }, null, { loai: 'r3dm', coFile: false });
