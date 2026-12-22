@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.21 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.22 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.21';
+KP.VERSION = '0.2.22';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -2310,6 +2310,9 @@ KP.report = function (a, rep, extra) {
   L.push('- Tình trạng: **' + ({ tot: 'Tốt', nhe: 'Có điểm cần lưu ý', hong: 'Hỏng', 'khong-cuu': 'Khó/không cứu từ file này' }[a.suckhoe]) + '**');
   L.push('- Nguyên tắc: file gốc **không bị ghi/sửa**; mọi thao tác chạy trên bản sao trong bộ nhớ, kết quả lưu thành file mới có đuôi `.khoi-phuc`.');
   L.push('');
+  L.push('## Tóm tắt dễ hiểu');
+  KP.tomTatDeHieu(a, rep).forEach(function (t) { L.push(t); });
+  L.push('');
   L.push('## 1. Chẩn đoán');
   a.findings.forEach(function (f) { L.push('- ' + ICON[f.nivel] + ' **' + f.tieuDe + '**' + (f.chiTiet ? ' – ' + f.chiTiet : '')); });
   if (a.meta && a.meta.ransomware) { L.push(''); L.push('### ⚠️ Nghi mã độc tống tiền – làm theo thứ tự'); KP.ransom.huongDan().forEach(function (s, i) { L.push((i + 1) + '. ' + s); }); }
@@ -2327,6 +2330,22 @@ KP.report = function (a, rep, extra) {
   L.push('---');
   L.push('Độ tin cậy là ước lượng của công cụ (suy luận), không phải bảo đảm. Giữ file gốc cho đến khi đã kiểm tra bản khôi phục.');
   return L.join('\n');
+};
+/* Tóm tắt bằng lời thường cho người không rành kỹ thuật: tình trạng, kết quả, việc nên làm tiếp */
+KP.tomTatDeHieu = function (a, rep) {
+  var o = [], best = null; (rep || []).forEach(function (x) { if (!best || x.tin > best.tin) best = x; });
+  if (a.meta && a.meta.ransomware) { o.push('- **Nhiều khả năng file đã bị mã hóa bởi mã độc tống tiền.** Việc nên làm: NGỪNG dùng máy/ổ này, ngắt mạng, không trả tiền, làm theo các bước ở mục 1 và nhờ người có chuyên môn.'); return o; }
+  if (a.suckhoe === 'tot') { o.push('- File này **bình thường**, công cụ không thấy lỗi. Không cần làm gì thêm.'); return o; }
+  if (a.suckhoe === 'nhe') { o.push('- File **mở được nhưng có vài điểm đáng lưu ý** (xem mục 1). Nên mở thử và xem lại nội dung quan trọng trước khi gửi hoặc nộp.'); return o; }
+  if (best) {
+    var q = best.tin >= 80 ? 'nhiều khả năng dùng được bình thường' : best.tin >= 50 ? 'dùng được một phần, có thể thiếu nội dung' : 'chỉ cứu được một phần nhỏ (ví dụ ảnh xem trước hoặc vài trang đầu)';
+    o.push('- File gốc **bị hỏng**. Công cụ đã tạo bản sao đã sửa `' + best.name + '`: ' + q + ' (ước lượng ' + best.tin + '%).');
+    o.push('- Việc nên làm: mở bản sao bằng phần mềm quen dùng và kiểm tra bằng mắt; **giữ nguyên file gốc** đến khi chắc chắn bản sao đủ dùng.');
+  } else {
+    o.push('- File **bị hỏng và công cụ chưa sửa được** bản nào dùng được' + (a.cheDo === 'chi-chan-doan' ? ' (loại file này hiện chỉ chẩn đoán)' : '') + '.');
+    o.push('- Việc nên làm: xem mục 4 (nơi khác có thể còn bản tốt: bản sao lưu, thùng rác, lịch sử phiên bản). Nếu file quan trọng, đừng sửa gì lên file gốc, gửi nguyên bản sao cho người hỗ trợ.');
+  }
+  return o;
 };
 KP.tomTat = function (a) {
   return a.name + ': ' + a.nhan + ', ' + U.fmtSize(a.size) + ', ' + ({ tot: 'tốt', nhe: 'lưu ý', hong: 'hỏng', 'khong-cuu': 'khó cứu' }[a.suckhoe]) + ' (' + a.dem.loi + ' lỗi, ' + a.dem['canh-bao'] + ' cảnh báo)';
