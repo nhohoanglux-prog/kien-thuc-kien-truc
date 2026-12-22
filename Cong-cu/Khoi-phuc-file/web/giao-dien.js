@@ -329,7 +329,8 @@ KP.mountUI = function (el, opts) {
     }, function () { });
   }
   function diskLive(d, tok) {
-    var rd = function (o, n) { return fetch('/api/doc?d=' + encodeURIComponent(d.dev) + '&off=' + o + '&len=' + n, { headers: { 'X-KP-Token': tok } }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t); }); return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); };
+    var rd1 = function (o, n) { return fetch('/api/doc?d=' + encodeURIComponent(d.dev) + '&off=' + o + '&len=' + n, { headers: { 'X-KP-Token': tok } }).then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t); }); return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); };
+    var PC = 8 * 1048576, rd = function (o, n) { if (n <= PC) return rd1(o, n); var out = new Uint8Array(n), p = 0; return (function nx() { if (p >= n) return Promise.resolve(out); var m = Math.min(PC, n - p), at = p; return rd1(o + at, m).then(function (u) { out.set(u, at); p += m; if (u.length < m) { p = n; return out.subarray(0, at + u.length); } return nx(); }); })(); }; // launcher chỉ cho đọc <= 16 MB mỗi lần
     diskFirst({ name: d.ten + ' (' + d.dev + ')', size: d.size, slice: function (a, b2) { return { arrayBuffer: function () { return rd(a, b2 - a).then(function (u) { return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); }); } }; } });
   }
   render(); secRender(); if (SEC.unlocked()) armIdle(); if (opts.app !== false) appMode();
