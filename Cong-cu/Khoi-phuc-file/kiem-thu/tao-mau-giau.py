@@ -31,3 +31,18 @@ for i in range(6):
     if i % 2 == 0: s.shapes.add_picture(png, pptx.util.Inches(1), pptx.util.Inches(4), pptx.util.Inches(2))
 p.save(out + '/trinh-bay-giau.pptx')
 print('Đã tạo 3 mẫu giàu ở', out)
+# thêm: ZIP ghi kiểu luồng (data descriptor, không biết cỡ trước) và ZIP64 ép buộc, dựng từ Word mẫu
+import zipfile, io
+src = zipfile.ZipFile(out + '/van-ban-giau.docx')
+class NS(io.RawIOBase):
+    def __init__(s, f): s.f = f
+    def writable(s): return True
+    def write(s, b): return s.f.write(b)
+with open(out + '/van-ban-stream.docx', 'wb') as f:
+    z = zipfile.ZipFile(NS(f), 'w', zipfile.ZIP_DEFLATED)
+    for n in src.namelist(): z.writestr(n, src.read(n))
+    z.close()
+with zipfile.ZipFile(out + '/ho-so-z64.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    for n in src.namelist():
+        with z.open(zipfile.ZipInfo(n), 'w', force_zip64=True) as w: w.write(src.read(n))
+print('Đã tạo thêm van-ban-stream.docx (data descriptor) và ho-so-z64.zip (ZIP64). Fuzz: KP_FILES=van-ban-stream.docx,ho-so-z64.zip ...')
