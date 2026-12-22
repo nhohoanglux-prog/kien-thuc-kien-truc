@@ -1,10 +1,10 @@
-/* Khôi phục file vạn năng v0.2.30 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Khôi phục file vạn năng v0.2.31 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Khôi phục file vạn năng – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.30';
+KP.VERSION = '0.2.31';
 
 var U = KP.util = {};
 U.u8 = function (a) { return a instanceof Uint8Array ? a : new Uint8Array(a); };
@@ -774,7 +774,9 @@ function repairZip(b, ctx, out) {
   var lossB = 0, totB = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e) return; var got = q.data ? q.data.length : 0, full = q.e.declU || q.e.usize || got; if (q.e.status === 'cut' && !q.e.declU) full = got * 2; /* không biết cỡ gốc: giả định mất ~50% */ totB += full; if (q.e.status === 'cut' || q.e.status === 'badcrc') lossB += Math.max(0, full - got); });
   ents.forEach(function (e) { if ((e.status === 'mat' || e.status === 'bad') && e.usize) { lossB += e.usize; totB += e.usize; } });
   if (totB > 0 && lossB > 0) conf = Math.min(conf, Math.round(92 - 85 * lossB / totB));
+  if (!ok && /\.(docx|xlsx|pptx)$/i.test(ctx.name || '')) { conf = Math.min(conf, 8); acts.push('⚠ Không còn phần nội dung chính của file Office (chỉ còn ' + Object.keys(parts).length + ' mục phụ): bản này KHÔNG mở được bằng Word/Excel/PowerPoint. Hãy tìm bản sao lưu/lịch sử phiên bản.'); }
   var cG = 0, cF = 0; Object.keys(parts).forEach(function (n) { var q = parts[n]; if (!q.e || !/^(word\/document\.xml|xl\/worksheets\/sheet\d+\.xml|ppt\/slides\/slide\d+\.xml)$/.test(n)) return; var g = q.data ? q.data.length : 0, f = q.e.declU || q.e.usize || g; if (q.e.status === 'cut' && !q.e.declU && !q.e.usize) f = g * 2; cG += Math.min(g, f) * (q.e.status === 'badcrc' && q.e.method === 8 ? 0.55 : 1); cF += f; /* CRC sai trên luồng nén: phần sau chỗ hỏng có thể là rác lặp lại, chỉ tin ~một nửa */ });
+  if (typeof fx !== 'undefined' && fx && fx.dung && fx.dung.some(function (d) { return /^(word\/document\.xml|xl\/workbook\.xml|ppt\/presentation\.xml)/.test(d); })) conf = Math.min(conf, 60); /* phần chính phải dựng lại: không biết còn thiếu sheet/slide nào */
   if (cF > 0 && cG < cF) conf = Math.min(conf, Math.max(5, Math.round(92 * cG / cF))); /* chỉ tính phần nội dung chính (văn bản/bảng/slide), không để styles/ảnh nặng che mất */
   if (lost.some(function (n) { return /(word\/document|xl\/worksheets\/sheet\d|ppt\/slides\/slide\d)/.test(n); })) conf = Math.min(conf, 55);
   if (ok && !parts['word/document.xml'] && kind === 'docx') conf = Math.min(conf, 10);
@@ -822,6 +824,25 @@ function getTxt(parts, n) { return parts[n] ? U.fromUtf8(parts[n].data) : null; 
 KP.officeFix = function (parts, kind, log) {
   var names = function () { return Object.keys(parts); };
   var fixes = { relsBo: 0, anhThay: 0, thamChieuBo: 0, ctBo: 0, dung: [] };
+  // 0) xlsx: styles.xml cụt hoặc mất (thiếu cellXfs/đóng dở, có <fill></fill> rỗng) -> dùng bảng kiểu tối thiểu và bỏ tham chiếu kiểu ô (mất định dạng, giữ dữ liệu)
+  if (kind === 'xlsx' && names().some(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); })) {
+    var stx = getTxt(parts, 'xl/styles.xml') || '';
+    var stDamaged = !!(parts['xl/styles.xml'] && parts['xl/styles.xml'].e && parts['xl/styles.xml'].e.status !== 'ok'), stBad = false;
+    if (stDamaged) { // luồng nén hỏng: kiểm số lượng phần tử khớp khai báo và màu hợp lệ, không thì dùng bảng kiểu tối thiểu
+      [['fonts', 'font'], ['fills', 'fill'], ['borders', 'border'], ['cellXfs', 'xf']].forEach(function (tg) { var bm = new RegExp('<' + tg[0] + '\\b[^>]*\\bcount="(\\d+)"[^>]*>([\\s\\S]*?)</' + tg[0] + '>').exec(stx); if (!bm) { stBad = true; return; } var cn = (bm[2].match(new RegExp('<' + tg[1] + '(?=[\\s/>])', 'g')) || []).length; if (cn !== +bm[1]) stBad = true; });
+      (stx.match(/\brgb="[^"]*"/g) || []).forEach(function (r) { if (!/^rgb="[0-9A-Fa-f]{8}"$/.test(r)) stBad = true; });
+    }
+    if (parts['xl/styles.xml'] && /<cellStyle\b/.test(stx)) { // thuộc tính lạ do đổi byte trong <cellStyle>/<xf> làm openpyxl/Excel báo hỏng -> bỏ thuộc tính không thuộc lược đồ
+      var okA = { cellStyle: ['name', 'xfId', 'builtinId', 'iLevel', 'hidden', 'customBuiltin'], xf: ['numFmtId', 'fontId', 'fillId', 'borderId', 'xfId', 'quotePrefix', 'pivotButton', 'applyNumberFormat', 'applyFont', 'applyFill', 'applyBorder', 'applyAlignment', 'applyProtection'] }, st2 = stx.replace(/<(cellStyle|xf)\b([^<>]*?)(\/?)>/g, function (all, tg, at, sl) { var kept = '', ch = false; at.replace(/\s([A-Za-z_][\w:.\-]*)\s*=\s*("[^"]*"|'[^']*')/g, function (m, nm, v) { if (okA[tg].indexOf(nm) >= 0) kept += ' ' + nm + '=' + v; else ch = true; return m; }); return ch ? '<' + tg + kept + sl + '>' : all; });
+      if (/<cellStyle\b(?![^>]*\bxfId=)[^>]*>/.test(st2) || /<cellStyle\b[^>]*[^\/]>/.test(st2)) { var st3 = st2.replace(/<cellStyles\b[\s\S]*?(<\/cellStyles>|(?=<\/styleSheet>)|$)/, ''); if (st3 !== st2) { st2 = st3; fixes.thamChieuBo++; } }
+      if (st2 !== stx) { setPart(parts, 'xl/styles.xml', U.utf8(st2)); stx = st2; fixes.thamChieuBo++; }
+    }
+    if (!parts['xl/styles.xml'] || stBad || stx.indexOf('</cellXfs>') < 0 || /<(fill|font|border)><\/\1>/.test(stx) || stx.indexOf('<cellXfs') < 0) {
+      setPart(parts, 'xl/styles.xml', U.utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'));
+      names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).forEach(function (n) { var x = getTxt(parts, n); if (x === null) return; var x2 = x.replace(/(<(?:c|row|col)\b[^>]*?)\s(?:s|style)="\d+"/g, '$1'); if (x2 !== x) setPart(parts, n, U.utf8(x2)); });
+      fixes.dung.push('xl/styles.xml (bảng kiểu ô bị cụt nên đặt lại kiểu mặc định; mất định dạng màu/viền/cỡ chữ, dữ liệu giữ nguyên)');
+    }
+  }
   // 1) dựng lại phần chính nếu mất
   if (kind === 'xlsx' && (!parts['xl/workbook.xml'] || !/<sheet\b/.test(getTxt(parts, 'xl/workbook.xml') || ''))) {
     var sheets = names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort(function (a, b) { return parseInt(a.match(/\d+/)[0], 10) - parseInt(b.match(/\d+/)[0], 10); });
@@ -862,15 +883,6 @@ KP.officeFix = function (parts, kind, log) {
     [['xl/styles.xml', 'styles'], ['xl/sharedStrings.xml', 'sharedStrings']].forEach(function (x) { if (parts[x[0]] && !haveTg[x[0]]) { add += '<Relationship Id="rId' + (++maxId + 100) + '" Type="' + REL + x[1] + '" Target="/' + x[0] + '"/>'; } });
     names().filter(function (n) { return /^xl\/theme\/theme\d+\.xml$/.test(n) && !haveTg[n]; }).forEach(function (n) { add += '<Relationship Id="rId' + (++maxId + 200) + '" Type="' + REL + 'theme" Target="/' + n + '"/>'; });
     if (add) { rt0 = rt0.indexOf('</Relationships>') >= 0 ? rt0.replace('</Relationships>', add + '</Relationships>') : rt0.replace(/<Relationships([^>]*)\/>/, '<Relationships$1>' + add + '</Relationships>'); setPart(parts, rn0, U.utf8(rt0)); fixes.dung.push('quan hệ sheet/styles/theme trong xl/_rels/workbook.xml.rels (gán lại theo thứ tự file)'); }
-  }
-  // 1c) xlsx: styles.xml cụt (thiếu cellXfs/đóng dở, có <fill></fill> rỗng) -> dùng bảng kiểu tối thiểu và bỏ tham chiếu kiểu ô (mất định dạng, giữ dữ liệu)
-  if (kind === 'xlsx' && parts['xl/styles.xml']) {
-    var stx = getTxt(parts, 'xl/styles.xml') || '';
-    if (stx.indexOf('</cellXfs>') < 0 || /<(fill|font|border)><\/\1>/.test(stx) || stx.indexOf('<cellXfs') < 0) {
-      setPart(parts, 'xl/styles.xml', U.utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'));
-      names().filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).forEach(function (n) { var x = getTxt(parts, n); if (x === null) return; var x2 = x.replace(/(<(?:c|row|col)\b[^>]*?)\s(?:s|style)="\d+"/g, '$1'); if (x2 !== x) setPart(parts, n, U.utf8(x2)); });
-      fixes.dung.push('xl/styles.xml (bảng kiểu ô bị cụt nên đặt lại kiểu mặc định; mất định dạng màu/viền/cỡ chữ, dữ liệu giữ nguyên)');
-    }
   }
   // 2) rels trỏ phần mất
   names().filter(function (n) { return /\.rels$/.test(n); }).forEach(function (rn) {
