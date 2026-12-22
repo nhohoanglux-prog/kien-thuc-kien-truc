@@ -61,3 +61,7 @@ Khi viết script: theo Ponytail, kiểm `ruby -c` / `python -m py_compile` trư
 ## Kiểm bằng phá ngẫu nhiên (fuzz) so nội dung
 
 `node kiem-thu/fuzz.js /tmp/kp-mau /tmp/kp-fuzz 12 <hạt>` phá ngẫu nhiên có hạt giống (cắt, ghi 0, đổi bit, rác trước, chèn lệch, mất đuôi) từng file mẫu, chạy lõi, kiểm dữ liệu đầu vào không bị sửa; rồi `python3 kiem-thu/fuzz-so.py /tmp/kp-fuzz` mở file cứu được bằng thư viện thật và so NỘI DUNG với bản gốc (mục lạ, phần cứu được, độ tin quá cao). Nguyên tắc: chạy số ca nhỏ trước, hết lỗi mới tăng số ca/cỡ file. Giới hạn đã biết: PDF font nhúng hỏng bảng ToUnicode vẫn hiển thị đúng nhưng chữ copy ra sai.
+
+
+## Kiểm ổ lớn (0.2.14)
+`node kiem-thu/kiem-o-dia-lon.js <ảnh> [thư mục mẫu...]` so NỘI DUNG file đọc từ ảnh ổ với bản gốc. Kết quả 22.12: exFAT 600 MB 156/156 (52 đã xóa), ext4 600 MB 104/104 file còn nguyên (52 file xóa bằng debugfs không còn vị trí dữ liệu, chỉ carving). Lưu ý: `kiem-o-dia.js` cần ảnh dựng bằng đúng bộ mẫu hiện tại (mẫu tạo lại thì hash đổi).
