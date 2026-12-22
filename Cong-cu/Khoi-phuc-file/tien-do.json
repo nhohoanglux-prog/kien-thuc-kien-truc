@@ -1,6 +1,6 @@
 {
- "gio": "22.12.2026 10:12",
- "tomTat": "Bản 0.2.1: thêm IFC (BIM); 165 ca file hỏng giả đúng dự kiến, 88/88 file khôi phục mở được; ổ đã format/xóa (NTFS, FAT, exFAT); khóa PIN + lịch sử; gói app Windows/Mac; nút Cập nhật đã thử với GitHub thật (PowerShell 7/Linux).",
+ "gio": "22.12.2026 10:20",
+ "tomTat": "Bản 0.2.3: 174 ca file hỏng giả, 101/101 file khôi phục mở được bằng thư viện thật; PDF nhiều trang cụt có thêm bản chỉ trang còn nội dung; Rhino 3DM; thư mục 450 file (80 MB) quét 12,5 giây. Ổ đã format/xóa (NTFS, FAT, exFAT), khóa PIN, gói app Windows/Mac. Chưa kiểm app trên Windows thật.",
  "nhatKy": [
   {
    "gio": "09:05",
@@ -49,16 +49,20 @@
   {
    "gio": "10:12",
    "viec": "Thêm IFC (BIM), đưa bản lọc lên kho công khai để nút Cập nhật tải được (PR #207, kho công khai #28-#31)."
+  },
+  {
+   "gio": "10:20",
+   "viec": "PDF 30 trang cụt thêm bản bỏ trang trắng; Rhino 3DM; kiểm 450 file 12,5 giây; gợi ý file OneDrive chưa tải (PR #209, #210)."
   }
  ],
  "ketQua": [
   [
    "Ca file hỏng giả đã chạy",
-   "165 (Office, PDF, ảnh, ZIP, IFC, PSD, DXF, DWG, SKP, Revit, RAW, TIFF, ransomware giả, 0 KB…)"
+   "174 (Office, PDF, ảnh, ZIP, IFC, 3DM, PSD, DXF, DWG, SKP, Revit, RAW, TIFF, ransomware giả, 0 KB…)"
   ],
   [
    "File khôi phục mở được bằng thư viện thật",
-   "88/88 (python-docx, openpyxl, python-pptx, pdfium, pypdf, Pillow, zipfile)"
+   "101/101 (python-docx, openpyxl, python-pptx, pdfium, pypdf, Pillow, zipfile)"
   ],
   [
    "Ổ đã format / đã xóa (ảnh ổ thật mkfs)",
