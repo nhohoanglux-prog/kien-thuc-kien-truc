@@ -1,7 +1,7 @@
 /* Arch Nho Phúc: vẽ trang từ window.DL (du-lieu.js công khai, du-lieu-rieng.js chỉ trong app) */
 const DL=window.DL,$=i=>document.getElementById(i),inApp=location.hostname==='127.0.0.1';
 /* trang của tool: chạy ngay trong trình duyệt. Xem ngoài web GitHub/app (bản claude.ai) thì trỏ về web GitHub */
-const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';
+const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://archnhophuc.pages.dev/';
 /* trên web, tool của mình mở ngay trong thẻ đang xem để nút quay lại dùng được; app và bản xem thử thì mở cửa sổ riêng */
 const CUNG=!inApp&&!GOC;
 /* TỪ ĐỒNG NGHĨA cho ô gõ (chạy tại chỗ, không AI). Viết không dấu: gõ có dấu hay không đều khớp. Mỗi dòng là một ý; thêm từ mới vào đúng dòng. */
@@ -39,11 +39,11 @@ $('luc').textContent=DL.luc;
 const HOI={'Bật trang web công khai':['Vào kho kien-thuc-kien-truc, Settings, Pages, chọn nhánh main.',['Đã bật','Chỉ mình từng bước']],'Chạy thử app trên máy Windows':['Mở app Studio AI trên máy Windows rồi báo kết quả.',['Chạy được','Có lỗi (ghi ở dưới)','Chưa thử, hướng dẫn lại']],'Gửi lịch thi và thời khóa biểu':['Gửi lịch thi và thời khóa biểu để xếp vào Google Calendar.',['Mình gửi file trong chat','Để sau']]};
 $('jobs').innerHTML=CAN.map((j,i)=>{const [cau,chon]=HOI[j[0]]||[j[1],['Làm tiếp','Để sau']];return `<div class="v" id="j${i}"><button class="j" type="button" aria-expanded="false"><b>${esc(j[0])}</b><small>${esc(j[1])}</small><em>Chờ bạn</em></button><div class="jb"><p>${esc(cau)}</p>${j[4]?`<p>Vị trí: <a href="${esc(j[4])}" target="_blank" rel="noopener">${esc(j[5])}</a></p>`:''}<div class="op">${chon.map(c=>`<button type="button" aria-pressed="false">${esc(c)}</button>`).join('')}</div><textarea rows="3" aria-label="Lời nhắn cho Claude" placeholder="Làm gì tiếp, xem gì tiếp?"></textarea><button class="btn ok" type="button">OK, gửi Claude</button><span class="st" role="status"></span></div></div>`}).join('')+XONG.map(j=>`<div class="j done"><b>${esc(j[0])}</b><small>${esc(j[1])}</small><em>Đã xong</em></div>`).join('');
 const KINDS=['Tất cả',...new Set(TOOLS.map(t=>t.g))];
-$('tn').textContent=`${TOOLS.length} mục. Bấm một dòng là mở.`;
+$('tn').textContent=`${TOOLS.length} mục. Bấm một dòng, rồi bấm Mở.`;
 $('chips').innerHTML=KINDS.map((k,i)=>`<button type="button" aria-pressed="${!i}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
-$('rows').innerHTML=TOOLS.map((t,i)=>{const run=inApp&&(t.app||t.jsx||t.mo),pg=inApp?'':trang(t),web=/^https:/.test(t.u||'')&&!pg;return `<article class="row" id="t${i}" data-k="${esc(t.g)}"><button class="head" type="button" aria-expanded="false"><span class="info"><b>${esc(t.t)}</b><small>${esc(t.g)}</small></span><span class="pic">${t.anh?`<img src="anh/tool/${esc(t.anh)}" alt="Màn hình ${esc(t.t)}" loading="lazy">`:`<span class="noimg">${esc(t.t)}<small>chưa có ảnh chụp</small></span>`}</span><span class="txt">${esc(t.d)}</span></button><div class="act"><p>${esc(!inApp&&t.mo==='dichsach'?'Mở ngay trên web, chọn file PDF rồi bấm Dịch. Nên dùng máy tính.':!inApp&&t.mo==='khoiphuc'?'Trên web: sửa file bị hỏng. Đọc thẳng ổ đĩa, thẻ nhớ thì cần app Windows.':!inApp&&t.mo==='chuyenthumuc'?'Mở ngay trên web, hai máy cùng mở là gửi được. Thư mục rất nặng hoặc mạng cơ quan chặn thì dùng app Windows.':t.cach||(run||web||pg?'':'Chỉ mở được trong app Windows.'))}</p>${pg?`<a class="btn" href="${esc(GOC+pg)}"${CUNG?'':' target="_blank" rel="noopener"'}>Mở</a>`:''}${run?`<button class="btn chay" type="button" data-i="${i}">Mở</button>`:''}${web?`<a class="btn${run?' line':''}" href="${esc(t.u)}" target="_blank" rel="noopener">${run?'Trang của tool':'Mở'}</a>`:''}</div></article>`}).join('');
+$('rows').innerHTML=TOOLS.map((t,i)=>{const run=inApp&&(t.app||t.jsx||t.mo),pg=inApp?'':trang(t),web=/^https:/.test(t.u||'')&&!pg;return `<article class="row" id="t${i}" data-k="${esc(t.g)}"><div class="head"><div class="info"><button class="ten" type="button" aria-expanded="false"><b>${esc(t.t)}</b><small>${esc(t.g)}</small></button><div class="act"><p>${run||web||pg?'':esc(t.cach||'Chỉ mở được trong app Windows.')}</p>${pg?`<a class="btn" href="${esc(GOC+pg)}"${CUNG?'':' target="_blank" rel="noopener"'}>Mở</a>`:''}${run?`<button class="btn chay" type="button" data-i="${i}">Mở</button>`:''}${web?`<a class="btn${run?' line':''}" href="${esc(t.u)}" target="_blank" rel="noopener">${run?'Trang của tool':'Mở'}</a>`:''}</div></div><span class="pic">${t.anh?`<img src="anh/tool/${esc(t.anh)}" alt="Màn hình ${esc(t.t)}" loading="lazy">`:`<span class="noimg">${esc(t.t)}<small>chưa có ảnh chụp</small></span>`}</span><span class="txt">${esc(t.d)}</span></div></article>`}).join('');
 /* Portfolio: bấm một dòng mới tải ảnh; app/bản claude.ai thiếu ảnh thì lấy từ web */
-const PFW='https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/',PFL=DL.pf||[];
+const PFW='https://archnhophuc.pages.dev/',PFL=DL.pf||[];
 window.pfLoi=i=>{if(!i.src.startsWith(PFW))i.src=PFW+'anh/pf/'+i.dataset.f};
 const anhPf=(f,n)=>`data-f="${esc(f)}" alt="${esc(n)}" onerror="pfLoi(this)"`;
 /* Portfolio (bản ghép Phúc duyệt 25.12): thanh kéo 4 nấc + toàn cảnh + bấm ảnh thì hàng tách ra, mở đồ án tại chỗ */
@@ -155,15 +155,14 @@ e.innerHTML=`<b>${esc(n)}</b><span>${esc(d)}</span>`;
 if(i<0){e.href=/^https:/.test(k)?k:GOC+k;if(!CUNG||/^https:/.test(k))e.target='_blank';e.rel='noopener';e.onclick=()=>ghiDung(k)}else{e.type='button';e.onclick=()=>{show('t'+i);document.querySelector('#t'+i+' .chay').click()}}
 return e}))}
 veNhanh();
-document.querySelectorAll('.row').forEach(r=>{if(moNgay(r))r.querySelector('.head').removeAttribute('aria-expanded')});
 $('rows').addEventListener('click',e=>{const a=e.target.closest('.act a');if(a)ghiDung(khoa(TOOLS[+a.closest('.row').id.slice(1)]))});
 const f=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase(),q=document.getElementById('q'),h=document.getElementById('hits');let L=[],k=0;
 function show(id){if(/^p\d+$/.test(id)){pf.bam(+id.slice(1),0);return}const e=document.getElementById(id);if(!e)return;if(e.hidden)loc('Tất cả');if(e.classList.contains('row')&&!moNgay(e))open_(e,true);if(e.classList.contains('v'))moViec(e,true);e.scrollIntoView();e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
-/* nút mở của dòng tool: có thì bấm dòng là mở luôn (Phúc, 25.12.2026); cần app Windows thì mới sổ ra để giải thích */
+/* nút mở của dòng tool: bấm dòng thì nút Mở hiện ngay dưới tên (Phúc, 26.12.2026, thay cho "bấm là mở luôn") */
 function moNgay(r){return r.querySelector('.act .chay')||[...r.querySelectorAll('.act a')][0]}
-function open_(r,v){r.classList.toggle('open',v);if(!moNgay(r)||r.classList.contains('open'))r.querySelector('.head').setAttribute('aria-expanded',r.classList.contains('open'))}
+function open_(r,v){r.classList.toggle('open',v);r.querySelector('.ten').setAttribute('aria-expanded',r.classList.contains('open'))}
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,muot=fn=>document.startViewTransition&&!calm?document.startViewTransition(fn):fn();
-document.querySelectorAll('.row .head').forEach(b=>b.onclick=()=>{const r=b.parentNode,m=moNgay(r);if(m){m.click();return}r.style.viewTransitionName='dong';const t=muot(()=>open_(r));const x=()=>r.style.viewTransitionName='';t&&t.finished?t.finished.finally(x):x()});
+document.querySelectorAll('.row .head').forEach(b=>b.onclick=e=>{if(e.target.closest('.act'))return;const r=b.parentNode;r.style.viewTransitionName='dong';const t=muot(()=>open_(r));const x=()=>r.style.viewTransitionName='';t&&t.finished?t.finished.finally(x):x()});
 const loc=k=>{document.querySelectorAll('.chips button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));document.querySelectorAll('.row').forEach(r=>r.hidden=k!=='Tất cả'&&r.dataset.k!==k)};
 document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>muot(()=>loc(b.dataset.k)));
 const na=[...document.querySelectorAll('.top nav a[href^="#"]')];addEventListener('scroll',()=>{let c='';na.forEach(a=>{if(document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4)c=a.hash});na.forEach(a=>a.classList.toggle('on',a.hash===c))},{passive:true});
