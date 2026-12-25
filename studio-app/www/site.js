@@ -2,6 +2,20 @@
 const DL=window.DL,$=i=>document.getElementById(i),inApp=location.hostname==='127.0.0.1';
 /* trang của tool: chạy ngay trong trình duyệt. Xem ngoài web GitHub/app (bản claude.ai) thì trỏ về web GitHub */
 const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';
+/* TỪ ĐỒNG NGHĨA cho ô gõ (chạy tại chỗ, không AI). Viết không dấu: gõ có dấu hay không đều khớp. Mỗi dòng là một ý; thêm từ mới vào đúng dòng. */
+const DONGNGHIA=['gui|chuyen|truyen|chia se|share|send|chep|copy|dua qua|ban qua',
+'doi|chuyen|chuyen doi|convert|xuat|bien',
+'file|tep|tap tin|du lieu|thu muc|folder|tai lieu',
+'may khac|may tinh khac|laptop|pc|may ban|dien thoai',
+'nen|giam dung luong|giam kich thuoc|lam nhe|bop|thu nho|compress|zip',
+'ghep|gop|noi|dinh|merge|hop nhat','tach|cat|chia|split|trich',
+'khoi phuc|cuu|phuc hoi|lay lai|recover|sua','hong|loi|mat|xoa nham|khong mo duoc|corrupt',
+'doc to|doc thanh tieng|nghe|giong doc|tts|doc sach','dich|chuyen ngu|translate|anh viet|tieng viet',
+'mp3|am thanh|nhac|audio|ghi am|tach tieng','video|mp4|mov|clip|phim',
+'anh|hinh|photo|image|jpg|jpeg|png|heic|webp','pdf|acrobat','word|docx|van ban',
+'sketchup|su|skp|skb|dae|mo hinh 3d','photoshop|pts|psd','go|van|mdf|lumber','gia|bao gia|don gia',
+'tai|download|tai ve','cap nhat|update','lich|thoi khoa bieu|schedule|calendar','chup|camera|chup anh','tien|no|an uong|cong no'].map(x=>x.split('|'));
+const BOQUA=new Set('toi minh muon can cho cai tool cong cu giup lam de sang qua thanh ra va the nao dung cach mot cua o den khac voi bi duoc roi nhe'.split(' '));
 const trang=t=>t.app||({khoiphuc:'khoi-phuc/index.html',chuyenthumuc:'gui-file.html'}[t.mo]||'');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!DL.rieng)document.body.classList.add('cong');
@@ -29,7 +43,7 @@ const REPO=DL.repo||[],mx=Math.max(1,...REPO.map(r=>r[1])),so=v=>v.toLocaleStrin
 const NHOM=[...new Set(REPO.map(r=>r[4]))];
 $('reps').innerHTML='<p class="chu"><s class="k dung"></s> đang dùng hoặc đã tải <s class="k"></s> chưa dùng · độ dài thanh là số sao</p>'+NHOM.map(g=>{const L=REPO.map((r,i)=>[r,i]).filter(x=>x[0][4]===g).sort((a,b)=>b[0][1]-a[0][1]);return `<div class="nhom"><h3>${esc(g)}<small>${L.length} repo</small></h3><div>${L.map(([[n,sao,d,x],i])=>`<a class="rp${/^Chưa/.test(x)?'':' dung'}" id="r${i}" href="https://github.com/${esc(n)}" target="_blank" rel="noopener" title="${esc(n)}: ${so(sao)} sao"><b>${esc(n.split('/')[1])}<small>${esc(n.split('/')[0])} · ${esc(x)}</small></b><span class="bar"><s style="width:${Math.max(1,sao/mx*100).toFixed(1)}%"></s><i>★ ${so(sao)}</i></span><span>${esc(d)}</span></a>`).join('')}</div></div>`}).join('');
 $('kt').innerHTML=(DL.kt||[]).map(([n,l])=>`<div><h3>${esc(n)}</h3>${l.map(([t,h])=>`<a href="${esc(DL.ktUrl||'')}${h?'#'+esc(h):''}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>`).join('');
-const D=[...PFL.map(([n],i)=>({n,d:'portfolio đồ án',g:'Đồ án',id:'p'+i,u:''})),...TOOLS.map((t,i)=>({n:t.t,d:t.d+' '+t.g,g:'Tool',img:t.anh,id:'t'+i,u:inApp&&(t.app||t.jsx||t.mo)?'':t.u})),...REPO.map(([n,s,d],i)=>({n,d,g:'Repo',id:'r'+i,u:'https://github.com/'+n})),...CAN.map((j,i)=>({n:j[0],d:j[1],g:'Việc',id:'j'+i,u:''})),...DL.ai.filter(a=>a.u).map(a=>({n:a.n,d:a.v+' tro ly ai',g:'Trợ lý',id:'top',u:a.u}))];
+const D=[...PFL.map(([n],i)=>({n,d:'portfolio đồ án',g:'Đồ án',id:'p'+i,u:''})),...TOOLS.map((t,i)=>({n:t.t,d:t.d+' '+t.g,g:'Tool',img:t.anh,k:t.k||'',id:'t'+i,u:inApp&&(t.app||t.jsx||t.mo)?'':t.u})),...REPO.map(([n,s,d],i)=>({n,d,g:'Repo',id:'r'+i,u:'https://github.com/'+n})),...CAN.map((j,i)=>({n:j[0],d:j[1],g:'Việc',id:'j'+i,u:''})),...DL.ai.filter(a=>a.u).map(a=>({n:a.n,d:a.v+' tro ly ai',g:'Trợ lý',id:'top',u:a.u}))];
 /* [tên, mô tả, trang, từ khóa] */
 const LAM=[['Nén file xuống đúng số MB','Ảnh, PDF, gửi cho Claude','doi-nen.html#nen','nen|giam dung luong|mb|claude|portfolio'],
 ['Video, ghi âm sang MP3','Lấy tiếng từ video','doi-nen.html#doi/mp3','mp3|video|ghi am|am thanh'],
@@ -41,6 +55,7 @@ const LAM=[['Nén file xuống đúng số MB','Ảnh, PDF, gửi cho Claude','d
 ['PDF thành ảnh','Mỗi trang một ảnh','doi-nen.html#doi/pdf-anh','pdf sang anh|pdf thanh anh|pdf sang jpg'],
 ['SketchUp (SKP) sang DAE','Không cần mở SketchUp','doi-nen.html#skp','skp|skb|dae|sketchup'],
 ['Đọc to tài liệu','PDF, Word, chữ dán vào','doc-to.html','doc to|doc sach|nghe|giong doc'],
+['Gửi file sang máy khác','Thẳng giữa hai máy, file nặng cũng được','gui-file.html','gui file|chuyen file|chuyen du lieu|chia se file|gui thu muc|chuyen thu muc|copy sang may khac|send file'],
 ['Khôi phục file hỏng','Đoán loại thật, tạo bản khôi phục','khoi-phuc/index.html','khoi phuc|file hong|file loi|recover|mat file']];
 const f=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase(),q=document.getElementById('q'),h=document.getElementById('hits');let L=[],k=0;
 function show(id){const e=document.getElementById(id);if(!e)return;if(e.hidden)loc('Tất cả');if(e.classList.contains('row'))open_(e,true);if(e.classList.contains('v'))moViec(e,true);e.scrollIntoView();e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
@@ -85,9 +100,16 @@ function go(x){h.textContent='';q.value='';q.blur();
 if(x.trang){open_cl(GOC+x.trang);return}
 document.body.classList.remove('veil');q.placeholder='Gõ tên tool, repo, việc… rồi Enter';if(x.u)window.open(x.u,'_blank','noopener');show(x.id);
 if(x.g==='Tool'){const t=TOOLS[+x.id.slice(1)];if(inApp&&(t.app||t.jsx||t.mo))document.querySelector('#'+x.id+' .chay').click();else if(!inApp&&trang(t))open_cl(GOC+trang(t))}}
-function ve(){h.textContent='';const w=f(q.value).split(/\s+/).filter(Boolean);if(!w.length||(document.body.classList.contains('veil')&&q.value.trim().length<2)){L=[];return}const cau=' '+w.join(' ')+' ';
-const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/khoi-phuc/.test(trang)?'khoiphuc':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:tk.split('|').reduce((s,t)=>s+(cau.includes(' '+t+' ')||(t.startsWith(cau.trim())&&cau.trim().length>1)?t.length:0),0)+(f(n).startsWith(cau.trim())?20:0)})).filter(x=>x.diem).sort((a,b)=>b.diem-a.diem).slice(0,4);
-L=[...lam,...D.filter(x=>w.every(a=>f(x.n+' '+x.d).includes(a))).sort((a,b)=>f(b.n).includes(w[0])-f(a.n).includes(w[0]))].slice(0,8);k=0;
+const sach=s=>' '+f(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
+/* câu gõ -> các ý; mỗi ý gồm từ đã gõ và mọi từ đồng nghĩa */
+function y(cau){const w=sach(cau).trim().split(' ').filter(Boolean),ra=[];for(let i=0;i<w.length;){let n=Math.min(4,w.length-i),g;for(;n>0;n--){const p=w.slice(i,i+n).join(' ');g=DONGNGHIA.filter(x=>x.includes(p));if(g.length)break}if(!n){n=1}const goc=w.slice(i,i+n).join(' ');if(g.length||!BOQUA.has(goc))ra.push([goc,...new Set(g.flat().filter(x=>x!==goc))]);i+=n}return ra.length?ra:w.map(x=>[x])}
+const khop=(t,a,goc)=>t.includes(' '+a+(goc||a.length>3?'':' '));
+/* điểm khớp: 0 = thiếu một ý; từ gõ đúng hơn từ đồng nghĩa, ở tên hơn ở mô tả; trùng nguyên cụm từ khóa được cộng thêm */
+function diem(ys,cau,ten,them,khoa){const n=sach(ten),r=sach(them+' '+khoa);let d=0,cum=0,thieu=0;for(const k of khoa.split('|')){const c=sach(k);if(c.trim().includes(' ')&&sach(cau).includes(c))cum+=8+c.length/10}for(const [g,...dn] of ys){const x=khop(n,g,1)?6:dn.some(a=>khop(n,a))?3:khop(r,g,1)?2:dn.some(a=>khop(r,a))?1:0;if(!x&&!(ys.length>1&&(g==='file'||dn.includes('file'))))thieu++;d+=x}return thieu&&!cum?0:d+cum}
+function ve(){h.textContent='';if(!q.value.trim()||(document.body.classList.contains('veil')&&q.value.trim().length<2)){L=[];return}const ys=y(q.value);
+const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/gui-file/.test(trang)?'chuyen':/khoi-phuc/.test(trang)?'khoiphuc':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:diem(ys,q.value,n,d,tk)+.5})).filter(x=>x.diem>.5);
+const khac=D.map(x=>({...x,diem:diem(ys,q.value,x.n,x.d,x.k||'')})).filter(x=>x.diem);
+const thay=new Set();L=[...lam,...khac].sort((a,b)=>b.diem-a.diem).filter(x=>!thay.has(f(x.n))&&thay.add(f(x.n))).slice(0,8);k=0;
 L.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className=i?'':'on';b.style.setProperty('--i',i);b.innerHTML=(x.img?'<img alt="" src="anh/tool/'+x.img+'">':'<i></i>')+'<span></span><em>'+x.g+'</em>';b.children[1].textContent=x.n;b.onclick=()=>go(x);h.append(b)});if(!L.length){const p=document.createElement('button');p.innerHTML='<i></i><span>Không thấy. Thử từ khác.</span>';h.append(p)}}
 q.oninput=ve;q.onkeydown=e=>{if(e.key==='Enter'&&L[k]){e.preventDefault();go(L[k])}else if(e.key==='Enter'&&f(q.value.trim())==='nho'){mo()}else if(e.key==='Escape'){if(q.value){q.value='';ve()}else veil(true)}else if(e.key.startsWith('Arrow')&&L.length){const d=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(d){e.preventDefault();k=(k+d+L.length)%L.length;[...h.children].forEach((b,i)=>b.className=i===k?'on':'')}}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&document.activeElement!==q&&!document.body.classList.contains('veil'))veil(true)});
