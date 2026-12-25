@@ -49,3 +49,5 @@ body:not(.veil) .cv img{animation:tho 14s ease-in-out infinite alternate}@keyfra
 .ml button{padding:6px 0 6px 12px;font-size:12px;color:#999;transition:color .25s,translate .25s}.ml button:hover{color:#111}.ml button.on{color:#111;translate:4px 0}}
 
 @media(max-width:600px){.top .up{white-space:nowrap;padding:5px 7px;font-size:12px}}
+/* danh sách gợi ý nằm trên hàng nút nét vẽ */
+body.veil .hero>.find{z-index:3}

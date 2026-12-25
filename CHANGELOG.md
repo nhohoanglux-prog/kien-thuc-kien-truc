@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.7: bỏ tool SketchUp/Photoshop khỏi app và file tải.
 - 2026-12-25: studio-app 0.9.6: ô gõ hiểu từ đồng nghĩa.
 - 2026-12-25: studio-app 0.9.5: "Gửi file sang máy khác" chạy ngay trên web (gui-file.html).
 - 2026-12-25: studio-app 0.9.4: nút "Tải app" trên web, tải từ studio-app/tai/.
