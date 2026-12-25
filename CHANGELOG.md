@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app/ = Studio AI của Nho 0.1.0 (xem thử), nút Cập nhật trong app đọc từ đây.
 - 22.12.2026: Khôi phục file 0.2.59: lưu khi đang quét, giãn bề ngang, sửa cảnh báo nhầm (đồng bộ từ kho riêng).
 - 22.12.2026: Khôi phục file 0.2.58: sửa Lỗi đọc trên thẻ lớn, tìm nhiều tên, lọc ngày giờ, Làm mới (đồng bộ từ kho riêng).
 - 22.12.2026: Recover File 0.2.57: duyệt theo thư mục, Lưu một lần ra đúng cả cây (đồng bộ từ kho riêng).
