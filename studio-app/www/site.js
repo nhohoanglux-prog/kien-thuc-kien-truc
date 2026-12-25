@@ -253,3 +253,5 @@ if('serviceWorker' in navigator&&!inApp&&((location.protocol==='https:'&&/\.(pag
 
 /* mở bằng link đồ án: chạy sau cùng, để không bị q.focus() kéo về đầu trang */
 if(location.hash.startsWith('#do-an/')){history.scrollRestoration='manual';pf.tuHash()}
+/* đếm lượt truy cập, chỉ trên web thật: mỗi trình duyệt cách nhau 30 phút mới tính lượt mới; chưa có chỗ lưu thì im lặng */
+if(/^archnhophuc\.pages\.dev$|^localhost$/.test(location.hostname))(async()=>{try{let t=0;try{t=+localStorage.getItem('luot-luc')||0}catch{}const moi=Date.now()-t>18e5,r=await fetch('/api/luot',{method:'POST',body:moi?'1':'0'});if(!r.ok)return;const s=await r.json();try{localStorage.setItem('luot-luc',Date.now())}catch{}const e=$('luot');e.textContent=`Hôm nay ${so(s.nay)} lượt truy cập · Tổng ${so(s.tong)} lượt`;e.hidden=false}catch{}})();
