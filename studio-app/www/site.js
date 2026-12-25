@@ -124,7 +124,8 @@ if(REPO.length){const o=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecti
 $('kt').innerHTML=(DL.kt||[]).map(([n,l])=>`<div><h3>${esc(n)}</h3>${l.map(([t,h])=>`<a href="${esc(DL.ktUrl||'')}${h?'#'+esc(h):''}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')}</div>`).join('');
 const D=[...PFL.map(([n],i)=>({n,d:'portfolio đồ án',g:'Đồ án',id:'p'+i,u:''})),...TOOLS.map((t,i)=>({n:t.t,d:t.d+' '+t.g,g:'Tool',img:t.anh,k:t.k||'',id:'t'+i,u:inApp&&(t.app||t.jsx||t.mo)?'':t.u})),...REPO.map(([n,s,d],i)=>({n,d,g:'Repo',id:'r'+i,u:'https://github.com/'+n})),...CAN.map((j,i)=>({n:j[0],d:j[1],g:'Việc',id:'j'+i,u:''})),...DL.ai.filter(a=>a.u).map(a=>({n:a.n,d:a.v+' tro ly ai',g:'Trợ lý',id:'top',u:a.u}))];
 /* [tên, mô tả, trang, từ khóa] */
-const LAM=[['Nén file xuống đúng số MB','Ảnh, PDF, gửi cho Claude','doi-nen.html#nen','nen|giam dung luong|mb|claude|portfolio'],
+const LAM=[['Mục PDF','Mọi công cụ PDF ở một chỗ','pdf.html','pdf|muc pdf|cong cu pdf|anh bia pdf|bia pdf|thumbnail pdf'],
+['Nén file xuống đúng số MB','Ảnh, PDF, gửi cho Claude','doi-nen.html#nen','nen|giam dung luong|mb|claude|portfolio'],
 ['Video, ghi âm sang MP3','Lấy tiếng từ video','doi-nen.html#doi/mp3','mp3|video|ghi am|am thanh'],
 ['Đổi và nén ảnh','JPG, PNG, WebP, HEIC','doi-nen.html#doi/anh','doi anh|jpg|png|heic|webp|nen anh'],
 ['Nén PDF','Giảm dung lượng một file PDF','doi-nen.html#doi/nen-pdf','nen pdf'],
@@ -183,7 +184,8 @@ addEventListener('pointercancel',()=>truoc=null);
 addEventListener('pointermove',e=>{if(!truoc||!(e.buttons&1)||!document.body.classList.contains('veil')){truoc=null;return}const x=e.clientX,y=e.clientY;const l=Math.hypot(x-truoc[0],y-truoc[1]);if(l<4)return;NET[kieu](truoc[0],truoc[1],x,y,l,Math.floor(dai));dai+=l;truoc=[x,y]});
 addEventListener('pointerup',()=>truoc=null);
 document.querySelectorAll('.but button').forEach(b=>b.onclick=()=>{if(b.dataset.net==='xoa'){cx.clearRect(0,0,innerWidth,innerHeight);return}kieu=b.dataset.net;document.querySelectorAll('.but button').forEach(o=>o.setAttribute('aria-pressed',o===b))});
-document.querySelectorAll('#mn a').forEach(a=>a.onclick=e=>{e.preventDefault();veil(false);q.blur();document.querySelector(a.hash).scrollIntoView()});
+document.querySelectorAll('.lpdf').forEach(a=>a.href=GOC+'pdf.html');
+document.querySelectorAll('#mn a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();veil(false);q.blur();document.querySelector(a.hash).scrollIntoView()});
 const moViec=(v,m)=>{v.classList.toggle('open',m);v.querySelector('.j').setAttribute('aria-expanded',v.classList.contains('open'))};
 let cm=null,guiDuoc=false;(async()=>{try{cm=window.claude&&await claude.use('comments');guiDuoc=!!cm&&await cm.canSendToClaude()==='available'}catch(e){}})();
 document.querySelectorAll('.v').forEach(v=>{const st=v.querySelector('.st'),ta=v.querySelector('textarea'),ok=v.querySelector('.ok');v.querySelector('.j').onclick=()=>muot(()=>moViec(v));
@@ -207,7 +209,7 @@ const khop=(t,a,goc)=>t.includes(' '+a+(goc||a.length>3?'':' '));
 /* điểm khớp: 0 = thiếu một ý; từ gõ đúng hơn từ đồng nghĩa, ở tên hơn ở mô tả; trùng nguyên cụm từ khóa được cộng thêm */
 function diem(ys,cau,ten,them,khoa){const n=sach(ten),r=sach(them+' '+khoa);let d=0,cum=0,thieu=0;for(const k of khoa.split('|')){const c=sach(k);if(c.trim().includes(' ')&&sach(cau).includes(c))cum+=8+c.length/10}for(const [g,...dn] of ys){const x=khop(n,g,1)?6:dn.some(a=>khop(n,a))?3:khop(r,g,1)?2:dn.some(a=>khop(r,a))?1:0;if(!x&&!(ys.length>1&&(g==='file'||dn.includes('file'))))thieu++;d+=x}return thieu&&!cum?0:d+cum}
 function ve(){h.textContent='';if(!q.value.trim()||(document.body.classList.contains('veil')&&q.value.trim().length<2)){L=[];return}const ys=y(q.value);
-const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/gui-file/.test(trang)?'chuyen':/khoi-phuc/.test(trang)?'khoiphuc':/ty-le/.test(trang)?'tyle':/sap-pdf/.test(trang)?'trangpdf':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:diem(ys,q.value,n,d,tk)+.5})).filter(x=>x.diem>.5);
+const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/gui-file/.test(trang)?'chuyen':/khoi-phuc/.test(trang)?'khoiphuc':/ty-le/.test(trang)?'tyle':/sap-pdf|^pdf/.test(trang)?'trangpdf':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:diem(ys,q.value,n,d,tk)+.5})).filter(x=>x.diem>.5);
 const khac=D.map(x=>({...x,diem:diem(ys,q.value,x.n,x.d,x.k||'')})).filter(x=>x.diem);
 const thay=new Set();L=[...lam,...khac].sort((a,b)=>b.diem-a.diem).filter(x=>!thay.has(f(x.n))&&thay.add(f(x.n))).slice(0,8);k=0;
 L.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className=i?'':'on';b.style.setProperty('--i',i);b.innerHTML=(x.img?'<img alt="" src="anh/tool/'+x.img+'">':'<i></i>')+'<span></span><em>'+x.g+'</em>';b.children[1].textContent=x.n;b.onclick=()=>go(x);h.append(b)});if(!L.length){const p=document.createElement('button');p.innerHTML='<i></i><span>Không thấy. Thử từ khác.</span>';h.append(p)}}
