@@ -54,7 +54,11 @@ Set-LoiTat
 $nguon = @('https://raw.githubusercontent.com/nhohoanglux-prog/kien-thuc-kien-truc/main/studio-app/')
 function Update-App {
   $goc = $null; $m = $null
-  foreach ($u in $nguon) { try { $m = Invoke-RestMethod -UseBasicParsing -Uri ($u + 'capnhat.json?t=' + [guid]::NewGuid()) -TimeoutSec 10; if ($m.files) { $goc = $u; break } } catch { } }
+  # ghim theo mã commit: raw của nhánh main lưu đệm tới 5 phút, tải lẫn file cũ với mã mới
+  $ds = $nguon
+  try { $c = (Invoke-RestMethod -UseBasicParsing -Uri 'https://api.github.com/repos/nhohoanglux-prog/kien-thuc-kien-truc/commits/main' -TimeoutSec 10).sha
+        if ($c -match '^[0-9a-f]{40}$') { $ds = @("https://raw.githubusercontent.com/nhohoanglux-prog/kien-thuc-kien-truc/$c/studio-app/") + $nguon } } catch { }
+  foreach ($u in $ds) { try { $m = Invoke-RestMethod -UseBasicParsing -Uri ($u + 'capnhat.json?t=' + [guid]::NewGuid()) -TimeoutSec 10; if ($m.files) { $goc = $u; break } } catch { } }
   if (-not $goc) { return @{ moi = $false; thongBao = 'Chưa có nơi cập nhật' } }
   $cu = ([string](Get-Content (Join-Path $root 'phien-ban.txt') -TotalCount 1)).Trim()
   if ([string]$m.ver -notmatch '^\d+(\.\d+){1,3}$') { return @{ moi = $false; thongBao = 'File cập nhật lỗi' } }
