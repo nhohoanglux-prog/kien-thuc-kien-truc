@@ -19,8 +19,8 @@ const BOQUA=new Set('toi minh muon can cho cai tool cong cu giup lam de sang qua
 const trang=t=>t.app||({khoiphuc:'khoi-phuc/index.html',chuyenthumuc:'gui-file.html'}[t.mo]||'');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!DL.rieng)document.body.classList.add('cong');
-/* Phúc 25.12: tool SketchUp/Photoshop không hiện ở đâu trong Studio AI. Lọc cả ở đây vì app đã cài còn giữ du-lieu-rieng.js cũ (nút Cập nhật không ghi đè). */
-const BO=DL.tools.filter(t=>!['ps','su'].includes(t.n)&&!/photoshop|sketchup|\.rb|brush/i.test(t.t));
+/* Phúc 25.12: Studio AI chỉ chứa công cụ chạy được ngay từ đây (không widget, trang theo dõi, kho ảnh, tra gỗ); tool SketchUp/Photoshop không hiện ở đâu. Lọc cả ở đây vì app đã cài còn giữ du-lieu-rieng.js cũ (nút Cập nhật không ghi đè). */
+const BO=DL.tools.filter(t=>!['ps','su','dt','trang','kho'].includes(t.n)&&!/photoshop|sketchup|\.rb|brush|^tra gỗ/i.test(t.t));
 const TOOLS=inApp?BO:BO.filter(t=>!['script','kho'].includes(t.n));
 const CAN=DL.jobs.can,XONG=DL.jobs.xong.slice(0,4),B=DL.bia||[];
 if(!B.length)document.body.classList.add('khonganh');
