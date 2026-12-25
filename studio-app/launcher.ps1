@@ -76,6 +76,23 @@ function Update-App {
   return @{ moi = $true; thongBao = "Đã cập nhật lên $($m.ver)" }
 }
 
+# Chuyển thư mục: lần mở đầu tải app từ kho công khai (kiểm mã SHA-256). Về sau app tự có nút Cập nhật của nó.
+function Open-ChuyenThuMuc {
+  $exe = Join-Path $root 'chuyen-thu-muc\ChuyenThuMuc.exe'
+  if (-not (Test-Path $exe)) {
+    $goc = $nguon[0] + 'chuyen-thu-muc/'; $ProgressPreference = 'SilentlyContinue'; $t = "$exe.tai"
+    try {
+      $m = Invoke-RestMethod -UseBasicParsing -Uri ($goc + 'capnhat.json?t=' + [guid]::NewGuid()) -TimeoutSec 10
+      [void](New-Item -ItemType Directory -Force -Path (Split-Path $exe))
+      Invoke-WebRequest -UseBasicParsing -Uri ($goc + 'ChuyenThuMuc.exe') -OutFile $t -TimeoutSec 600
+      if ((Get-FileHash $t -Algorithm SHA256).Hash -ne $m.sha) { return 'Tải chưa đủ, bấm lại sau ít phút.' }
+      Move-Item $t $exe -Force
+    } catch { return 'Chưa tải được Chuyển thư mục. Kiểm tra mạng rồi bấm lại.' }
+  }
+  Start-Process $exe
+  return 'Đang mở Chuyển thư mục ở cửa sổ riêng...'
+}
+
 if (-not $env:TVN_KHONG_MO) {
   $mo = $false
   foreach ($c in "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe") {
@@ -110,6 +127,9 @@ while ($listener.IsListening) {
         if (Test-Path $py) { Start-Process $py -ArgumentList ('"' + (Join-Path $root 'dich-sach\app\app.py') + '"'); Send-Json $ctx @{ thongBao = 'Đang mở Dịch sách ở cửa sổ riêng...' } }
         else { Send-Json $ctx @{ thongBao = 'Bản này chưa có Dịch sách, tải StudioAI.zip mới một lần.' } }
         continue
+      }
+      if ($path -eq '/api/mo' -and $ctx.Request.QueryString['app'] -eq 'chuyenthumuc') {
+        Send-Json $ctx @{ thongBao = (Open-ChuyenThuMuc) }; $lastPing = Get-Date; continue
       }
       if ($path -eq '/api/capnhat') { Send-Json $ctx (Update-App); continue }
       if ($path -eq '/api/ps') { Send-Json $ctx @{ thongBao = (Invoke-Jsx ([string]$ctx.Request.QueryString['file'])) }; continue }
