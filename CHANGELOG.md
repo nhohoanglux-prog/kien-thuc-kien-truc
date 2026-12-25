@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.13: mục Portfolio kiểu mới (thanh kéo bốn mức dày thưa, bấm ảnh mở đồ án tại chỗ).
 - 2026-12-25: studio-app 0.9.12: biểu tượng Vuông tròn.
 - 2026-12-25: studio-app 0.9.11: đổi tên thành Arch Nho Phúc, nhạc nền (nút Tắt nhạc), mục Bảng việc.
 - 2026-12-25: studio-app 0.9.10: ảnh tool mới, gọn danh sách tool.
