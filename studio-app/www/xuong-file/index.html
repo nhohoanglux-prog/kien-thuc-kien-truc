@@ -1041,7 +1041,10 @@ onmessage = async ({ data: { id, type, data } }) => {
     switch (type) {
       case "load":
         importScripts(data + "ffmpeg-core.js");
-        core = await self.createFFmpegCore({ mainScriptUrlOrBlob: data + "ffmpeg-core.js#" + btoa(JSON.stringify({ wasmURL: data + "ffmpeg-core.wasm", workerURL: data + "ffmpeg-core.worker.js" })) });
+        /* Bản web (Cloudflare giới hạn 25 MB/file) chia wasm làm hai phần .1 .2: có thì ghép lại, không có thì dùng file nguyên. */
+        let wasm = data + "ffmpeg-core.wasm";
+        try { const p = await Promise.all([1, 2].map(i => fetch(wasm + "." + i).then(r => r.ok ? r.arrayBuffer() : null))); if (p[0] && p[1]) wasm = URL.createObjectURL(new Blob(p, { type: "application/wasm" })); } catch (e) {}
+        core = await self.createFFmpegCore({ mainScriptUrlOrBlob: data + "ffmpeg-core.js#" + btoa(JSON.stringify({ wasmURL: wasm, workerURL: data + "ffmpeg-core.worker.js" })) });
         core.setLogger(e => postMessage({ type: "log", data: e }));
         break;
       case "exec": core.setTimeout(-1); core.exec(...data); r = core.ret; core.reset(); break;

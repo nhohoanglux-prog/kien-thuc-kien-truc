@@ -1,7 +1,7 @@
 /* Studio AI của Nho: vẽ trang từ window.DL (du-lieu.js công khai, du-lieu-rieng.js chỉ trong app) */
 const DL=window.DL,$=i=>document.getElementById(i),inApp=location.hostname==='127.0.0.1';
 /* trang của tool: chạy ngay trong trình duyệt. Xem ngoài web GitHub/app (bản claude.ai) thì trỏ về web GitHub */
-const GOC=inApp||/github\.io$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';
+const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';
 const trang=t=>t.app||(t.mo==='khoiphuc'?'khoi-phuc/index.html':'');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!DL.rieng)document.body.classList.add('cong');
