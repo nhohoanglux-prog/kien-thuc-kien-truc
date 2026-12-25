@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.3.1: thêm ảnh bìa đồ án (chủ kho duyệt công khai).
 - 2026-12-25: studio-app 0.3.0: giao diện mới; thêm index.html ở gốc để mở trang bằng link ngắn khi bật GitHub Pages.
 - 2026-12-25: studio-app 0.2.0: thêm Đọc to, Nén, đổi SKP và mã Dịch sách vào bản cập nhật của app.
 - 2026-12-25: thêm skill chon-dung-skill (việc nào dùng skill nào) + 2 skill chữ từ obra/superpowers (MIT).
