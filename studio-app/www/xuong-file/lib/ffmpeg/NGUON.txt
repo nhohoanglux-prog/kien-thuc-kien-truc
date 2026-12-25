@@ -1,0 +1,1 @@
+FFmpeg (GPL), ban dung ffmpeg.wasm core. Ma nguon: https://github.com/ffmpegwasm/ffmpeg.wasm

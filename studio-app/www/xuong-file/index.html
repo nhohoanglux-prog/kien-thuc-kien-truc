@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xưởng File</title>
+<meta name="description" content="Đổi video, ghi âm sang MP3, đổi và nén ảnh, nén, ghép, tách PDF ngay trên máy. Không tải file lên đâu, không giới hạn.">
+<meta name="theme-color" content="#2563eb">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xưởng File">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Xưởng File · a tool hub in the spirit of CloudConvert and PDF24, but everything runs on the device.
+   Layout: header with look switcher; home grid of tools grouped Âm thanh / Ảnh / PDF; each tool opens a view with
+   drop zone, options (size target or quality), file cards and results. Four looks share one token set. */
+:root {
+  --bg: #eef2f8; --surface: rgba(255,255,255,.84); --solid: #ffffff; --fg: #0e1726; --muted: #586579; --line: rgba(14,23,38,.11);
+  --accent: #2563eb; --accent2: #06b6d4; --on-accent: #ffffff; --soft: rgba(37,99,235,.10);
+  --fit: #059669; --fit-soft: rgba(5,150,105,.12); --over: #d97706; --over-soft: rgba(217,119,6,.13); --err: #dc2626;
+  --track: rgba(14,23,38,.07); --ghost: rgba(14,23,38,.2); --shadow: 0 1px 2px rgba(14,23,38,.06), 0 8px 24px rgba(14,23,38,.06);
+  --radius: 16px; --grid: none; --head: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --sans: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif; --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --c-audio: #7c3aed; --c-image: #0891b2; --c-pdf: #dc2626;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0f1a; --surface: rgba(22,31,48,.8); --solid: #141d2e; --fg: #e8eef8; --muted: #95a3b8; --line: rgba(232,238,248,.11);
+    --accent: #60a5fa; --accent2: #22d3ee; --on-accent: #06101f; --soft: rgba(96,165,250,.14);
+    --fit: #34d399; --fit-soft: rgba(52,211,153,.14); --over: #fbbf24; --over-soft: rgba(251,191,36,.14); --err: #f87171;
+    --track: rgba(232,238,248,.08); --ghost: rgba(232,238,248,.25); --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.25);
+    --c-audio: #a78bfa; --c-image: #22d3ee; --c-pdf: #f87171; color-scheme: dark;
+  }
+}
+body[data-style="neon"] {
+  --bg: #05070d; --surface: rgba(16,21,36,.88); --solid: #10152a; --fg: #eaf6ff; --muted: #8a9bb5; --line: rgba(80,220,255,.16);
+  --accent: #22e3ff; --accent2: #c26bff; --on-accent: #041018; --soft: rgba(34,227,255,.12);
+  --fit: #a3f75b; --fit-soft: rgba(163,247,91,.12); --over: #ff5fb0; --over-soft: rgba(255,95,176,.13); --err: #ff6b6b;
+  --track: rgba(234,246,255,.07); --ghost: rgba(34,227,255,.3); --shadow: 0 0 0 1px rgba(34,227,255,.08), 0 10px 40px rgba(0,0,0,.5);
+  --radius: 14px; --head: var(--mono); --c-audio: #c26bff; --c-image: #22e3ff; --c-pdf: #ff5fb0; color-scheme: dark;
+}
+body[data-style="blueprint"] {
+  --bg: #0c2a4d; --surface: rgba(12,42,77,.93); --solid: #10335c; --fg: #e9f3ff; --muted: #9dbbdc; --line: rgba(160,205,255,.3);
+  --accent: #8fd3ff; --accent2: #8fd3ff; --on-accent: #082038; --soft: rgba(143,211,255,.14);
+  --fit: #8ff0c4; --fit-soft: rgba(143,240,196,.14); --over: #ffc078; --over-soft: rgba(255,192,120,.15); --err: #ff9a8a;
+  --track: rgba(160,205,255,.12); --ghost: rgba(160,205,255,.38); --shadow: none; --radius: 4px; --head: var(--mono);
+  --grid: linear-gradient(rgba(160,205,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(160,205,255,.1) 1px, transparent 1px);
+  --c-audio: #c9b6ff; --c-image: #8fd3ff; --c-pdf: #ffb3a6; color-scheme: dark;
+}
+body[data-style="win"] {
+  --bg: #15171d; --surface: rgba(255,255,255,.06); --solid: #23262f; --fg: #f3f4f8; --muted: #a7acb9; --line: rgba(255,255,255,.12);
+  --accent: #7aa7ff; --accent2: #a58bff; --on-accent: #0c1426; --soft: rgba(122,167,255,.16);
+  --fit: #8be3b4; --fit-soft: rgba(139,227,180,.14); --over: #ffc26b; --over-soft: rgba(255,194,107,.14); --err: #ff9c9c;
+  --track: rgba(255,255,255,.07); --ghost: rgba(255,255,255,.35); --shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 12px 32px rgba(0,0,0,.35);
+  --radius: 12px; --c-audio: #b9a3ff; --c-image: #7fd8ff; --c-pdf: #ff9c9c; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.55; min-height: 100vh; -webkit-text-size-adjust: 100%; }
+body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background-image: radial-gradient(1100px 600px at 5% -10%, var(--soft), transparent 60%), radial-gradient(900px 500px at 105% 10%, var(--soft), transparent 60%); }
+body[data-style="blueprint"]::after { background-image: var(--grid); background-size: 24px 24px; }
+body[data-style="win"]::after { background-image: radial-gradient(900px 520px at 0% 0%, rgba(122,167,255,.22), transparent 60%), radial-gradient(800px 500px at 100% 20%, rgba(165,139,255,.18), transparent 60%), radial-gradient(900px 600px at 50% 110%, rgba(139,227,180,.10), transparent 60%); }
+.wrap { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+
+/* header */
+header { padding-top: env(safe-area-inset-top, 0px); }
+header .wrap { padding-block: 18px 6px; display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.logo { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--on-accent); flex: none; box-shadow: 0 6px 18px var(--soft); }
+body[data-style="blueprint"] .logo { background: transparent; border: 1.5px solid var(--accent); color: var(--accent); border-radius: 4px; box-shadow: none; }
+h1 { margin: 0; font-family: var(--head); font-size: 22px; line-height: 1.15; font-weight: 800; }
+body[data-style="neon"] h1, body[data-style="blueprint"] h1 { font-weight: 600; }
+.tag-line { margin: 0; color: var(--muted); font-size: 13.5px; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.looks { display: flex; gap: 4px; padding: 4px; background: var(--track); border-radius: 12px; }
+.look { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid transparent; cursor: pointer; padding: 0; }
+.look[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--soft); }
+.lk-glass { background: linear-gradient(135deg, #f4f7fc 50%, #2563eb 50%); }
+.lk-neon { background: linear-gradient(135deg, #05070d 50%, #22e3ff 50%); }
+.lk-blue { background: #0c2a4d; background-image: linear-gradient(rgba(160,205,255,.4) 1px, transparent 1px), linear-gradient(90deg, rgba(160,205,255,.4) 1px, transparent 1px); background-size: 6px 6px; }
+.lk-win { background: radial-gradient(14px 14px at 20% 20%, #7aa7ff, transparent), radial-gradient(14px 14px at 90% 80%, #a58bff, transparent), #15171d; }
+a.navbtn, a.back, a.tool, a.brand { text-decoration: none; }
+.navbtn { color: var(--fg); border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 7px 12px; font-weight: 600; font-size: 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.navbtn .count { font-family: var(--mono); font-size: 12px; background: var(--soft); color: var(--accent); border-radius: 99px; padding: 0 7px; }
+
+main .wrap { padding-block: 14px 64px; display: grid; gap: 16px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.note { font-size: 14px; color: var(--muted); margin: 0; }
+.ico { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; background: var(--soft); color: var(--accent); flex: none; }
+body[data-style="blueprint"] .ico { border-radius: 3px; border: 1px solid var(--line); background: transparent; }
+
+/* home */
+.hero { display: grid; gap: 6px; padding: 8px 2px 0; }
+.hero h2 { margin: 0; font-family: var(--head); font-size: clamp(24px, 5vw, 34px); line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+.hero p { margin: 0; color: var(--muted); max-width: 62ch; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.badge { font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--fit-soft); color: var(--fit); }
+.group { display: grid; gap: 10px; }
+.group h3 { margin: 6px 2px 0; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.group h3 i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.tool { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; text-align: left; padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); cursor: pointer; text-decoration: none; color: inherit; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.tool:hover { border-color: var(--accent); transform: translateY(-1px); }
+.tool b { display: block; font-size: 15.5px; }
+.tool span.d { display: block; font-size: 13.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+.tool .ico { width: 38px; height: 38px; }
+.tool.audio .ico { color: var(--c-audio); background: color-mix(in srgb, var(--c-audio) 14%, transparent); }
+.tool.image .ico { color: var(--c-image); background: color-mix(in srgb, var(--c-image) 14%, transparent); }
+.tool.pdf .ico { color: var(--c-pdf); background: color-mix(in srgb, var(--c-pdf) 14%, transparent); }
+.compare { overflow-x: auto; }
+.compare table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+.compare th, .compare td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.compare th { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.compare td.y { color: var(--fit); font-weight: 600; }
+
+/* tool view */
+.tool-head { display: grid; grid-template-columns: auto auto 1fr; gap: 12px; align-items: center; }
+.back { color: var(--fg); border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.tool-head h2 { margin: 0; font-family: var(--head); font-size: clamp(20px, 4.4vw, 26px); line-height: 1.2; }
+.tool-head p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.drop { border-radius: var(--radius); padding: 22px 16px; display: grid; gap: 10px; justify-items: center; text-align: center; background: var(--surface); border: 1.5px dashed var(--ghost); box-shadow: var(--shadow); }
+.drop.hot { border-color: var(--accent); background: var(--soft); }
+.drop p { margin: 0; }
+.drop .big { font-family: var(--head); font-weight: 700; font-size: 17px; }
+.btn { font-size: 15px; font-weight: 600; border: 1px solid var(--line); background: var(--solid); color: var(--fg); padding: 10px 18px; border-radius: 11px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; color: var(--on-accent); box-shadow: 0 6px 18px var(--soft); }
+body[data-style="blueprint"] .btn { border-radius: 3px; }
+body[data-style="blueprint"] .btn.primary { background: var(--accent); }
+.btn.small { font-size: 14px; padding: 7px 12px; border-radius: 9px; }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--err); }
+.btn:disabled { opacity: .45; cursor: default; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grow { flex: 1 1 auto; }
+
+/* options */
+.opt { display: grid; gap: 6px; }
+.opt > .k { font-size: 12.5px; color: var(--muted); font-weight: 700; letter-spacing: .03em; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { position: relative; }
+.pill input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pill span { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--solid); font-size: 14px; font-weight: 500; white-space: nowrap; }
+body[data-style="blueprint"] .pill span { border-radius: 3px; background: transparent; }
+.pill input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field { display: inline-flex; align-items: center; gap: 8px; }
+.field input[type=number], .field input[type=text], .txt { width: 92px; font-family: var(--mono); font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--solid); color: var(--fg); }
+.txt.wide { width: 100%; font-family: var(--sans); }
+.check { display: inline-flex; gap: 8px; align-items: center; font-size: 14.5px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+.slider output { font-family: var(--mono); font-weight: 600; min-width: 92px; text-align: right; }
+.opts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.sub-opts { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--track); }
+
+/* file cards */
+.cards { display: grid; gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 12px; box-shadow: var(--shadow); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.c-head { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.fname { min-width: 0; font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.fname small { display: block; font-weight: 400; color: var(--muted); font-family: var(--mono); font-size: 12.5px; margin-top: 2px; }
+.x { background: none; border: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 4px 8px; cursor: pointer; border-radius: 8px; }
+.x:hover { color: var(--err); background: var(--track); }
+.order { display: inline-flex; gap: 2px; }
+.order button { border: 1px solid var(--line); background: var(--solid); border-radius: 8px; width: 32px; height: 32px; cursor: pointer; }
+.media { width: 100%; max-height: 200px; border-radius: 10px; background: #000; }
+audio.media { background: transparent; height: 40px; }
+.trim { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.trim .opt .field { width: 100%; }
+.trim .txt { width: 100%; min-width: 0; }
+.est { font-size: 14px; color: var(--muted); margin: 0; }
+.est b { color: var(--fg); font-family: var(--mono); font-weight: 600; }
+.est.warn { color: var(--over); }
+.prog { position: relative; height: 10px; background: var(--track); border-radius: 99px; overflow: hidden; }
+.prog i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .25s; border-radius: 99px; }
+.status { font-size: 14px; color: var(--muted); }
+.status.err { color: var(--err); }
+.thumb { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; background: var(--track); flex: none; }
+
+/* results */
+.meter { display: grid; gap: 10px; padding: 14px; border-radius: calc(var(--radius) - 4px); background: var(--track); }
+.readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.readout .from { font-family: var(--mono); color: var(--muted); text-decoration: line-through; text-decoration-color: var(--ghost); }
+.readout .to { font-family: var(--mono); font-size: 26px; font-weight: 600; line-height: 1.1; }
+.readout .delta { font-family: var(--mono); font-weight: 600; font-size: 13.5px; padding: 2px 8px; border-radius: 99px; }
+.delta.fit { background: var(--fit-soft); color: var(--fit); } .delta.over { background: var(--over-soft); color: var(--over); }
+.mbar { position: relative; height: 16px; margin-top: 18px; }
+.mbar .ghost { position: absolute; inset: 0 auto 0 0; border: 1.5px dashed var(--ghost); border-radius: 6px; }
+.mbar .fill { position: absolute; top: 2px; bottom: 2px; left: 2px; border-radius: 4px; min-width: 4px; }
+.fill.fit { background: var(--fit); } .fill.over { background: var(--over); }
+.mbar .limit { position: absolute; top: -18px; bottom: -4px; width: 0; border-left: 2px solid var(--fg); }
+.mbar .limit span { position: absolute; top: -2px; font-size: 11.5px; font-weight: 600; font-family: var(--mono); white-space: nowrap; }
+.limit.l span { left: 6px; } .limit.r span { right: 6px; }
+.verdict { font-size: 14px; font-weight: 600; }
+.verdict.fit { color: var(--fit); } .verdict.over { color: var(--over); }
+.results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.results li { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--solid); border: 1px solid var(--line); font-size: 14px; }
+body[data-style="blueprint"] .results li { background: transparent; border-radius: 3px; }
+.results .rn { min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
+.results .rn small { display: block; color: var(--muted); font-weight: 400; }
+.rs { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs.over { color: var(--over); }
+
+/* history */
+.day { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 2px 0; }
+.hrow { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 10px; box-shadow: var(--shadow); }
+.h-top { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.h-size { font-family: var(--mono); font-size: 14px; text-align: right; white-space: nowrap; }
+.h-size b { color: var(--fit); }
+.hf { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; align-items: center; font-size: 13.5px; padding: 8px 10px; border-radius: 10px; background: var(--track); }
+.hf .n { min-width: 0; overflow-wrap: anywhere; }
+.empty { text-align: center; padding: 28px 16px; color: var(--muted); display: grid; gap: 8px; justify-items: center; }
+.sbar { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.sbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+/* naming sheet */
+.sheet-bg { position: fixed; inset: 0; z-index: 30; background: rgba(5,8,14,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: grid; align-items: end; justify-items: center; overflow-y: auto;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+@media (min-width: 600px) { .sheet-bg { align-items: center; } }
+.sheet { width: 100%; max-width: 480px; background: var(--solid); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.sh-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; }
+.sheet input[type=text], .sheet input[type=date], .sheet input[type=time] { width: 100%; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--track); color: var(--fg); min-width: 0; }
+.sh-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); background: transparent; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+.sh-preview { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--soft); }
+.sh-preview b { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; }
+.sh-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sh-btns .btn.primary { grid-column: 1 / -1; order: -1; padding: 12px; font-size: 16px; }
+@media (min-width: 600px) { .sh-btns { display: flex; justify-content: flex-end; } .sh-btns .btn.primary { order: 0; } }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: min(92vw, 520px); z-index: 40; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+footer .wrap { padding-block: 0 32px; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+footer p { margin: 0; }
+@media (max-width: 560px) {
+  .results li, .hf { grid-template-columns: 1fr auto; }
+  .results li .btn, .hf .btn { justify-self: start; }
+  .h-top { grid-template-columns: auto 1fr; }
+  .h-size { grid-column: 1 / -1; text-align: left; }
+  .tool-head { grid-template-columns: auto 1fr; }
+  .tool-head .ico { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .prog i { transition: none; } .tool:hover { transform: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-audio" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 10.5l5-3v9l-5-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="2" fill="currentColor"/><path d="M4 18l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M9.5 13h5M9.5 16.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-squeeze" viewBox="0 0 24 24"><path d="M4 4l6 6M10 5v5H5M20 20l-6-6M14 19v-5h5M20 4l-6 6M19 10h-5V5M4 20l6-6M5 14h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 4v5a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4v3M18 4v5a4 4 0 0 1-4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v7M12 10l-6 6v5M12 10l6 6v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-img2pdf" viewBox="0 0 24 24"><rect x="2.5" y="5" width="9" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13 9h3M14.5 7.5L16 9l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17 4h3.5v16H12v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pdf2img" viewBox="0 0 24 24"><path d="M3 4h6l3 3v9H3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M13.5 11h3M15 9.5l1.5 1.5L15 12.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><rect x="17" y="13" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#">
+      <span class="logo"><svg width="24" height="24"><use href="#i-squeeze"/></svg></span>
+      <span><h1>Xưởng File</h1><p class="tag-line">Đổi và nén file ngay trên máy</p></span>
+    </a>
+    <div class="top-actions">
+      <div class="looks" role="group" aria-label="Giao diện">
+        <button class="look lk-glass" type="button" data-s="glass" aria-pressed="true" title="Kính" aria-label="Giao diện Kính"></button>
+        <button class="look lk-neon" type="button" data-s="neon" aria-pressed="false" title="Neon" aria-label="Giao diện Neon"></button>
+        <button class="look lk-blue" type="button" data-s="blueprint" aria-pressed="false" title="Bản vẽ" aria-label="Giao diện Bản vẽ"></button>
+        <button class="look lk-win" type="button" data-s="win" aria-pressed="false" title="Kính tối" aria-label="Giao diện Kính tối"></button>
+      </div>
+      <a class="navbtn" href="#lich-su"><svg width="16" height="16"><use href="#i-history"/></svg>Lịch sử <span class="count" id="histCount">0</span></a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <div class="wrap view" id="v-home">
+    <section class="hero">
+      <h2>Đổi định dạng, chỉnh dung lượng, không tải file lên đâu</h2>
+      <p>Mọi xử lý chạy ngay trong trình duyệt của bạn. Dùng được trên máy tính và iPhone, không giới hạn số lượt hay dung lượng.</p>
+      <div class="badges"><span class="badge">Không gửi file đi</span><span class="badge">Không giới hạn lượt</span><span class="badge">Chạy được khi mất mạng</span></div>
+    </section>
+    <section class="group" aria-labelledby="g-audio"><h3 id="g-audio"><i style="background:var(--c-audio)"></i>Âm thanh</h3>
+      <div class="tools">
+        <a class="tool audio" href="#mp3"><span class="ico"><svg width="22" height="22"><use href="#i-audio"/></svg></span><span><b>Video, ghi âm → MP3</b><span class="d">Lấy tiếng từ video (mp4, mov, webm), chọn dung lượng hoặc chất lượng, cắt đầu cuối, đặt tên theo ngày giờ.</span></span></a>
+      </div>
+    </section>
+    <section class="group" aria-labelledby="g-image"><h3 id="g-image"><i style="background:var(--c-image)"></i>Ảnh</h3>
+      <div class="tools">
+        <a class="tool image" href="#anh"><span class="ico"><svg width="22" height="22"><use href="#i-image"/></svg></span><span><b>Đổi và nén ảnh</b><span class="d">JPG, PNG, WebP, HEIC → JPG. Chỉnh kích thước, chất lượng hoặc dung lượng đích.</span></span></a>
+        <a class="tool image" href="#anh-pdf"><span class="ico"><svg width="22" height="22"><use href="#i-img2pdf"/></svg></span><span><b>Ảnh → PDF</b><span class="d">Gộp nhiều ảnh thành một PDF, sắp thứ tự, chọn khổ A4 hoặc theo ảnh.</span></span></a>
+      </div>
+    </section>
+    <section class="group" aria-labelledby="g-pdf"><h3 id="g-pdf"><i style="background:var(--c-pdf)"></i>PDF</h3>
+      <div class="tools">
+        <a class="tool pdf" href="#nen-pdf"><span class="ico"><svg width="22" height="22"><use href="#i-squeeze"/></svg></span><span><b>Nén PDF</b><span class="d">Chỉnh DPI, chất lượng ảnh, thang xám, hoặc gõ dung lượng muốn ra.</span></span></a>
+        <a class="tool pdf" href="#ghep-pdf"><span class="ico"><svg width="22" height="22"><use href="#i-merge"/></svg></span><span><b>Ghép PDF</b><span class="d">Nối nhiều PDF thành một, kéo thứ tự trước khi ghép.</span></span></a>
+        <a class="tool pdf" href="#tach-pdf"><span class="ico"><svg width="22" height="22"><use href="#i-split"/></svg></span><span><b>Tách PDF</b><span class="d">Mỗi trang một file, mỗi N trang, theo khoảng trang, hoặc theo dung lượng.</span></span></a>
+        <a class="tool pdf" href="#pdf-anh"><span class="ico"><svg width="22" height="22"><use href="#i-pdf2img"/></svg></span><span><b>PDF → ảnh</b><span class="d">Xuất từng trang thành JPG hoặc PNG, chọn DPI và khoảng trang.</span></span></a>
+      </div>
+    </section>
+    <section class="panel compare" aria-labelledby="cmp">
+      <span class="lbl" id="cmp">So với CloudConvert và PDF24</span>
+      <table>
+        <thead><tr><th></th><th>Xưởng File</th><th>CloudConvert</th><th>PDF24 Tools</th></tr></thead>
+        <tbody>
+          <tr><td>File của bạn</td><td class="y">Ở lại trên máy</td><td>Tải lên máy chủ, xóa sau khi xong</td><td>Tải lên máy chủ ở Đức, xóa sau 1 giờ</td></tr>
+          <tr><td>Giới hạn miễn phí</td><td class="y">Không giới hạn</td><td>Khoảng 10 lượt/ngày, 25 MB/file</td><td>Không giới hạn, có quảng cáo</td></tr>
+          <tr><td>Chỉnh dung lượng ra</td><td class="y">Gõ số MB hoặc kéo chất lượng</td><td>Chỉnh bitrate, chất lượng</td><td>Chỉnh DPI, chất lượng (PDF)</td></tr>
+          <tr><td>Số định dạng</td><td>Ít hơn: MP3, ảnh, PDF</td><td class="y">Hơn 200</td><td>Tập trung vào PDF</td></tr>
+          <tr><td>Tốc độ với file lớn</td><td>Tùy sức máy</td><td class="y">Máy chủ mạnh</td><td class="y">Máy chủ mạnh</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- MP3 -->
+  <div class="wrap view" id="v-mp3" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-audio)"><svg width="22" height="22"><use href="#i-audio"/></svg></span><div><h2>Video, ghi âm → MP3</h2><p>Lấy tiếng từ video hoặc đổi ghi âm sang MP3, chỉnh dung lượng theo ý.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Tùy chọn</span>
+      <div class="opt"><span class="k">Chỉnh dung lượng theo</span>
+        <div class="pills" role="radiogroup" aria-label="Kiểu chỉnh dung lượng">
+          <label class="pill"><input type="radio" name="m-mode" id="m-mode-size" value="size" checked><span>Dung lượng muốn ra</span></label>
+          <label class="pill"><input type="radio" name="m-mode" id="m-mode-q" value="quality"><span>Chất lượng (bitrate)</span></label>
+        </div>
+      </div>
+      <div class="sub-opts" id="m-size-box">
+        <div class="row"><label class="field" for="m-target">Không quá <input type="number" id="m-target" min="0.1" step="0.5" value="29"> MB</label>
+          <span class="pills"><button class="chip" type="button" data-mb="29">29 MB (Project)</button><button class="chip" type="button" data-mb="10">10 MB</button><button class="chip" type="button" data-mb="25">25 MB</button></span></div>
+        <label class="check"><input type="checkbox" id="m-split" checked> Tự chia thành nhiều file nếu phải hạ chất lượng quá thấp mới vừa</label>
+        <p class="note">Tool tự chọn bitrate cao nhất mà vẫn dưới số MB này (tối đa 128 kbps cho mono, và không cao hơn file gốc). MP3 dùng bitrate cố định nên dung lượng ra rất sát dự kiến.</p>
+      </div>
+      <div class="sub-opts" id="m-q-box" hidden>
+        <div class="slider"><input type="range" id="m-q" min="0" max="13" step="1" value="6" aria-label="Bitrate"><output id="m-q-out" for="m-q">64 kbps</output></div>
+        <p class="note" id="m-q-hint"></p>
+      </div>
+      <div class="opts-grid">
+        <div class="opt"><span class="k">Kênh</span>
+          <div class="pills" role="radiogroup" aria-label="Kênh">
+            <label class="pill"><input type="radio" name="m-ch" id="m-ch-1" value="1" checked><span>Mono (giọng nói)</span></label>
+            <label class="pill"><input type="radio" name="m-ch" id="m-ch-2" value="2"><span>Stereo (nhạc)</span></label>
+          </div>
+        </div>
+        <div class="opt"><span class="k">Xử lý tiếng</span>
+          <label class="check"><input type="checkbox" id="m-hp" checked> Lọc tiếng ù dưới 80 Hz</label>
+          <label class="check"><input type="checkbox" id="m-norm" checked> Cân bằng âm lượng (to nhỏ đều nhau)</label>
+        </div>
+        <div class="opt"><span class="k">Đặt tên</span>
+          <label class="check"><input type="checkbox" id="m-ask" checked> Hỏi đặt tên theo ngày giờ khi thêm file</label>
+        </div>
+      </div>
+    </section>
+    <section class="drop" data-drop="mp3"><p class="big">Thả video hoặc ghi âm vào đây</p><p class="note">mp4, mov, mkv (OBS), webm, m4a, mp3, wav, aac, ogg. File nặng vài GB vẫn được: tool đọc từng đoạn nhỏ.</p>
+      <button class="btn primary" type="button" data-pick="mp3">Chọn file</button>
+      <input type="file" id="f-mp3" multiple hidden accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.flac,.mp4,.mov,.m4v,.webm,.mkv"></section>
+    <div class="row" id="mp3-bulk" hidden><span class="note grow" id="mp3-queue"></span><button class="btn small primary" id="mp3-all" type="button">Chuyển tất cả</button><button class="btn small" id="mp3-zip" type="button" disabled>Tải tất cả (.zip)</button></div>
+    <div class="cards" id="mp3-list"></div>
+  </div>
+
+  <!-- IMAGE -->
+  <div class="wrap view" id="v-anh" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-image)"><svg width="22" height="22"><use href="#i-image"/></svg></span><div><h2>Đổi và nén ảnh</h2><p>JPG, PNG, WebP, HEIC → JPG/PNG/WebP. Chỉnh kích thước và dung lượng.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Tùy chọn</span>
+      <div class="opts-grid">
+        <div class="opt"><span class="k">Định dạng ra</span>
+          <div class="pills" role="radiogroup" aria-label="Định dạng ra">
+            <label class="pill"><input type="radio" name="i-fmt" id="i-fmt-jpg" value="jpeg" checked><span>JPG</span></label>
+            <label class="pill"><input type="radio" name="i-fmt" id="i-fmt-png" value="png"><span>PNG</span></label>
+            <label class="pill"><input type="radio" name="i-fmt" id="i-fmt-webp" value="webp"><span>WebP</span></label>
+          </div>
+        </div>
+        <div class="opt"><span class="k">Kích thước</span>
+          <div class="pills" role="radiogroup" aria-label="Kích thước">
+            <label class="pill"><input type="radio" name="i-size" id="i-size-keep" value="keep"><span>Giữ nguyên</span></label>
+            <label class="pill"><input type="radio" name="i-size" id="i-size-max" value="max" checked><span>Cạnh dài tối đa</span></label>
+          </div>
+          <label class="field" for="i-edge"><input type="number" id="i-edge" min="100" max="12000" step="100" value="2000"> px</label>
+        </div>
+      </div>
+      <div class="opt"><span class="k">Chỉnh dung lượng theo</span>
+        <div class="pills" role="radiogroup" aria-label="Kiểu chỉnh dung lượng ảnh">
+          <label class="pill"><input type="radio" name="i-mode" id="i-mode-q" value="quality" checked><span>Chất lượng</span></label>
+          <label class="pill"><input type="radio" name="i-mode" id="i-mode-size" value="size"><span>Dung lượng muốn ra</span></label>
+        </div>
+      </div>
+      <div class="sub-opts" id="i-q-box"><div class="slider"><input type="range" id="i-q" min="10" max="100" step="5" value="80" aria-label="Chất lượng ảnh"><output id="i-q-out" for="i-q">80%</output></div><p class="note">PNG không có mức chất lượng; muốn PNG nhỏ hơn thì giảm kích thước.</p></div>
+      <div class="sub-opts" id="i-size-box" hidden><label class="field" for="i-target">Mỗi ảnh không quá <input type="number" id="i-target" min="10" step="10" value="500"> KB</label><p class="note">Tool tự dò chất lượng, nếu vẫn lớn thì thu nhỏ ảnh dần.</p></div>
+    </section>
+    <section class="drop" data-drop="anh"><p class="big">Thả ảnh vào đây</p><p class="note">JPG, PNG, WebP, GIF, HEIC (ảnh iPhone).</p>
+      <button class="btn primary" type="button" data-pick="anh">Chọn ảnh</button>
+      <input type="file" id="f-anh" multiple hidden accept="image/*,.heic,.heif"></section>
+    <div class="row" id="anh-bulk" hidden><span class="note grow" id="anh-info"></span><button class="btn small primary" id="anh-run" type="button">Chuyển tất cả</button><button class="btn small" id="anh-zip" type="button" disabled>Tải tất cả (.zip)</button><button class="btn small ghost" id="anh-clear" type="button">Xóa danh sách</button></div>
+    <div class="cards" id="anh-list"></div>
+  </div>
+
+  <!-- PDF COMPRESS -->
+  <div class="wrap view" id="v-nen-pdf" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-pdf)"><svg width="22" height="22"><use href="#i-squeeze"/></svg></span><div><h2>Nén PDF</h2><p>Giảm dung lượng PDF theo DPI và chất lượng ảnh, hoặc gõ số MB muốn ra.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Tùy chọn</span>
+      <div class="opt"><span class="k">Cách nén</span>
+        <div class="pills" role="radiogroup" aria-label="Cách nén">
+          <label class="pill"><input type="radio" name="p-mode" id="p-mode-strong" value="strong" checked><span>Nén mạnh (trang thành ảnh)</span></label>
+          <label class="pill"><input type="radio" name="p-mode" id="p-mode-light" value="light"><span>Nén nhẹ (giữ chữ)</span></label>
+        </div>
+      </div>
+      <div id="p-strong-box" class="sub-opts">
+        <div class="opt"><span class="k">Chỉnh theo</span>
+          <div class="pills" role="radiogroup" aria-label="Kiểu chỉnh">
+            <label class="pill"><input type="radio" name="p-by" id="p-by-set" value="set" checked><span>DPI và chất lượng</span></label>
+            <label class="pill"><input type="radio" name="p-by" id="p-by-size" value="size"><span>Dung lượng muốn ra</span></label>
+          </div>
+        </div>
+        <div id="p-set-box" class="opts-grid">
+          <div class="opt"><span class="k">DPI (độ nét trang)</span><div class="slider"><input type="range" id="p-dpi" min="50" max="300" step="10" value="120" aria-label="DPI"><output id="p-dpi-out" for="p-dpi">120 DPI</output></div></div>
+          <div class="opt"><span class="k">Chất lượng ảnh</span><div class="slider"><input type="range" id="p-q" min="20" max="95" step="5" value="70" aria-label="Chất lượng ảnh"><output id="p-q-out" for="p-q">70%</output></div></div>
+        </div>
+        <div id="p-size-box" hidden><label class="field" for="p-target">Không quá <input type="number" id="p-target" min="0.1" step="0.5" value="10"> MB</label></div>
+        <label class="check"><input type="checkbox" id="p-gray"> Chuyển sang thang xám (nhỏ hơn nữa, mất màu)</label>
+        <p class="note">Nén mạnh biến mỗi trang thành ảnh: nhỏ hơn nhiều nhưng không chọn hay tìm chữ được. 120 DPI đọc rõ trên màn hình, 200 DPI cho bản in.</p>
+      </div>
+      <p class="note" id="p-light-box" hidden>Nén nhẹ sắp xếp lại cấu trúc file, giữ nguyên chữ và hình. Thường chỉ giảm 5–30%; file đã tối ưu thì có thể không giảm.</p>
+    </section>
+    <section class="drop" data-drop="nen-pdf"><p class="big">Thả PDF vào đây</p><button class="btn primary" type="button" data-pick="nen-pdf">Chọn PDF</button>
+      <input type="file" id="f-nen-pdf" multiple hidden accept="application/pdf,.pdf"></section>
+    <div class="cards" id="nen-pdf-list"></div>
+  </div>
+
+  <!-- PDF MERGE -->
+  <div class="wrap view" id="v-ghep-pdf" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-pdf)"><svg width="22" height="22"><use href="#i-merge"/></svg></span><div><h2>Ghép PDF</h2><p>Nối nhiều file PDF thành một, theo thứ tự bạn sắp.</p></div></div>
+    <section class="drop" data-drop="ghep-pdf"><p class="big">Thả các file PDF vào đây</p><button class="btn primary" type="button" data-pick="ghep-pdf">Chọn PDF</button>
+      <input type="file" id="f-ghep-pdf" multiple hidden accept="application/pdf,.pdf"></section>
+    <section class="panel" id="ghep-box" hidden>
+      <span class="lbl">Thứ tự ghép</span>
+      <div class="cards" id="ghep-list"></div>
+      <div class="row"><label class="field grow" for="ghep-name" style="flex-wrap:wrap">Tên file ra <input class="txt wide" type="text" id="ghep-name" value="ghep.pdf" style="max-width:320px"></label><button class="btn primary" id="ghep-run" type="button">Ghép PDF</button></div>
+      <div class="status" id="ghep-status" aria-live="polite"></div>
+      <div id="ghep-out"></div>
+    </section>
+  </div>
+
+  <!-- PDF SPLIT -->
+  <div class="wrap view" id="v-tach-pdf" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-pdf)"><svg width="22" height="22"><use href="#i-split"/></svg></span><div><h2>Tách PDF</h2><p>Chia một PDF thành nhiều file nhỏ, giữ nguyên chữ và hình.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Cách tách</span>
+      <div class="pills" role="radiogroup" aria-label="Cách tách">
+        <label class="pill"><input type="radio" name="s-mode" id="s-mode-each" value="each"><span>Mỗi trang 1 file</span></label>
+        <label class="pill"><input type="radio" name="s-mode" id="s-mode-n" value="n"><span>Mỗi N trang</span></label>
+        <label class="pill"><input type="radio" name="s-mode" id="s-mode-range" value="range"><span>Theo khoảng trang</span></label>
+        <label class="pill"><input type="radio" name="s-mode" id="s-mode-size" value="size" checked><span>Theo dung lượng</span></label>
+      </div>
+      <div class="sub-opts" id="s-n-box" hidden><label class="field" for="s-n">Mỗi file <input type="number" id="s-n" min="1" step="1" value="10"> trang</label></div>
+      <div class="sub-opts" id="s-range-box" hidden><label class="opt" for="s-range"><span class="k">Khoảng trang, cách nhau bằng dấu phẩy</span><input class="txt wide" type="text" id="s-range" value="1-5, 6-10" placeholder="1-3, 4-10, 12"></label></div>
+      <div class="sub-opts" id="s-size-box"><label class="field" for="s-target">Mỗi file không quá <input type="number" id="s-target" min="0.5" step="0.5" value="29"> MB</label><p class="note">Mỗi phần cũng không quá 100 trang, để Claude đọc được cả hình.</p></div>
+    </section>
+    <section class="drop" data-drop="tach-pdf"><p class="big">Thả PDF vào đây</p><button class="btn primary" type="button" data-pick="tach-pdf">Chọn PDF</button>
+      <input type="file" id="f-tach-pdf" hidden accept="application/pdf,.pdf"></section>
+    <div class="cards" id="tach-pdf-list"></div>
+  </div>
+
+  <!-- IMAGES -> PDF -->
+  <div class="wrap view" id="v-anh-pdf" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-image)"><svg width="22" height="22"><use href="#i-img2pdf"/></svg></span><div><h2>Ảnh → PDF</h2><p>Gộp ảnh thành một PDF, mỗi ảnh một trang.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Tùy chọn</span>
+      <div class="opts-grid">
+        <div class="opt"><span class="k">Khổ trang</span>
+          <div class="pills" role="radiogroup" aria-label="Khổ trang">
+            <label class="pill"><input type="radio" name="ip-page" id="ip-page-fit" value="fit" checked><span>Theo ảnh</span></label>
+            <label class="pill"><input type="radio" name="ip-page" id="ip-page-a4" value="a4"><span>A4 dọc</span></label>
+            <label class="pill"><input type="radio" name="ip-page" id="ip-page-a4l" value="a4l"><span>A4 ngang</span></label>
+          </div>
+        </div>
+        <div class="opt"><span class="k">Lề</span>
+          <div class="pills" role="radiogroup" aria-label="Lề">
+            <label class="pill"><input type="radio" name="ip-margin" id="ip-m-0" value="0" checked><span>Không</span></label>
+            <label class="pill"><input type="radio" name="ip-margin" id="ip-m-1" value="20"><span>Nhỏ</span></label>
+            <label class="pill"><input type="radio" name="ip-margin" id="ip-m-2" value="40"><span>Vừa</span></label>
+          </div>
+        </div>
+        <div class="opt"><span class="k">Nén ảnh bên trong</span><div class="slider"><input type="range" id="ip-q" min="30" max="95" step="5" value="80" aria-label="Chất lượng ảnh"><output id="ip-q-out" for="ip-q">80%</output></div>
+          <label class="field" for="ip-edge">Cạnh dài <input type="number" id="ip-edge" min="500" max="8000" step="100" value="2000"> px</label></div>
+      </div>
+    </section>
+    <section class="drop" data-drop="anh-pdf"><p class="big">Thả ảnh vào đây</p><button class="btn primary" type="button" data-pick="anh-pdf">Chọn ảnh</button>
+      <input type="file" id="f-anh-pdf" multiple hidden accept="image/*,.heic,.heif"></section>
+    <section class="panel" id="ip-box" hidden>
+      <span class="lbl">Thứ tự trang</span>
+      <div class="cards" id="ip-list"></div>
+      <div class="row"><label class="field grow" for="ip-name" style="flex-wrap:wrap">Tên file ra <input class="txt wide" type="text" id="ip-name" value="anh.pdf" style="max-width:320px"></label><button class="btn primary" id="ip-run" type="button">Tạo PDF</button></div>
+      <div class="status" id="ip-status" aria-live="polite"></div>
+      <div id="ip-out"></div>
+    </section>
+  </div>
+
+  <!-- PDF -> IMAGES -->
+  <div class="wrap view" id="v-pdf-anh" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico" style="color:var(--c-pdf)"><svg width="22" height="22"><use href="#i-pdf2img"/></svg></span><div><h2>PDF → ảnh</h2><p>Xuất từng trang PDF thành ảnh.</p></div></div>
+    <section class="panel">
+      <span class="lbl">Tùy chọn</span>
+      <div class="opts-grid">
+        <div class="opt"><span class="k">Định dạng</span>
+          <div class="pills" role="radiogroup" aria-label="Định dạng ảnh">
+            <label class="pill"><input type="radio" name="pa-fmt" id="pa-fmt-jpg" value="jpeg" checked><span>JPG</span></label>
+            <label class="pill"><input type="radio" name="pa-fmt" id="pa-fmt-png" value="png"><span>PNG</span></label>
+          </div>
+        </div>
+        <div class="opt"><span class="k">DPI</span><div class="slider"><input type="range" id="pa-dpi" min="72" max="300" step="6" value="150" aria-label="DPI"><output id="pa-dpi-out" for="pa-dpi">150 DPI</output></div></div>
+        <div class="opt"><span class="k">Chất lượng JPG</span><div class="slider"><input type="range" id="pa-q" min="40" max="100" step="5" value="85" aria-label="Chất lượng JPG"><output id="pa-q-out" for="pa-q">85%</output></div></div>
+        <div class="opt"><label class="k" for="pa-range">Trang (để trống = tất cả)</label><input class="txt wide" type="text" id="pa-range" placeholder="1-3, 7"></div>
+      </div>
+    </section>
+    <section class="drop" data-drop="pdf-anh"><p class="big">Thả PDF vào đây</p><button class="btn primary" type="button" data-pick="pdf-anh">Chọn PDF</button>
+      <input type="file" id="f-pdf-anh" hidden accept="application/pdf,.pdf"></section>
+    <div class="cards" id="pdf-anh-list"></div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="wrap view" id="v-lich-su" hidden>
+    <div class="tool-head"><a class="back" href="#">← Công cụ</a><span class="ico"><svg width="22" height="22"><use href="#i-history"/></svg></span><div><h2>Lịch sử</h2><p>Các file đã chuyển, lưu trên máy này để tải lại.</p></div></div>
+    <section class="panel">
+      <div class="sbar"><i id="st-bar"></i></div>
+      <div class="row"><span class="note mono grow" id="st-text">Đang đọc bộ nhớ…</span><button class="btn small ghost danger" id="h-clear" type="button">Xóa toàn bộ lịch sử</button></div>
+      <p class="note">Lịch sử nằm trong trình duyệt của máy này; máy tính và iPhone có lịch sử riêng. Giữ tối đa 80 lượt gần nhất.</p>
+    </section>
+    <div id="h-list"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Xưởng File xử lý mọi file ngay trong trình duyệt; không có máy chủ nào nhận file của bạn. Thư viện dùng: lamejs (MP3), pdf.js, pdf-lib, JSZip, heic2any.</p>
+    <p>Mẹo: trên iPhone bấm Chia sẻ › Thêm vào Màn hình chính; trên máy tính bấm biểu tượng cài đặt ở thanh địa chỉ để dùng như một ứng dụng.</p>
+  </div>
+</footer>
+
+<div class="sheet-bg" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+    <div class="sh-head"><b id="sh-title">Đặt tên file</b><span class="note mono" id="sh-count"></span></div>
+    <p class="note" id="sh-orig"></p>
+    <div class="opt"><label class="k" for="sh-content">Nội dung</label><input id="sh-content" type="text" autocomplete="off" enterkeyhint="done" placeholder="Ví dụ: Thuyết trình Salk"><div class="chips" id="sh-recent"></div></div>
+    <div class="sh-row">
+      <div class="opt"><label class="k" for="sh-date">Ngày ghi</label><input type="date" id="sh-date"></div>
+      <div class="opt"><label class="k" for="sh-time">Giờ</label><input type="time" id="sh-time"></div>
+    </div>
+    <p class="note" id="sh-lunar"></p>
+    <div class="sh-preview"><span class="k" style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Tên file mới</span><b id="sh-preview"></b></div>
+    <div class="sh-btns"><button class="btn ghost" id="sh-skip" type="button">Bỏ qua</button><button class="btn" id="sh-keep" type="button">Giữ tên gốc</button><button class="btn primary" id="sh-ok" type="button">Dùng tên này</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+/* ================= libraries (loaded only when a tool needs them) ================= */
+const LIBS = {
+  zip: "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+  pdflib: "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js",
+  pdfjs: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+  pdfjsWorker: "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  lame: "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js",
+  heic: "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"
+};
+const loading = {};
+function lib(k) {
+  if (!loading[k]) loading[k] = new Promise((res, rej) => {
+    const s = document.createElement("script"); s.src = LIBS[k]; s.onload = res;
+    s.onerror = () => { delete loading[k]; rej(new Error("Không tải được thư viện xử lý. Lần đầu dùng cần có mạng; sau đó dùng được khi mất mạng.")); };
+    document.head.appendChild(s);
+  });
+  return loading[k];
+}
+async function pdfjs() { await lib("pdfjs"); pdfjsLib.GlobalWorkerOptions.workerSrc = LIBS.pdfjsWorker; return pdfjsLib; }
+
+/* ================= helpers ================= */
+const MB = 1e6;
+const $ = id => document.getElementById(id);
+const tick = () => new Promise(r => setTimeout(r, 0));
+const pad = n => String(n).padStart(2, "0");
+function fmt(b) { if (b == null) return "—"; if (b < MB) return Math.max(1, Math.round(b / 1000)).toLocaleString("vi-VN") + " KB"; return (b / MB).toLocaleString("vi-VN", { maximumFractionDigits: b < 10 * MB ? 1 : 0 }) + " MB"; }
+function clock(s) { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), r = s % 60; return (h ? h + ":" + pad(m) : m) + ":" + pad(r); }
+function parseClock(t) { if (t == null) return null; t = String(t).trim(); if (!t) return null; const p = t.split(":").map(Number); if (p.some(isNaN)) return null; return p.reduce((a, v) => a * 60 + v, 0); }
+function base(name) { return name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 100) || "file"; }
+function safeName(s) { return s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120); }
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
+function icon(k, s) { return '<svg width="' + (s || 22) + '" height="' + (s || 22) + '" aria-hidden="true"><use href="#i-' + k + '"/></svg>'; }
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function canvasBlob(c, type, q) { return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("Không tạo được ảnh (ảnh quá lớn cho trình duyệt?)")), type, q)); }
+const radio = name => (document.querySelector('input[name="' + name + '"]:checked') || {}).value;
+const MIME = { mp3: "audio/mpeg", pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", zip: "application/zip" };
+const mimeOf = n => MIME[n.split(".").pop().toLowerCase()] || "application/octet-stream";
+function download(blob, name) {
+  const url = URL.createObjectURL(blob); const a = document.createElement("a");
+  a.href = url; a.download = name; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+const canShare = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.txt", { type: "text/plain" })] })); } catch (e) { return false; } })();
+async function shareFile(blob, name) {
+  try { await navigator.share({ files: [new File([blob], name, { type: blob.type || mimeOf(name) })], title: name }); }
+  catch (e) { if (e && e.name !== "AbortError") toast("Không chia sẻ được file này. Hãy dùng nút Tải về."); }
+}
+async function zipOf(files) { await lib("zip"); const z = new JSZip(); const used = {}; files.forEach(f => { let n = f.name; while (used[n]) n = n.replace(/(\.[^.]+)?$/, " (2)$1"); used[n] = 1; z.file(n, f.blob); }); return z.generateAsync({ type: "blob", compression: "STORE", mimeType: "application/zip" }); }
+function bindSlider(id, fmtFn, cb) { const el = $(id), out = $(id + "-out"); const up = () => { out.textContent = fmtFn(Number(el.value)); if (cb) cb(); }; el.addEventListener("input", up); up(); }
+function toggleBox(name, map) { const up = () => { const v = radio(name); Object.entries(map).forEach(([val, id]) => { const el = $(id); if (el) el.hidden = val !== v; }); }; document.querySelectorAll('input[name="' + name + '"]').forEach(r => r.addEventListener("change", up)); up(); }
+
+/* ================= look switcher ================= */
+function setStyle(s) {
+  if (s === "glass") delete document.body.dataset.style; else document.body.dataset.style = s;
+  document.querySelectorAll(".look").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.s === s)));
+  try { localStorage.setItem("xf-style", s); } catch (e) {}
+}
+document.querySelectorAll(".look").forEach(b => b.addEventListener("click", () => setStyle(b.dataset.s)));
+try { const s = localStorage.getItem("xf-style"); if (["neon", "blueprint", "win"].includes(s)) setStyle(s); } catch (e) {}
+
+/* ================= router ================= */
+const VIEWS = ["mp3", "anh", "nen-pdf", "ghep-pdf", "tach-pdf", "anh-pdf", "pdf-anh", "lich-su"];
+function route() {
+  const h = location.hash.replace(/^#/, "");
+  const v = VIEWS.includes(h) ? h : "home";
+  document.querySelectorAll(".view").forEach(el => el.hidden = el.id !== "v-" + v);
+  if (v === "lich-su") renderHistory();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* drop zones and pickers */
+const ADD = {};
+document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => $("f-" + b.dataset.pick).click()));
+document.querySelectorAll('input[type=file][id^="f-"]').forEach(inp => inp.addEventListener("change", e => { const k = inp.id.slice(2); if (ADD[k]) ADD[k](e.target.files); inp.value = ""; }));
+document.querySelectorAll("[data-drop]").forEach(z => {
+  ["dragenter", "dragover"].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.add("hot"); }));
+  ["dragleave", "drop"].forEach(ev => z.addEventListener(ev, e => { e.preventDefault(); z.classList.remove("hot"); }));
+  z.addEventListener("drop", e => { if (e.dataTransfer && e.dataTransfer.files && ADD[z.dataset.drop]) ADD[z.dataset.drop](e.dataTransfer.files); });
+});
+
+/* ================= results UI (shared) ================= */
+function meterHTML(orig, outs, target) {
+  const biggest = Math.max(...outs.map(b => b.size)), total = outs.reduce((s, b) => s + b.size, 0), n = outs.length;
+  const scale = Math.max(orig, biggest, target || 0) * 1.06, pct = v => Math.min(100, v / scale * 100).toFixed(2) + "%";
+  const fits = target ? biggest <= target : total <= orig;
+  const saved = Math.round((1 - total / orig) * 100);
+  const tPct = target ? target / scale * 100 : 0;
+  return '<div class="meter"><div class="readout"><span class="from">' + fmt(orig) + '</span><span aria-hidden="true">→</span><span class="to">' + (n > 1 ? n + " file" : fmt(biggest)) + '</span><span class="delta ' + (fits ? "fit" : "over") + '">' +
+    (n > 1 ? "tổng " + fmt(total) : (saved >= 0 ? "−" + saved + "%" : "+" + (-saved) + "%")) + "</span></div>" +
+    '<div class="mbar" role="img" aria-label="Ban đầu ' + fmt(orig) + ', kết quả lớn nhất ' + fmt(biggest) + (target ? ", giới hạn " + fmt(target) : "") + '"><span class="ghost" style="width:' + pct(orig) + '"></span><span class="fill ' + (fits ? "fit" : "over") + '" style="width:calc(' + pct(biggest) + ' - 4px)"></span>' +
+    (target ? '<span class="limit ' + (tPct > 68 ? "r" : "l") + '" style="left:' + tPct.toFixed(2) + '%"><span>Giới hạn ' + fmt(target) + "</span></span>" : "") + "</div>" +
+    (target ? '<div class="verdict ' + (fits ? "fit" : "over") + '">' + (fits ? "✓ " + (n > 1 ? "File nào cũng dưới " : "Dưới ") + fmt(target) + "." : "Lớn nhất " + fmt(biggest) + ", vẫn hơn " + fmt(target) + ".") + "</div>" : "") + "</div>";
+}
+function resultsHTML(results, target) {
+  return '<ul class="results">' + results.map((r, i) => '<li><span class="rn">' + esc(r.name) + (r.note ? "<small>" + esc(r.note) + "</small>" : "") + '</span><span class="rs' + (target && r.blob.size > target ? " over" : "") + '">' + fmt(r.blob.size) + '</span>' +
+    '<button class="btn small primary" type="button" data-dl="' + i + '">Tải về</button>' + (canShare ? '<button class="btn small" type="button" data-sh="' + i + '">Chia sẻ</button>' : "") + "</li>").join("") +
+    (results.length > 1 ? '<li><span class="rn"><b>Tất cả ' + results.length + ' file</b><small>gói trong một file .zip</small></span><span class="rs"></span><button class="btn small" type="button" data-zip="1">Tải .zip</button></li>' : "") + "</ul>";
+}
+function showResults(box, results, orig, target, zipName) {
+  box.innerHTML = meterHTML(orig, results.map(r => r.blob), target) + resultsHTML(results, target);
+  box.querySelectorAll("[data-dl]").forEach(b => b.addEventListener("click", () => { const r = results[+b.dataset.dl]; download(r.blob, r.name); }));
+  box.querySelectorAll("[data-sh]").forEach(b => b.addEventListener("click", () => { const r = results[+b.dataset.sh]; shareFile(r.blob, r.name); }));
+  box.querySelectorAll("[data-zip]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; const z = await zipOf(results); b.disabled = false; download(z, (zipName || "ket-qua") + ".zip"); }));
+}
+
+/* ================= history (IndexedDB on this device) ================= */
+let idbP = null;
+function idb() {
+  if (!idbP) idbP = new Promise(res => {
+    try { const rq = indexedDB.open("xuong-file", 1);
+      rq.onupgradeneeded = () => { const d = rq.result; d.createObjectStore("files"); d.createObjectStore("runs"); };
+      rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); rq.onblocked = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return idbP;
+}
+async function idbDo(store, mode, fn) {
+  const d = await idb(); if (!d) return null;
+  return new Promise(res => { try { const tx = d.transaction(store, mode); const rq = fn(tx.objectStore(store)); tx.oncomplete = () => res(rq && rq.result !== undefined ? rq.result : true); tx.onerror = () => res(null); tx.onabort = () => res(null); } catch (e) { res(null); } });
+}
+const idbPut = (s, k, v) => idbDo(s, "readwrite", st => st.put(v, k));
+const idbGet = (s, k) => idbDo(s, "readonly", st => st.get(k)).then(r => r === true ? null : r);
+const idbDel = (s, k) => idbDo(s, "readwrite", st => st.delete(k));
+const idbAll = s => idbDo(s, "readonly", st => st.getAll()).then(r => Array.isArray(r) ? r : []);
+const TOOL_LABEL = { mp3: ["Video, ghi âm → MP3", "audio"], anh: ["Đổi và nén ảnh", "image"], "nen-pdf": ["Nén PDF", "squeeze"], "ghep-pdf": ["Ghép PDF", "merge"], "tach-pdf": ["Tách PDF", "split"], "anh-pdf": ["Ảnh → PDF", "img2pdf"], "pdf-anh": ["PDF → ảnh", "pdf2img"] };
+async function addHistory(tool, title, src, results) {
+  try {
+    const files = [];
+    for (const r of results) { const key = "f_" + rid(); if (await idbPut("files", key, r.blob)) files.push({ key, name: r.name, size: r.blob.size, note: r.note || "" }); }
+    const id = rid();
+    await idbPut("runs", id, { id, at: Date.now(), tool, title, src, files });
+    const runs = (await idbAll("runs")).sort((a, b) => b.at - a.at);
+    for (const old of runs.slice(80)) { for (const f of old.files || []) await idbDel("files", f.key); await idbDel("runs", old.id); }
+    $("histCount").textContent = Math.min(runs.length, 80);
+  } catch (e) {}
+}
+async function renderHistory() {
+  const runs = (await idbAll("runs")).sort((a, b) => b.at - a.at);
+  $("histCount").textContent = runs.length;
+  const box = $("h-list"); box.innerHTML = "";
+  if (navigator.storage && navigator.storage.estimate) {
+    try { const e = await navigator.storage.estimate(); $("st-bar").style.width = Math.min(100, (e.usage || 0) / (e.quota || 1) * 100).toFixed(1) + "%"; $("st-text").textContent = "Đang dùng " + fmt(e.usage || 0) + " / " + fmt(e.quota || 0) + " bộ nhớ trình duyệt"; } catch (e) {}
+  } else $("st-text").textContent = "";
+  if (!runs.length) { box.innerHTML = '<div class="panel empty"><span class="ico">' + icon("history") + '</span><b>Chưa có lượt nào</b><span class="note">Mỗi lần chuyển xong, kết quả tự lưu ở đây để tải lại.</span></div>'; return; }
+  let last = null;
+  const today = new Date(); const key = d => d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); const y = new Date(); y.setDate(today.getDate() - 1);
+  runs.forEach(run => {
+    const d = new Date(run.at); const day = key(d) === key(today) ? "Hôm nay" : key(d) === key(y) ? "Hôm qua" : d.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "numeric", year: "numeric" });
+    if (day !== last) { last = day; const h = document.createElement("div"); h.className = "day"; h.textContent = day; box.appendChild(h); }
+    const lab = TOOL_LABEL[run.tool] || [run.tool, "squeeze"]; const files = run.files || []; const total = files.reduce((s, f) => s + f.size, 0);
+    const el = document.createElement("article"); el.className = "hrow";
+    el.innerHTML = '<div class="h-top"><span class="ico">' + icon(lab[1]) + '</span><span class="fname">' + esc(run.title || "") + "<small>" + d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) + " · " + esc(lab[0]) + '</small></span><span class="h-size">' + (run.src && run.src.size ? fmt(run.src.size) + " → " : "") + "<b>" + fmt(total) + "</b></span></div>" +
+      files.map((f, i) => '<div class="hf"><span class="n">' + esc(f.name) + '</span><span class="rs">' + fmt(f.size) + '</span><button class="btn small" type="button" data-hdl="' + i + '">Tải về</button>' + (canShare ? '<button class="btn small" type="button" data-hsh="' + i + '">Chia sẻ</button>' : "") + "</div>").join("") +
+      '<div class="row" style="justify-content:flex-end"><button class="btn small ghost danger" type="button" data-del="1">Xóa lượt này</button></div>';
+    const get = async i => { const b = await idbGet("files", files[i].key); if (!b) toast("Không tìm thấy file, có thể trình duyệt đã dọn bộ nhớ."); return b; };
+    el.querySelectorAll("[data-hdl]").forEach(b => b.addEventListener("click", async () => { const bl = await get(+b.dataset.hdl); if (bl) download(bl, files[+b.dataset.hdl].name); }));
+    el.querySelectorAll("[data-hsh]").forEach(b => b.addEventListener("click", async () => { const bl = await get(+b.dataset.hsh); if (bl) shareFile(bl, files[+b.dataset.hsh].name); }));
+    const del = el.querySelector("[data-del]"); let armed = null;
+    del.addEventListener("click", async () => {
+      if (!armed) { del.textContent = "Bấm lần nữa để xóa"; armed = setTimeout(() => { armed = null; del.textContent = "Xóa lượt này"; }, 3000); return; }
+      clearTimeout(armed); for (const f of files) await idbDel("files", f.key); await idbDel("runs", run.id); renderHistory();
+    });
+    box.appendChild(el);
+  });
+}
+(() => { const b = $("h-clear"); let armed = null; b.addEventListener("click", async () => {
+  if (!armed) { b.textContent = "Bấm lần nữa để xóa hết"; armed = setTimeout(() => { armed = null; b.textContent = "Xóa toàn bộ lịch sử"; }, 3000); return; }
+  clearTimeout(armed); armed = null; b.textContent = "Xóa toàn bộ lịch sử";
+  for (const r of await idbAll("runs")) { for (const f of r.files || []) await idbDel("files", f.key); await idbDel("runs", r.id); }
+  renderHistory(); toast("Đã xóa lịch sử.");
+}); })();
+idbAll("runs").then(r => $("histCount").textContent = r.length);
+
+/* ================= audio processing ================= */
+const LADDER = [320, 256, 224, 192, 160, 128, 112, 96, 80, 64, 56, 48, 40, 32, 24, 16, 8];
+const QSTEPS = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+/* sample rate LAME itself keeps at each bitrate (measured with lamejs 1.2.1); decoding straight to it avoids a second resample */
+function srFor(kb, ch) {
+  if (ch === 2) return kb >= 128 ? 44100 : kb >= 80 ? 32000 : kb >= 56 ? 24000 : kb >= 48 ? 22050 : kb >= 32 ? 16000 : 8000;
+  return kb >= 96 ? 44100 : kb >= 48 ? 32000 : kb >= 40 ? 24000 : kb >= 32 ? 22050 : kb >= 16 ? 16000 : 8000;
+}
+function qualityHint(kb, ch) { const k = ch === 2 ? kb / 2 : kb; return k >= 128 ? "Gần như nguyên bản, hợp với nhạc." : k >= 64 ? "Rõ, hợp cho nhạc nhẹ và giọng nói." : k >= 32 ? "Giọng nói rõ, đủ để nghe lại và để Claude chép lời." : k >= 16 ? "Giọng nói vẫn nghe được, hơi rè." : "Rất rè, chỉ nên dùng khi bắt buộc."; }
+/* size mode never goes above what is useful: 128 kbps for mono speech, and for an audio file not above its own bitrate (re-encoding higher only adds size) */
+function srcCap(it) { if (!it || !it.dur || isVideo(it.file)) return 999; const k = it.file.size * 8 / it.dur / 1000; return [...LADDER].reverse().find(v => v >= k * 0.98) || 320; }
+function mp3Plan(dur, o, cap) {
+  if (o.mode === "quality") { const kb = o.kb; return { kb, sr: srFor(kb, o.ch), partSec: null, size: kb * 125 * dur }; }
+  const need = o.target * 0.985 * 8 / Math.max(1, dur) / 1000;
+  const top = Math.min(o.ch === 2 ? 320 : 128, cap || 999);
+  let kb = LADDER.find(k => k <= need && k <= top);
+  const minOk = o.ch === 2 ? 32 : 16;
+  if ((!kb || kb < minOk) && o.split) { kb = o.ch === 2 ? 96 : 32; const partSec = Math.max(30, Math.floor(o.target * 0.97 * 8 / (kb * 1000))); return { kb, sr: srFor(kb, o.ch), partSec, size: kb * 125 * dur, parts: Math.ceil(dur / partSec) }; }
+  kb = kb || 8;
+  return { kb, sr: srFor(kb, o.ch), partSec: null, size: kb * 125 * dur };
+}
+async function decodeAt(file, sr) {
+  const buf = await file.arrayBuffer();
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ctx = new OAC(1, Math.max(1, sr), sr);
+  return new Promise((res, rej) => {
+    const fail = () => rej(new Error(/\.mkv$/i.test(file.name) ? "Trình duyệt không đọc được file .mkv. Trong OBS chọn File › Remux Recordings để đổi sang .mp4." : "Trình duyệt không đọc được phần tiếng trong file này (file hỏng, không có tiếng, hoặc định dạng lạ)."));
+    const r = ctx.decodeAudioData(buf, res, fail); if (r && r.then) r.then(res, () => {});
+  });
+}
+function highpass(x, sr, f) {
+  const w = 2 * Math.PI * f / sr, cs = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+  const b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, b2 = b0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const x0 = x[i]; const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x0; y2 = y1; y1 = y0; x[i] = y0; }
+}
+/* loudness evening across channels: gain per 0.2 s frame, smoothed over ~3 s, peak-limited */
+function evenLoudness(chs, sr) {
+  const len = chs[0].length, F = Math.max(1, Math.round(sr * 0.2)), n = Math.ceil(len / F);
+  const g = new Float32Array(n), pk = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    let p = 0, s = 0, c = 0; const a = k * F, b = Math.min(len, a + F);
+    for (const x of chs) for (let i = a; i < b; i++) { const v = Math.abs(x[i]); if (v > p) p = v; s += x[i] * x[i]; c++; }
+    const rms = Math.sqrt(s / Math.max(1, c)); pk[k] = p; g[k] = rms < 0.003 ? NaN : Math.min(10, 0.1 / rms);
+  }
+  let last = 1; for (let k = 0; k < n; k++) { if (isNaN(g[k])) g[k] = Math.min(last, 3); else last = g[k]; }
+  const W = 7, sm = new Float32Array(n);
+  for (let pass = 0; pass < 2; pass++) { const src = pass ? sm.slice() : g; for (let k = 0; k < n; k++) { let s = 0, c = 0; for (let j = Math.max(0, k - W); j <= Math.min(n - 1, k + W); j++) { s += src[j]; c++; } sm[k] = s / c; } }
+  for (let k = 0; k < n; k++) if (pk[k] > 0) sm[k] = Math.min(sm[k], 0.95 / pk[k]);
+  for (let k = 0; k < n; k++) { const a = k * F, b = Math.min(len, a + F), g0 = sm[k], g1 = k + 1 < n ? sm[k + 1] : g0; for (const x of chs) for (let i = a; i < b; i++) x[i] *= g0 + (g1 - g0) * ((i - a) / F); }
+}
+const MP3_WORKER_SRC = 'importScripts(' + JSON.stringify(LIBS.lame) + ');' + `
+onmessage = e => {
+  const { chans, sr, kb, partLen } = e.data;
+  const n = chans[0].length, nc = chans.length, BLOCK = 1152 * 24;
+  const parts = []; let done = 0, last = 0;
+  for (let p0 = 0; p0 < n; p0 += partLen) {
+    const p1 = Math.min(n, p0 + partLen);
+    const enc = new lamejs.Mp3Encoder(nc, sr, kb); const chunks = [];
+    const L = new Int16Array(BLOCK), R = nc > 1 ? new Int16Array(BLOCK) : null;
+    for (let j = p0; j < p1; j += BLOCK) {
+      const m = Math.min(BLOCK, p1 - j);
+      for (let i = 0; i < m; i++) {
+        let v = chans[0][j + i]; L[i] = v < -1 ? -32768 : v > 1 ? 32767 : v * 32767;
+        if (R) { v = chans[1][j + i]; R[i] = v < -1 ? -32768 : v > 1 ? 32767 : v * 32767; }
+      }
+      const out = R ? enc.encodeBuffer(m === BLOCK ? L : L.subarray(0, m), m === BLOCK ? R : R.subarray(0, m)) : enc.encodeBuffer(m === BLOCK ? L : L.subarray(0, m));
+      if (out.length) chunks.push(new Uint8Array(out));
+      done += m;
+      const now = Date.now(); if (now - last > 150) { last = now; postMessage({ type: "progress", f: done / n, part: parts.length + 1 }); }
+    }
+    const end = enc.flush(); if (end.length) chunks.push(new Uint8Array(end));
+    let size = 0; chunks.forEach(c => size += c.length);
+    const buf = new Uint8Array(size); let o = 0; chunks.forEach(c => { buf.set(c, o); o += c.length; });
+    parts.push(buf.buffer);
+  }
+  postMessage({ type: "done", parts }, parts);
+};`;
+let workerURL = null;
+function mp3Worker() { if (!workerURL) workerURL = URL.createObjectURL(new Blob([MP3_WORKER_SRC], { type: "text/javascript" })); return new Worker(workerURL); }
+function encodeInWorker(chans, sr, kb, partLen, onProgress, job) {
+  return new Promise((res, rej) => {
+    let w;
+    try { w = mp3Worker(); } catch (e) { rej(new Error("Trình duyệt không chạy được bộ mã hóa MP3.")); return; }
+    job.kill = () => { w.terminate(); rej(new Error("stop")); };
+    w.onmessage = e => { const d = e.data; if (d.type === "progress") onProgress(d.f, d.part); else if (d.type === "done") { w.terminate(); job.kill = null; res(d.parts); } };
+    w.onerror = e => { w.terminate(); job.kill = null; rej(new Error("Bộ mã hóa MP3 bị lỗi: " + (e.message || "không rõ") + ". Lần đầu dùng cần có mạng để tải bộ mã hóa.")); };
+    w.postMessage({ chans, sr, kb, partLen }, chans.map(c => c.buffer));
+  });
+}
+
+/* ================= naming sheet (date, time, content, lunar date) ================= */
+const CAN = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"], CHI = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"];
+const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+function lunarText(d) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-u-ca-chinese", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d);
+    const get = t => (parts.find(p => p.type === t) || {}).value;
+    const y = Number(get("relatedYear") || get("year")), mRaw = String(get("month") || ""), day = Number(get("day"));
+    if (!y || y < 1000 || !day || !mRaw) return "";
+    return (day <= 10 ? "mùng " + day : day) + " tháng " + parseInt(mRaw, 10) + (/bis|閏|leap/i.test(mRaw) ? " nhuận" : "") + " năm " + CAN[y % 10] + " " + CHI[y % 12];
+  } catch (e) { return ""; }
+}
+let recent = []; try { recent = JSON.parse(localStorage.getItem("xf-recent") || "[]").filter(s => typeof s === "string" && s).slice(0, 10); } catch (e) {}
+function remember(c) { if (!c) return; recent = [c, ...recent.filter(x => x !== c)].slice(0, 10); try { localStorage.setItem("xf-recent", JSON.stringify(recent)); } catch (e) {} }
+const nameQueue = []; let sheetItem = null;
+function suggestDate(file) {
+  const m = file.name.match(/(\d{4})-(\d{2})-(\d{2})[ _T](\d{2})[-.:h](\d{2})/);
+  if (m) { const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]); if (!isNaN(d)) return d; }
+  return new Date(file.lastModified || Date.now());
+}
+function sheetDate() { const [y, mo, d] = ($("sh-date").value || "").split("-").map(Number); const [h, mi] = ($("sh-time").value || "0:0").split(":").map(Number); const dt = new Date(y || 2000, (mo || 1) - 1, d || 1, h || 0, mi || 0); return isNaN(dt) ? new Date() : dt; }
+function sheetName() { const dt = sheetDate(), c = safeName($("sh-content").value); const s = dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate()) + " " + pad(dt.getHours()) + "h" + pad(dt.getMinutes()); return c ? s + " - " + c : s; }
+function updateSheet() { const dt = sheetDate(), l = lunarText(dt); $("sh-lunar").textContent = THU[dt.getDay()] + ", " + pad(dt.getDate()) + "/" + pad(dt.getMonth() + 1) + "/" + dt.getFullYear() + " dương lịch" + (l ? " · âm lịch: " + l : ""); $("sh-preview").textContent = sheetName() + ".mp3"; }
+function renderChips() { const b = $("sh-recent"); b.innerHTML = ""; recent.slice(0, 6).forEach(r => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = r; c.addEventListener("click", () => { $("sh-content").value = r; updateSheet(); $("sh-content").focus(); }); b.appendChild(c); }); b.hidden = !recent.length; }
+function askName(it) { nameQueue.push(it); openSheet(); }
+function openSheet() {
+  if (sheetItem || !nameQueue.length) return;
+  const it = nameQueue[0]; sheetItem = it; const d = suggestDate(it.file);
+  $("sh-date").value = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); $("sh-time").value = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  $("sh-content").value = recent[0] || ""; $("sh-orig").textContent = "File gốc: " + it.file.name + " · " + fmt(it.file.size);
+  $("sh-count").textContent = nameQueue.length > 1 ? "còn " + nameQueue.length + " file" : "";
+  renderChips(); updateSheet(); $("sheet").hidden = false; document.body.style.overflow = "hidden";
+  setTimeout(() => { $("sh-content").focus(); $("sh-content").select(); }, 60);
+}
+function closeSheet(name) {
+  const it = nameQueue.shift(); sheetItem = null; $("sheet").hidden = true; document.body.style.overflow = "";
+  if (it && name) { it.ui.name.value = name; updateEstimate(it); }
+  if (nameQueue.length) setTimeout(openSheet, 150);
+}
+["sh-content", "sh-date", "sh-time"].forEach(id => $(id).addEventListener("input", updateSheet));
+$("sh-content").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("sh-ok").click(); } });
+$("sh-ok").addEventListener("click", () => { if (!sheetItem) return; remember(safeName($("sh-content").value)); closeSheet(sheetName()); });
+$("sh-keep").addEventListener("click", () => { if (sheetItem) closeSheet(base(sheetItem.file.name)); });
+$("sh-skip").addEventListener("click", () => { if (sheetItem) closeSheet(null); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetItem) closeSheet(null); });
+
+/* ================= TOOL: video/audio → MP3 ================= */
+const mp3Items = []; let mp3Running = false; let mp3Id = 1;
+function mp3Opts() {
+  const mode = radio("m-mode"), ch = Number(radio("m-ch"));
+  return { mode, ch, target: Math.max(0.05, parseFloat($("m-target").value) || 29) * MB, split: $("m-split").checked, kb: QSTEPS[Number($("m-q").value)], hp: $("m-hp").checked, norm: $("m-norm").checked };
+}
+bindSlider("m-q", v => QSTEPS[v] + " kbps", () => { $("m-q-hint").textContent = qualityHint(QSTEPS[Number($("m-q").value)], Number(radio("m-ch"))); mp3Items.forEach(updateEstimate); });
+toggleBox("m-mode", { size: "m-size-box", quality: "m-q-box" });
+document.querySelectorAll('input[name="m-mode"], input[name="m-ch"]').forEach(r => r.addEventListener("change", () => { $("m-q-hint").textContent = qualityHint(QSTEPS[Number($("m-q").value)], Number(radio("m-ch"))); mp3Items.forEach(updateEstimate); }));
+["m-target", "m-split"].forEach(id => $(id).addEventListener("input", () => mp3Items.forEach(updateEstimate)));
+document.querySelectorAll("[data-mb]").forEach(b => b.addEventListener("click", () => { $("m-target").value = b.dataset.mb; mp3Items.forEach(updateEstimate); }));
+const isVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v|mkv|webm)$/i.test(f.name);
+ADD.mp3 = list => {
+  Array.from(list).forEach(f => {
+    if (!/^(audio|video)\//.test(f.type) && !/\.(m4a|mp3|wav|aac|ogg|flac|mp4|mov|m4v|mkv|webm|opus)$/i.test(f.name)) { toast("Bỏ qua " + f.name + ": không phải video hay ghi âm."); return; }
+    const it = { id: mp3Id++, file: f, status: "idle", results: [], dur: null };
+    buildMp3Card(it); mp3Items.push(it);
+    if ($("m-ask").checked) askName(it);
+  });
+  mp3Bulk();
+};
+function buildMp3Card(it) {
+  const v = isVideo(it.file); const el = document.createElement("article"); el.className = "card";
+  const id = "m" + it.id;
+  el.innerHTML = '<div class="c-head"><span class="ico">' + icon(v ? "video" : "audio") + '</span><span class="fname">' + esc(it.file.name) + "<small>" + fmt(it.file.size) + ' · <span class="dur">đang đọc độ dài…</span></small></span><button class="x" type="button" aria-label="Bỏ file này">×</button></div>' +
+    '<div class="opt"><label class="k" for="' + id + '-name">Tên file MP3</label><div class="row"><input class="txt wide grow" style="width:auto;flex:1 1 200px" type="text" id="' + id + '-name" value="' + esc(base(it.file.name)) + '"><button class="btn small" type="button" data-nm>Theo ngày giờ</button></div></div>' +
+    (v ? '<video class="media" controls playsinline preload="metadata"></video>' : '<audio class="media" controls preload="metadata"></audio>') +
+    '<div class="trim"><div class="opt"><label class="k" for="' + id + '-s">Bắt đầu từ</label><div class="row"><input class="txt" type="text" inputmode="decimal" id="' + id + '-s" placeholder="0:00" style="flex:1 1 70px"><button class="btn small" type="button" data-here="s" title="Lấy vị trí đang phát">Lấy vị trí</button></div></div>' +
+    '<div class="opt"><label class="k" for="' + id + '-e">Kết thúc ở</label><div class="row"><input class="txt" type="text" inputmode="decimal" id="' + id + '-e" placeholder="hết file" style="flex:1 1 70px"><button class="btn small" type="button" data-here="e" title="Lấy vị trí đang phát">Lấy vị trí</button></div></div></div>' +
+    '<p class="est"></p><div class="row"><button class="btn primary go" type="button">Chuyển sang MP3</button><button class="btn stop" type="button" hidden>Dừng</button></div><div class="prog" hidden><i></i></div><div class="status" aria-live="polite"></div><div class="out"></div>';
+  $("mp3-list").appendChild(el);
+  const q = s => el.querySelector(s);
+  it.el = el; it.ui = { name: q("#" + id + "-name"), s: q("#" + id + "-s"), e: q("#" + id + "-e"), media: q(".media"), est: q(".est"), go: q(".go"), stop: q(".stop"), prog: q(".prog"), bar: q(".prog i"), status: q(".status"), out: q(".out"), dur: q(".dur") };
+  it.url = URL.createObjectURL(it.file); it.ui.media.src = it.url;
+  it.ui.media.addEventListener("loadedmetadata", () => { const d = it.ui.media.duration; it.dur = isFinite(d) && d > 0 ? d : null; it.ui.dur.textContent = it.dur ? "dài " + clock(it.dur) : "không đọc được độ dài"; updateEstimate(it); }, { once: true });
+  it.ui.media.addEventListener("error", () => { it.ui.dur.textContent = "trình duyệt không xem trước được file này"; updateEstimate(it); }, { once: true });
+  q("[data-nm]").addEventListener("click", () => askName(it));
+  el.querySelectorAll("[data-here]").forEach(b => b.addEventListener("click", () => { const t = it.ui.media.currentTime || 0; (b.dataset.here === "s" ? it.ui.s : it.ui.e).value = clock(t); updateEstimate(it); }));
+  [it.ui.s, it.ui.e, it.ui.name].forEach(i => i.addEventListener("input", () => updateEstimate(it)));
+  it.ui.go.addEventListener("click", () => { if (it.status !== "running") { it.status = "queued"; setMp3Status(it, "Đang chờ…"); mp3Bulk(); pumpMp3(); } });
+  it.ui.stop.addEventListener("click", () => { it.cancel = true; if (it.kill) it.kill(); });
+  q(".x").addEventListener("click", () => { if (it.status === "running") { toast("File đang chuyển. Bấm Dừng trước."); return; } URL.revokeObjectURL(it.url); el.remove(); mp3Items.splice(mp3Items.indexOf(it), 1); mp3Bulk(); });
+  updateEstimate(it);
+}
+function trimRange(it) {
+  const s = parseClock(it.ui.s.value), e = parseClock(it.ui.e.value), D = it.dur || 0;
+  const start = s != null ? Math.max(0, Math.min(s, D || s)) : 0; const end = e != null && e > start ? (D ? Math.min(e, D) : e) : D;
+  return { start, end, len: Math.max(0, (end || 0) - start) };
+}
+function updateEstimate(it) {
+  const e = it.ui.est; const o = mp3Opts();
+  if (!it.dur) { e.textContent = "Đang đọc độ dài…"; e.className = "est"; return; }
+  const r = trimRange(it); if (r.len < 0.5) { e.textContent = "Đoạn cắt quá ngắn."; e.className = "est warn"; return; }
+  const p = mp3Plan(r.len, o, srcCap(it));
+  let h = (r.start > 0 || r.end < it.dur ? "Lấy đoạn " + clock(r.start) + "–" + clock(r.end) + " (" + clock(r.len) + "). " : "") + (o.mode === "size" ? "Tự chọn " : "") + "<b>" + p.kb + " kbps</b>, " + (o.ch === 2 ? "stereo" : "mono") + " · dự kiến <b>" + fmt(p.size) + "</b>";
+  if (p.partSec) h += ", chia <b>" + Math.ceil(r.len / p.partSec) + " file</b> mỗi file ~" + clock(p.partSec);
+  h += ". " + qualityHint(p.kb, o.ch);
+  if (needsBig(it.file)) h += " File lớn: tool đọc từng đoạn, mất khoảng " + Math.max(1, Math.round(r.len / 35 / 60)) + "–" + Math.max(2, Math.round(r.len / 20 / 60)) + " phút tùy máy (lần đầu tải thêm bộ xử lý 32 MB).";
+  let warn = false;
+  if (o.mode === "size" && !p.partSec && p.size > o.target) { h += " Vẫn hơn " + fmt(o.target) + ": bật Tự chia hoặc tăng số MB."; warn = true; }
+  if (o.mode === "size" && !p.partSec && p.kb < (o.ch === 2 ? 32 : 16)) { h += " Chất lượng rất thấp: nên bật Tự chia."; warn = true; }
+  e.innerHTML = h; e.className = "est" + (warn ? " warn" : "");
+}
+function setMp3Status(it, m, err) { it.ui.status.textContent = m; it.ui.status.classList.toggle("err", !!err); }
+function mp3Bulk() {
+  $("mp3-bulk").hidden = !mp3Items.length;
+  const q = mp3Items.filter(i => i.status === "queued").length, r = mp3Items.some(i => i.status === "running");
+  $("mp3-queue").textContent = mp3Items.length + " file" + (r ? " · đang chuyển 1" : "") + (q ? " · chờ " + q : "");
+  $("mp3-zip").disabled = !mp3Items.some(i => i.results.length);
+}
+$("mp3-all").addEventListener("click", () => { mp3Items.forEach(it => { if (it.status === "idle" || it.status === "done" || it.status === "failed") { it.status = "queued"; setMp3Status(it, "Đang chờ…"); } }); mp3Bulk(); pumpMp3(); });
+$("mp3-zip").addEventListener("click", async () => { const all = []; mp3Items.forEach(i => i.results.forEach(r => all.push(r))); if (!all.length) return; toast("Đang gói file…"); download(await zipOf(all), "mp3.zip"); });
+async function pumpMp3() {
+  if (mp3Running) return;
+  const it = mp3Items.find(i => i.status === "queued"); if (!it) { mp3Bulk(); return; }
+  mp3Running = true; it.status = "running"; it.cancel = false; mp3Bulk();
+  it.ui.go.disabled = true; it.ui.stop.hidden = false; it.ui.prog.hidden = false; it.ui.bar.style.width = "0%"; it.ui.out.innerHTML = "";
+  try { await convertMp3(it); it.status = "done"; chime(); }
+  catch (e) { it.status = "failed"; setMp3Status(it, it.cancel ? "Đã dừng." : (e && e.message ? e.message : "Có lỗi khi chuyển file."), !it.cancel); }
+  it.ui.go.disabled = false; it.ui.stop.hidden = true; it.ui.prog.hidden = true; it.kill = null;
+  mp3Running = false; mp3Bulk(); pumpMp3();
+}
+/* Two paths. Small files: decode in one go with the browser's own decoder (fast).
+   Big files (over ~300 MB), .mkv, or anything the fast path cannot read: ffmpeg compiled to WebAssembly reads the file
+   piece by piece straight from disk (WORKERFS), so a 2-3 GB OBS recording never has to fit in memory at once.
+   Its filter chain is the same as the Windows tool: highpass 80 Hz + dynaudnorm, then LAME. */
+const BIG = 300e6;
+const needsBig = f => f.size > BIG || /\.mkv$/i.test(f.name);
+async function convertMp3(it) {
+  const o = mp3Opts();
+  if (!it.dur && !needsBig(it.file)) { setMp3Status(it, "Đang đọc độ dài…"); await new Promise(r => setTimeout(r, 800)); }
+  if (needsBig(it.file)) return convertMp3Big(it, o);
+  try { return await convertMp3Fast(it, o); }
+  catch (e) { if (it.cancel) throw e; setMp3Status(it, "Cách nhanh không đọc được file này, chuyển sang bộ xử lý từng đoạn…"); await tick(); return convertMp3Big(it, o); }
+}
+async function convertMp3Fast(it, o) {
+  const fullDur = it.dur || 0; const r = trimRange(it); const len = r.len || fullDur;
+  if (fullDur && len < 0.5) throw new Error("Đoạn cắt quá ngắn.");
+  const plan = mp3Plan(len || 600, o, srcCap(it));
+  if (it.file.size > 1.5e9) setMp3Status(it, "File lớn " + fmt(it.file.size) + ", trình duyệt có thể thiếu bộ nhớ…"); else setMp3Status(it, "Đang đọc và giải mã âm thanh…");
+  await tick();
+  await lib("lame");
+  const audio = await decodeAt(it.file, plan.sr);
+  if (it.cancel) throw new Error("stop");
+  const sr = audio.sampleRate, n = audio.length, srcCh = audio.numberOfChannels;
+  const s0 = Math.floor(r.start * sr), s1 = r.end && r.end < n / sr ? Math.floor(r.end * sr) : n;
+  let chans;
+  if (o.ch === 1) {
+    const m = new Float32Array(s1 - s0);
+    for (let c = 0; c < srcCh; c++) { const d = audio.getChannelData(c); for (let i = s0; i < s1; i++) m[i - s0] += d[i]; }
+    if (srcCh > 1) for (let i = 0; i < m.length; i++) m[i] /= srcCh;
+    chans = [m];
+  } else {
+    const L = audio.getChannelData(0).slice(s0, s1), R = srcCh > 1 ? audio.getChannelData(1).slice(s0, s1) : L.slice();
+    chans = [L, R];
+  }
+  setMp3Status(it, "Đang lọc và cân bằng âm thanh…"); await tick();
+  if (o.hp) chans.forEach(c => highpass(c, sr, 80));
+  if (o.norm) evenLoudness(chans, sr);
+  const realDur = chans[0].length / sr;
+  const finalPlan = mp3Plan(realDur, o, srcCap(it));
+  const kb = finalPlan.kb; const partLen = finalPlan.partSec ? Math.floor(finalPlan.partSec * sr) : chans[0].length;
+  const nParts = Math.ceil(chans[0].length / partLen);
+  const t0 = performance.now();
+  const parts = await encodeInWorker(chans, sr, kb, partLen, (f, k) => {
+    it.ui.bar.style.width = Math.round(f * 100) + "%";
+    const el = (performance.now() - t0) / 1000, left = f > 0.03 ? el / f - el : null;
+    setMp3Status(it, "Đang nén MP3" + (nParts > 1 ? " · file " + k + "/" + nParts : "") + " · " + clock(f * realDur) + " / " + clock(realDur) + (left != null ? " · còn khoảng " + clock(left) : ""));
+  }, it);
+  finishMp3(it, o, parts, kb, sr, finalPlan.partSec, realDur, len, fullDur);
+}
+function finishMp3(it, o, parts, kb, sr, partSec, realDur, len, fullDur) {
+  const name = safeName(it.ui.name.value) || base(it.file.name);
+  it.results = parts.map((p, i) => ({ name: name + (parts.length > 1 ? "_phan" + pad(i + 1) : "") + ".mp3", blob: new Blob([p], { type: "audio/mpeg" }), note: kb + " kbps · " + (o.ch === 2 ? "stereo" : "mono") + " · " + (sr / 1000) + " kHz" + (parts.length > 1 ? " · ~" + clock(Math.min(partSec, realDur - i * partSec)) : "") }));
+  const check = fullDur && Math.abs(realDur - len) <= 2 ? "dài " + clock(realDur) + ", khớp với đoạn đã chọn" : "dài " + clock(realDur);
+  setMp3Status(it, "Xong · " + check + ".");
+  showResults(it.ui.out, it.results, it.file.size, o.mode === "size" ? o.target : null, name);
+  addHistory("mp3", name, { name: it.file.name, size: it.file.size }, it.results);
+}
+/* ---- big-file path: ffmpeg.wasm core driven by our own small classic worker (works from a web address AND when
+   index.html is opened straight from disk). Core files: this site's lib/ffmpeg/ first, then jsDelivr, then unpkg. ---- */
+const FF_VER = "0.12.10";
+function ffSources() {
+  const s = [];
+  if (/^https?:$/.test(location.protocol)) s.push(["trang này", new URL("lib/ffmpeg/", location.href).href]);
+  s.push(["jsDelivr", "https://cdn.jsdelivr.net/npm/@ffmpeg/core@" + FF_VER + "/dist/umd/"], ["unpkg", "https://unpkg.com/@ffmpeg/core@" + FF_VER + "/dist/umd/"]);
+  return s;
+}
+const FF_WORKER_SRC = `let core = null;
+onmessage = async ({ data: { id, type, data } }) => {
+  try {
+    let r = true; const FS = core && core.FS;
+    switch (type) {
+      case "load":
+        importScripts(data + "ffmpeg-core.js");
+        core = await self.createFFmpegCore({ mainScriptUrlOrBlob: data + "ffmpeg-core.js#" + btoa(JSON.stringify({ wasmURL: data + "ffmpeg-core.wasm", workerURL: data + "ffmpeg-core.worker.js" })) });
+        core.setLogger(e => postMessage({ type: "log", data: e }));
+        break;
+      case "exec": core.setTimeout(-1); core.exec(...data); r = core.ret; core.reset(); break;
+      case "mkdir": FS.mkdir(data); break;
+      case "mount": FS.mount(FS.filesystems.WORKERFS, { files: data.files }, data.path); break;
+      case "unmount": FS.unmount(data); break;
+      case "rmdir": FS.rmdir(data); break;
+      case "ls": r = FS.readdir(data).filter(n => n !== "." && n !== ".."); break;
+      case "rm": FS.unlink(data); break;
+      case "take": { const u = FS.readFile(data); FS.unlink(data); postMessage({ id, result: u.buffer }, [u.buffer]); return; }
+    }
+    postMessage({ id, result: r });
+  } catch (e) { postMessage({ id, error: String((e && e.message) || e) }); }
+};`;
+class FFWorker {
+  constructor() {
+    this.w = new Worker(URL.createObjectURL(new Blob([FF_WORKER_SRC], { type: "text/javascript" })));
+    this.n = 0; this.p = {}; this.logs = new Set();
+    this.w.onmessage = ({ data }) => { if (data.type === "log") { this.logs.forEach(f => f(data.data)); return; } const p = this.p[data.id]; if (!p) return; delete this.p[data.id]; if (data.error) p[1](new Error(data.error)); else p[0](data.result); };
+    this.w.onerror = e => { if (e.preventDefault) e.preventDefault(); this.failAll(new Error(e.message || "worker lỗi")); };
+  }
+  call(type, data) { return new Promise((res, rej) => { const id = ++this.n; this.p[id] = [res, rej]; this.w.postMessage({ id, type, data }); }); }
+  failAll(err) { Object.values(this.p).forEach(p => p[1](err)); this.p = {}; }
+  on(f) { this.logs.add(f); } off(f) { this.logs.delete(f); }
+  terminate() { this.w.terminate(); this.failAll(new Error("stop")); }
+}
+let ffP = null;
+function ffmpegLoad(onTry) {
+  if (!ffP) ffP = (async () => {
+    const tried = [];
+    for (const [label, baseUrl] of ffSources()) {
+      if (onTry) onTry(label);
+      let ff;
+      try { ff = new FFWorker(); await ff.call("load", baseUrl); return ff; }
+      catch (e) { tried.push(label + ": " + (e.message || e)); if (ff) ff.terminate(); }
+    }
+    throw new Error(tried.join(" | "));
+  })().catch(e => {
+    ffP = null;
+    throw new Error("Không tải được bộ xử lý file lớn (cần có mạng ở lần dùng đầu, tải khoảng 32 MB). Chi tiết: " + String(e.message || e).slice(0, 220));
+  });
+  return ffP;
+}
+const hms = t => { const m = String(t).match(/(\d+):(\d+):([\d.]+)/); return m ? +m[1] * 3600 + +m[2] * 60 + parseFloat(m[3]) : null; };
+async function convertMp3Big(it, o) {
+  const ff = await ffmpegLoad(label => setMp3Status(it, "Đang tải bộ xử lý file lớn từ " + label + " (khoảng 32 MB, chỉ tải lần đầu)…"));
+  if (it.cancel) throw new Error("stop");
+  const dir = "/in" + it.id, out = "/out" + it.id, src = dir + "/" + it.file.name;
+  const logs = []; let len = 0, t0 = 0;
+  const onLog = ({ message }) => {
+    message = String(message || "");
+    logs.push(message); if (logs.length > 60) logs.shift();
+    if (!len || !/time=/.test(message)) return;
+    const t = hms((message.match(/time=(\S+)/) || [])[1]); if (t == null) return;
+    const f = Math.min(1, t / len), el = (performance.now() - t0) / 1000, left = f > 0.02 ? el / f - el : null;
+    it.ui.bar.style.width = Math.round(f * 100) + "%";
+    setMp3Status(it, "Đang tách tiếng và nén MP3 (đọc từng đoạn) · " + clock(t) + " / " + clock(len) + (left != null ? " · còn khoảng " + clock(left) : ""));
+  };
+  it.kill = () => { try { ff.terminate(); } catch (e) {} ffP = null; };
+  ff.on(onLog);
+  try {
+    await ff.call("mkdir", dir); await ff.call("mkdir", out);
+    await ff.call("mount", { files: [it.file], path: dir });
+    if (!it.dur) {
+      setMp3Status(it, "Đang đọc độ dài…"); logs.length = 0;
+      await ff.call("exec", ["-hide_banner", "-i", src]);
+      const d = hms((logs.join("\n").match(/Duration:\s*([\d:.]+)/) || [])[1]);
+      if (d) { it.dur = d; it.ui.dur.textContent = "dài " + clock(d); }
+    }
+    const fullDur = it.dur || 0, r = trimRange(it); len = r.len || fullDur;
+    if (fullDur && len < 0.5) throw new Error("Đoạn cắt quá ngắn.");
+    const plan = mp3Plan(len || 3600, o, srcCap(it));
+    const af = [o.hp && "highpass=f=80", o.norm && "dynaudnorm=f=250"].filter(Boolean);
+    const args = ["-hide_banner"];
+    if (r.start > 0) args.push("-ss", r.start.toFixed(2));
+    if (fullDur && r.end && r.end < fullDur - 0.05) args.push("-t", len.toFixed(2));
+    args.push("-i", src, "-map", "0:a:0", "-vn", "-sn", "-dn");
+    if (af.length) args.push("-af", af.join(","));
+    args.push("-ac", String(o.ch), "-ar", String(plan.sr), "-c:a", "libmp3lame", "-b:a", plan.kb + "k");
+    if (plan.partSec) args.push("-f", "segment", "-segment_time", String(plan.partSec), "-reset_timestamps", "1", out + "/p%03d.mp3");
+    else args.push(out + "/p000.mp3");
+    t0 = performance.now(); logs.length = 0;
+    setMp3Status(it, "Đang tách tiếng và nén MP3 (đọc từng đoạn)…");
+    const ret = await ff.call("exec", args);
+    if (it.cancel) throw new Error("stop");
+    const names = (await ff.call("ls", out)).filter(n => /\.mp3$/.test(n)).sort();
+    if (ret !== 0 || !names.length) {
+      const why = logs.filter(l => /error|invalid|not found|does not contain|matches no streams/i.test(l)).slice(-2).join(" · ");
+      throw new Error(/matches no streams|does not contain any stream/i.test(why) ? "File này không có tiếng." : "Không tách được tiếng" + (why ? ": " + why : "."));
+    }
+    const parts = [];
+    for (const n of names) parts.push(await ff.call("take", out + "/" + n));
+    const realDur = len || parts.reduce((s, p) => s + p.byteLength * 8 / (plan.kb * 1000), 0);
+    finishMp3(it, o, parts, plan.kb, plan.sr, plan.partSec, realDur, len, fullDur);
+  } finally {
+    ff.off(onLog); it.kill = null;
+    if (ffP) { try { await ff.call("unmount", dir); } catch (e) {} try { await ff.call("rmdir", dir); } catch (e) {} try { for (const n of await ff.call("ls", out)) await ff.call("rm", out + "/" + n); await ff.call("rmdir", out); } catch (e) {} }
+  }
+}
+function chime() { try { const A = window.AudioContext || window.webkitAudioContext; const a = new A(); const os = a.createOscillator(), g = a.createGain(); os.frequency.value = 880; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.1, a.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.6); os.connect(g); g.connect(a.destination); os.start(); os.stop(a.currentTime + 0.65); setTimeout(() => a.close(), 900); } catch (e) {} }
+
+/* ================= image decode (with HEIC fallback) ================= */
+async function decodeImage(file) {
+  try { return await createImageBitmap(file); } catch (e) {}
+  if (/heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name)) {
+    await lib("heic"); const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.95 });
+    return createImageBitmap(Array.isArray(out) ? out[0] : out);
+  }
+  const url = URL.createObjectURL(file);
+  try { const img = new Image(); img.src = url; await img.decode(); return img; } catch (e) { throw new Error("Không đọc được ảnh này."); }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 1500); }
+}
+function drawScaled(img, scale, fill) {
+  const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+  if (fill) { x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); } x.imageSmoothingQuality = "high"; x.drawImage(img, 0, 0, w, h); return c;
+}
+const limitScale = (w, h) => Math.min(1, 8000 / Math.max(w, h), Math.sqrt(16.7e6 / (w * h)));
+
+/* ================= TOOL: image convert ================= */
+const imgItems = []; let imgId = 1;
+bindSlider("i-q", v => v + "%");
+toggleBox("i-mode", { quality: "i-q-box", size: "i-size-box" });
+ADD.anh = list => { Array.from(list).forEach(f => { const it = { id: imgId++, file: f, results: [] }; buildImgCard(it); imgItems.push(it); }); imgBulk(); };
+function buildImgCard(it) {
+  const el = document.createElement("article"); el.className = "card";
+  el.innerHTML = '<div class="c-head"><img class="thumb" alt=""><span class="fname">' + esc(it.file.name) + "<small>" + fmt(it.file.size) + '</small></span><button class="x" type="button" aria-label="Bỏ ảnh này">×</button></div><div class="status" aria-live="polite"></div><div class="out"></div>';
+  $("anh-list").appendChild(el); it.el = el; it.ui = { status: el.querySelector(".status"), out: el.querySelector(".out"), thumb: el.querySelector(".thumb") };
+  const u = URL.createObjectURL(it.file); it.ui.thumb.src = u; it.ui.thumb.onload = it.ui.thumb.onerror = () => URL.revokeObjectURL(u);
+  el.querySelector(".x").addEventListener("click", () => { el.remove(); imgItems.splice(imgItems.indexOf(it), 1); imgBulk(); });
+}
+function imgBulk() { $("anh-bulk").hidden = !imgItems.length; $("anh-info").textContent = imgItems.length + " ảnh"; $("anh-zip").disabled = !imgItems.some(i => i.results.length); }
+$("anh-clear").addEventListener("click", () => { imgItems.splice(0).forEach(i => i.el.remove()); imgBulk(); });
+$("anh-zip").addEventListener("click", async () => { const all = []; imgItems.forEach(i => i.results.forEach(r => all.push(r))); download(await zipOf(all), "anh.zip"); });
+$("anh-run").addEventListener("click", async () => {
+  const b = $("anh-run"); b.disabled = true;
+  for (const it of imgItems) {
+    it.ui.status.textContent = "Đang xử lý…"; it.ui.status.classList.remove("err"); it.ui.out.innerHTML = "";
+    try { await convertImage(it); } catch (e) { it.ui.status.textContent = e.message || "Có lỗi."; it.ui.status.classList.add("err"); }
+    await tick();
+  }
+  b.disabled = false; imgBulk();
+});
+async function convertImage(it) {
+  const fmtOut = radio("i-fmt"), mode = radio("i-mode"), q = Number($("i-q").value) / 100;
+  const img = await decodeImage(it.file); const w0 = img.width, h0 = img.height;
+  let scale = limitScale(w0, h0);
+  if (radio("i-size") === "max") scale = Math.min(scale, (Number($("i-edge").value) || 2000) / Math.max(w0, h0));
+  let type = "image/" + fmtOut; let note = "";
+  const enc = async (c, qq) => { let b = await canvasBlob(c, type, qq); if (b.type !== type) { type = "image/jpeg"; note = "Trình duyệt này không lưu được WebP nên đổi sang JPG. "; b = await canvasBlob(c, type, qq); } return b; };
+  let blob, c, usedQ = q;
+  if (mode === "size") {
+    const target = Math.max(5, Number($("i-target").value) || 500) * 1000;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      c = drawScaled(img, scale, type !== "image/png");
+      if (type === "image/png") { blob = await enc(c); if (blob.size <= target) break; scale *= Math.sqrt(target / blob.size) * 0.95; continue; }
+      /* keep quality at 55% or more; if that is still too big, shrink the picture instead (sharper than a blocky full-size photo) */
+      const floor = attempt < 5 ? 0.55 : 0.3;
+      let lo = floor, hi = 0.92, best = null, bestQ = 0;
+      const b0 = await enc(c, lo);
+      if (b0.size <= target) { best = b0; bestQ = lo; for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; const b = await enc(c, mid); if (b.size <= target) { best = b; bestQ = mid; lo = mid; } else hi = mid; } }
+      if (best) { blob = best; usedQ = bestQ; break; }
+      blob = b0; usedQ = lo; scale *= Math.max(0.5, Math.min(0.9, Math.sqrt(target / b0.size)));
+    }
+    note += blob.size <= target ? "Vừa " + fmt(target) + ". " : "Chưa xuống được " + fmt(target) + ". ";
+  } else { c = drawScaled(img, scale, type !== "image/png"); blob = await enc(c, q); }
+  if (img.close) img.close();
+  const ext = type === "image/png" ? "png" : type === "image/webp" ? "webp" : "jpg";
+  it.results = [{ name: base(it.file.name) + "." + ext, blob, note: note + c.width + " × " + c.height + " px" + (type !== "image/png" ? " · chất lượng " + Math.round(usedQ * 100) + "%" : "") }];
+  it.ui.status.textContent = "Xong.";
+  showResults(it.ui.out, it.results, it.file.size, mode === "size" ? Math.max(5, Number($("i-target").value) || 500) * 1000 : null, base(it.file.name));
+  addHistory("anh", it.results[0].name, { name: it.file.name, size: it.file.size }, it.results);
+}
+
+/* ================= TOOL: compress PDF ================= */
+bindSlider("p-dpi", v => v + " DPI"); bindSlider("p-q", v => v + "%");
+toggleBox("p-mode", { strong: "p-strong-box", light: "p-light-box" });
+toggleBox("p-by", { set: "p-set-box", size: "p-size-box" });
+ADD["nen-pdf"] = list => Array.from(list).forEach(f => { if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { toast("Bỏ qua " + f.name + ": không phải PDF."); return; } pdfJobCard("nen-pdf-list", f, compressPdf); });
+function pdfJobCard(listId, file, runner, label) {
+  const el = document.createElement("article"); el.className = "card";
+  el.innerHTML = '<div class="c-head"><span class="ico">' + icon("pdf") + '</span><span class="fname">' + esc(file.name) + "<small>" + fmt(file.size) + '</small></span><button class="x" type="button" aria-label="Bỏ file này">×</button></div>' +
+    '<div class="row"><button class="btn primary go" type="button">' + (label || "Nén PDF") + '</button><button class="btn stop" type="button" hidden>Dừng</button></div><div class="prog" hidden><i></i></div><div class="status" aria-live="polite"></div><div class="out"></div>';
+  $(listId).appendChild(el);
+  const job = { file, el, cancel: false, ui: { go: el.querySelector(".go"), stop: el.querySelector(".stop"), prog: el.querySelector(".prog"), bar: el.querySelector(".prog i"), status: el.querySelector(".status"), out: el.querySelector(".out") } };
+  job.set = (m, err) => { job.ui.status.textContent = m; job.ui.status.classList.toggle("err", !!err); };
+  job.prog = f => { job.ui.prog.hidden = f == null; if (f != null) job.ui.bar.style.width = Math.round(f * 100) + "%"; };
+  job.ui.go.addEventListener("click", async () => {
+    job.cancel = false; job.ui.go.disabled = true; job.ui.stop.hidden = false; job.ui.out.innerHTML = ""; job.prog(0);
+    try { await runner(job); } catch (e) { job.set(job.cancel ? "Đã dừng." : (e && e.message ? e.message : "Có lỗi khi xử lý PDF."), !job.cancel); }
+    job.ui.go.disabled = false; job.ui.stop.hidden = true; job.prog(null);
+  });
+  job.ui.stop.addEventListener("click", () => job.cancel = true);
+  el.querySelector(".x").addEventListener("click", () => el.remove());
+  return job;
+}
+function grayscale(c) { const x = c.getContext("2d"); const d = x.getImageData(0, 0, c.width, c.height); const p = d.data; for (let i = 0; i < p.length; i += 4) { const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; p[i] = p[i + 1] = p[i + 2] = g; } x.putImageData(d, 0, 0); }
+async function rasterPdf(job, data, dpi, q, gray) {
+  const lib1 = await pdfjs(); await lib("pdflib");
+  const pdf = await lib1.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
+  const out = await PDFLib.PDFDocument.create();
+  for (let i = 1; i <= pdf.numPages; i++) {
+    if (job.cancel) throw new Error("stop");
+    job.set("Đang nén trang " + i + "/" + pdf.numPages + " · " + dpi + " DPI, chất lượng " + Math.round(q * 100) + "%"); job.prog((i - 1) / pdf.numPages);
+    const page = await pdf.getPage(i); const v1 = page.getViewport({ scale: 1 });
+    let sc = dpi / 72; const maxPx = 16e6; if (v1.width * v1.height * sc * sc > maxPx) sc = Math.sqrt(maxPx / (v1.width * v1.height));
+    const vp = page.getViewport({ scale: sc });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    if (gray) grayscale(c);
+    const jpg = new Uint8Array(await (await canvasBlob(c, "image/jpeg", q)).arrayBuffer());
+    const im = await out.embedJpg(jpg); out.addPage([v1.width, v1.height]).drawImage(im, { x: 0, y: 0, width: v1.width, height: v1.height });
+    page.cleanup(); c.width = c.height = 0;
+  }
+  const n = pdf.numPages; pdf.destroy();
+  return { blob: new Blob([await out.save()], { type: "application/pdf" }), pages: n };
+}
+async function compressPdf(job) {
+  const f = job.file; const data = new Uint8Array(await f.arrayBuffer()); const name = base(f.name) + "_nen.pdf";
+  if (radio("p-mode") === "light") {
+    job.set("Đang sắp xếp lại cấu trúc PDF…"); await lib("pdflib");
+    const doc = await PDFLib.PDFDocument.load(data, { ignoreEncryption: true, updateMetadata: false });
+    const bytes = await doc.save({ useObjectStreams: true });
+    const blob = bytes.length < f.size ? new Blob([bytes], { type: "application/pdf" }) : f;
+    const results = [{ name, blob, note: bytes.length < f.size ? "Giữ nguyên chữ và hình" : "File đã tối ưu sẵn nên giữ nguyên; hãy thử Nén mạnh" }];
+    job.set("Xong."); showResults(job.ui.out, results, f.size, null, base(f.name)); addHistory("nen-pdf", name, { name: f.name, size: f.size }, results); return;
+  }
+  const gray = $("p-gray").checked;
+  let dpi = Number($("p-dpi").value), q = Number($("p-q").value) / 100, target = null;
+  if (radio("p-by") === "size") { target = Math.max(0.05, parseFloat($("p-target").value) || 10) * MB; dpi = 150; q = 0.72; }
+  let r = await rasterPdf(job, data, dpi, q, gray);
+  for (let pass = 0; target && r.blob.size > target && pass < 4; pass++) {
+    const ratio = target / r.blob.size * 0.93;
+    if (q > 0.45) q = Math.max(0.35, q * Math.pow(ratio, 0.7)); else dpi = Math.max(50, Math.round(dpi * Math.sqrt(ratio)));
+    job.set("Còn lớn hơn " + fmt(target) + ", nén lại…"); r = await rasterPdf(job, data, dpi, q, gray);
+  }
+  const results = [{ name, blob: r.blob, note: r.pages + " trang · " + dpi + " DPI · chất lượng " + Math.round(q * 100) + "%" + (gray ? " · thang xám" : "") }];
+  job.set("Xong."); showResults(job.ui.out, results, f.size, target, base(f.name)); addHistory("nen-pdf", name, { name: f.name, size: f.size }, results);
+}
+
+/* ================= TOOL: merge PDF ================= */
+const mergeFiles = [];
+ADD["ghep-pdf"] = list => { Array.from(list).forEach(f => { if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) mergeFiles.push(f); }); renderMerge(); };
+function orderList(listEl, arr, render, kind) {
+  listEl.innerHTML = "";
+  arr.forEach((f, i) => {
+    const el = document.createElement("div"); el.className = "card"; el.style.padding = "10px 12px";
+    el.innerHTML = '<div class="c-head" style="grid-template-columns:auto auto 1fr auto"><span class="mono note">' + (i + 1) + '</span>' + (kind === "img" ? '<img class="thumb" alt="">' : '<span class="ico">' + icon("pdf") + "</span>") + '<span class="fname">' + esc(f.name) + "<small>" + fmt(f.size) + '</small></span><span class="order"><button type="button" aria-label="Lên" data-u>↑</button><button type="button" aria-label="Xuống" data-d>↓</button><button type="button" aria-label="Bỏ" data-r>×</button></span></div>';
+    if (kind === "img") { const u = URL.createObjectURL(f); const t = el.querySelector(".thumb"); t.src = u; t.onload = t.onerror = () => URL.revokeObjectURL(u); }
+    el.querySelector("[data-u]").addEventListener("click", () => { if (i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; render(); } });
+    el.querySelector("[data-d]").addEventListener("click", () => { if (i < arr.length - 1) { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; render(); } });
+    el.querySelector("[data-r]").addEventListener("click", () => { arr.splice(i, 1); render(); });
+    listEl.appendChild(el);
+  });
+}
+function renderMerge() { $("ghep-box").hidden = !mergeFiles.length; orderList($("ghep-list"), mergeFiles, renderMerge, "pdf"); }
+$("ghep-run").addEventListener("click", async () => {
+  if (mergeFiles.length < 2) { toast("Cần ít nhất 2 file PDF."); return; }
+  const b = $("ghep-run"); b.disabled = true; $("ghep-out").innerHTML = "";
+  try {
+    await lib("pdflib"); const out = await PDFLib.PDFDocument.create(); let pages = 0, total = 0;
+    for (let i = 0; i < mergeFiles.length; i++) {
+      $("ghep-status").textContent = "Đang ghép file " + (i + 1) + "/" + mergeFiles.length + "…"; await tick();
+      const src = await PDFLib.PDFDocument.load(await mergeFiles[i].arrayBuffer(), { ignoreEncryption: true });
+      (await out.copyPages(src, src.getPageIndices())).forEach(p => { out.addPage(p); pages++; }); total += mergeFiles[i].size;
+    }
+    let name = safeName($("ghep-name").value) || "ghep.pdf"; if (!/\.pdf$/i.test(name)) name += ".pdf";
+    const results = [{ name, blob: new Blob([await out.save({ useObjectStreams: true })], { type: "application/pdf" }), note: mergeFiles.length + " file · " + pages + " trang" }];
+    $("ghep-status").textContent = "Xong."; showResults($("ghep-out"), results, total, null, base(name)); addHistory("ghep-pdf", name, { name: mergeFiles.length + " file", size: total }, results);
+  } catch (e) { $("ghep-status").textContent = e.message || "Có lỗi khi ghép."; }
+  b.disabled = false;
+});
+
+/* ================= TOOL: split PDF ================= */
+toggleBox("s-mode", { each: "s-none", n: "s-n-box", range: "s-range-box", size: "s-size-box" });
+ADD["tach-pdf"] = list => { const f = list[0]; if (!f) return; $("tach-pdf-list").innerHTML = ""; pdfJobCard("tach-pdf-list", f, splitPdf, "Tách PDF"); };
+function parseRanges(s, n) {
+  const out = [];
+  String(s).split(/[,;]+/).forEach(part => { const m = part.trim().match(/^(\d+)\s*(?:-\s*(\d+))?$/); if (!m) return; let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a]; a = Math.max(1, a); b = Math.min(n, b); if (a <= b) out.push([a - 1, b - 1]); });
+  return out;
+}
+async function splitPdf(job) {
+  const f = job.file; await lib("pdflib"); job.set("Đang đọc PDF…");
+  const src = await PDFLib.PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true }); const n = src.getPageCount();
+  const mode = radio("s-mode"); let groups = [];
+  const make = async g => { const d = await PDFLib.PDFDocument.create(); const idx = []; for (let i = g[0]; i <= g[1]; i++) idx.push(i); (await d.copyPages(src, idx)).forEach(p => d.addPage(p)); return new Blob([await d.save({ useObjectStreams: true })], { type: "application/pdf" }); };
+  const build = async gs => { const res = []; for (let k = 0; k < gs.length; k++) { if (job.cancel) throw new Error("stop"); job.set("Đang tạo file " + (k + 1) + "/" + gs.length + "…"); job.prog(k / gs.length); await tick(); const g = gs[k]; res.push({ name: base(f.name) + "_trang" + (g[0] + 1) + (g[1] > g[0] ? "-" + (g[1] + 1) : "") + ".pdf", blob: await make(g), note: (g[1] - g[0] + 1) + " trang" }); } return res; };
+  const chunk = per => { const gs = []; for (let s = 0; s < n; s += per) gs.push([s, Math.min(n, s + per) - 1]); return gs; };
+  let results, target = null;
+  if (mode === "each") results = await build(chunk(1));
+  else if (mode === "n") results = await build(chunk(Math.max(1, Number($("s-n").value) || 1)));
+  else if (mode === "range") { groups = parseRanges($("s-range").value, n); if (!groups.length) throw new Error("Khoảng trang chưa đúng. Ví dụ: 1-3, 4-10, 12 (file có " + n + " trang)."); results = await build(groups); }
+  else {
+    target = Math.max(0.1, parseFloat($("s-target").value) || 29) * MB;
+    /* measure each page on its own, pack pages greedily up to ~92% of the target (max 100 pages), then re-split any part that still ends up too big */
+    let gs;
+    if (f.size <= target * 0.95 && n <= 100) gs = [[0, n - 1]];
+    else {
+      const ps = [];
+      for (let i = 0; i < n; i++) { if (job.cancel) throw new Error("stop"); if (i % 5 === 0) { job.set("Đang đo dung lượng từng trang " + (i + 1) + "/" + n + "…"); job.prog(i / n * 0.5); await tick(); } ps.push((await make([i, i])).size); }
+      const over = ps.reduce((a, v) => a + v, 0) > 0 ? f.size / ps.reduce((a, v) => a + v, 0) : 1;
+      gs = []; let a0 = 0, acc = 0;
+      for (let i = 0; i < n; i++) { const v = ps[i] * Math.min(1, Math.max(0.3, over)); if (i > a0 && (acc + v > target * 0.92 || i - a0 >= 100)) { gs.push([a0, i - 1]); a0 = i; acc = 0; } acc += v; }
+      gs.push([a0, n - 1]);
+    }
+    results = await build(gs);
+    for (let pass = 0; pass < 4; pass++) {
+      const bad = results.findIndex((r, k) => r.blob.size > target && gs[k][1] > gs[k][0]); if (bad < 0) break;
+      const [a, b] = gs[bad], m = Math.floor((a + b) / 2); const two = await build([[a, m], [m + 1, b]]);
+      gs.splice(bad, 1, [a, m], [m + 1, b]); results.splice(bad, 1, ...two);
+    }
+  }
+  job.set("Xong · " + n + " trang thành " + results.length + " file." + (target && results.some(r => r.blob.size > target) ? " Có trang riêng lẻ đã lớn hơn giới hạn; hãy dùng Nén PDF trước rồi tách." : "")); showResults(job.ui.out, results, f.size, target, base(f.name)); addHistory("tach-pdf", base(f.name), { name: f.name, size: f.size }, results);
+}
+
+/* ================= TOOL: images → PDF ================= */
+const ipFiles = [];
+bindSlider("ip-q", v => v + "%");
+ADD["anh-pdf"] = list => { Array.from(list).forEach(f => ipFiles.push(f)); renderIp(); };
+function renderIp() { $("ip-box").hidden = !ipFiles.length; orderList($("ip-list"), ipFiles, renderIp, "img"); }
+$("ip-run").addEventListener("click", async () => {
+  if (!ipFiles.length) return; const b = $("ip-run"); b.disabled = true; $("ip-out").innerHTML = "";
+  try {
+    await lib("pdflib"); const out = await PDFLib.PDFDocument.create(); const q = Number($("ip-q").value) / 100, edge = Number($("ip-edge").value) || 2000;
+    const page = radio("ip-page"), margin = Number(radio("ip-margin")); let total = 0;
+    for (let i = 0; i < ipFiles.length; i++) {
+      $("ip-status").textContent = "Đang thêm ảnh " + (i + 1) + "/" + ipFiles.length + "…"; await tick();
+      const img = await decodeImage(ipFiles[i]); total += ipFiles[i].size;
+      const c = drawScaled(img, Math.min(limitScale(img.width, img.height), edge / Math.max(img.width, img.height)), true); if (img.close) img.close();
+      const jpg = await out.embedJpg(new Uint8Array(await (await canvasBlob(c, "image/jpeg", q)).arrayBuffer()));
+      let W = 595.28, H = 841.89; if (page === "a4l") { W = 841.89; H = 595.28; } else if (page === "fit") H = (W - 2 * margin) * c.height / c.width + 2 * margin;
+      const bw = W - 2 * margin, bh = H - 2 * margin, s = Math.min(bw / c.width, bh / c.height), w = c.width * s, h = c.height * s;
+      out.addPage([W, H]).drawImage(jpg, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+    }
+    let name = safeName($("ip-name").value) || "anh.pdf"; if (!/\.pdf$/i.test(name)) name += ".pdf";
+    const results = [{ name, blob: new Blob([await out.save()], { type: "application/pdf" }), note: ipFiles.length + " trang" }];
+    $("ip-status").textContent = "Xong."; showResults($("ip-out"), results, total, null, base(name)); addHistory("anh-pdf", name, { name: ipFiles.length + " ảnh", size: total }, results);
+  } catch (e) { $("ip-status").textContent = e.message || "Có lỗi khi tạo PDF."; }
+  b.disabled = false;
+});
+
+/* ================= TOOL: PDF → images ================= */
+bindSlider("pa-dpi", v => v + " DPI"); bindSlider("pa-q", v => v + "%");
+ADD["pdf-anh"] = list => { const f = list[0]; if (!f) return; $("pdf-anh-list").innerHTML = ""; pdfJobCard("pdf-anh-list", f, pdfToImages, "Xuất ảnh"); };
+async function pdfToImages(job) {
+  const f = job.file; const lib1 = await pdfjs(); job.set("Đang đọc PDF…");
+  const pdf = await lib1.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise; const n = pdf.numPages;
+  const rr = $("pa-range").value.trim(); const pages = [];
+  if (rr) parseRanges(rr, n).forEach(g => { for (let i = g[0]; i <= g[1]; i++) pages.push(i + 1); }); else for (let i = 1; i <= n; i++) pages.push(i);
+  if (!pages.length) throw new Error("Khoảng trang chưa đúng (file có " + n + " trang).");
+  const type = "image/" + radio("pa-fmt"), q = Number($("pa-q").value) / 100, dpi = Number($("pa-dpi").value), ext = type === "image/png" ? "png" : "jpg";
+  const results = [];
+  for (let k = 0; k < pages.length; k++) {
+    if (job.cancel) throw new Error("stop");
+    job.set("Đang xuất trang " + pages[k] + " (" + (k + 1) + "/" + pages.length + ")…"); job.prog(k / pages.length);
+    const page = await pdf.getPage(pages[k]); const v1 = page.getViewport({ scale: 1 });
+    let sc = dpi / 72; if (v1.width * v1.height * sc * sc > 16e6) sc = Math.sqrt(16e6 / (v1.width * v1.height));
+    const vp = page.getViewport({ scale: sc }); const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: x, viewport: vp }).promise;
+    results.push({ name: base(f.name) + "_trang" + pad(pages[k]) + "." + ext, blob: await canvasBlob(c, type, q), note: c.width + " × " + c.height + " px" });
+    page.cleanup(); c.width = c.height = 0;
+  }
+  pdf.destroy();
+  job.set("Xong · " + results.length + " ảnh."); showResults(job.ui.out, results, f.size, null, base(f.name)); addHistory("pdf-anh", base(f.name), { name: f.name, size: f.size }, results);
+}
+
+/* ================= start ================= */
+route();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
