@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.8: ảnh bìa to hơn, khung cắt đi theo nút Cập nhật.
 - 2026-12-25: studio-app 0.9.7: bỏ tool SketchUp/Photoshop khỏi app và file tải.
 - 2026-12-25: studio-app 0.9.6: ô gõ hiểu từ đồng nghĩa.
 - 2026-12-25: studio-app 0.9.5: "Gửi file sang máy khác" chạy ngay trên web (gui-file.html).
