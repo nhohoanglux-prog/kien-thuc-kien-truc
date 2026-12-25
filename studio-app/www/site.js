@@ -1,4 +1,4 @@
-/* Studio AI của Nho: vẽ trang từ window.DL (du-lieu.js công khai, du-lieu-rieng.js chỉ trong app) */
+/* Arch Nho Phúc: vẽ trang từ window.DL (du-lieu.js công khai, du-lieu-rieng.js chỉ trong app) */
 const DL=window.DL,$=i=>document.getElementById(i),inApp=location.hostname==='127.0.0.1';
 /* trang của tool: chạy ngay trong trình duyệt. Xem ngoài web GitHub/app (bản claude.ai) thì trỏ về web GitHub */
 const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';

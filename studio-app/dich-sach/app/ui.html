@@ -113,7 +113,7 @@ if(/[?&]nhung/.test(location.search)){b.classList.add('kh-nhung');return}
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h)e.innerHTML=h;return e}
 var tat=false;try{tat=localStorage.getItem('anh-tat')==='1'}catch(e){}
 b.classList.add('kh');
-var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Studio AI của Nho</a>':'<b>Studio AI của Nho</b>')+'<span></span>');
+var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Arch Nho Phúc</a>':'<b>Arch Nho Phúc</b>')+'<span></span>');
 h.children[1].textContent=document.title.split(' – ')[0];
 var ds=K.anh||[],f;
 if(ds.length){

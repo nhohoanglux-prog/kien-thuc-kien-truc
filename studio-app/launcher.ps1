@@ -1,8 +1,8 @@
-﻿# Studio AI của Nho – mở trang studio trong cửa sổ app (PowerShell 5.1 trở lên).
+﻿# Arch Nho Phúc – mở trang studio trong cửa sổ app (PowerShell 5.1 trở lên).
 # Máy chủ nhỏ CHỈ trong máy bạn (127.0.0.1). Không ghi/xóa file của bạn.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-trap { try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)", 'Studio AI của Nho') } catch { }; break }
+trap { try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)", 'Arch Nho Phúc') } catch { }; break }
 $www = Join-Path $root 'www'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $token = [guid]::NewGuid().ToString('N')
@@ -42,10 +42,14 @@ function Set-LoiTat {
     $ver = ([string](Get-Content (Join-Path $root 'phien-ban.txt') -TotalCount 1)).Trim()
     $ico = Join-Path $root "app-$ver.ico"   # tên đổi theo bản để Windows nạp lại biểu tượng
     if (-not (Test-Path $ico)) { Copy-Item (Join-Path $root 'app.ico') $ico }
-    $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Studio AI Nho.lnk'))
+    $desk = [Environment]::GetFolderPath('Desktop')
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $desk 'Arch Nho Phúc.lnk'))
     $s.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
     $s.Arguments = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $root 'launcher.ps1') + '"'
     $s.WorkingDirectory = $root; $s.IconLocation = $ico; $s.WindowStyle = 7; $s.Save()
+    # tên cũ: chuyển lối tắt cũ vào _to_delete (không xóa)
+    $cu = Join-Path $desk 'Studio AI Nho.lnk'
+    if (Test-Path $cu) { $bo = Join-Path $root '_to_delete'; [void](New-Item -ItemType Directory -Force -Path $bo); Move-Item $cu (Join-Path $bo ('Studio AI Nho ' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.lnk')) }
   } catch { }
 }
 Set-LoiTat
@@ -104,7 +108,7 @@ if (-not $env:TVN_KHONG_MO) {
   }
   if (-not $mo) { Start-Process $url }
 }
-Write-Host "Studio AI đang chạy ở $url"
+Write-Host "Arch Nho Phúc đang chạy ở $url"
 
 $mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json'; '.webmanifest' = 'application/manifest+json'; '.wasm' = 'application/wasm'; '.png' = 'image/png'; '.ico' = 'image/x-icon'; '.css' = 'text/css'; '.jpg' = 'image/jpeg' }
 while ($listener.IsListening) {
