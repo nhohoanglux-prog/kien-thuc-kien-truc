@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Studio AI của Nho</title>
+<meta name="claude:search" content="A personal studio website gathering tools, running jobs, AI assistants, downloaded design skills and a GitHub skill ranking, with a rotating 3D architectural model. Vietnamese language.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<link rel="icon" href="icon.png"><link rel="artifact-thumbnail" href="thumb.jpg"><link rel="stylesheet" href="site.css"></head><body>
+<header class="nav"><a class="logo" href="#top">Studio AI của Nho</a>
+<nav><a href="#viec" class="rieng">Việc</a><a href="#ai">Trợ lý</a><a href="#tool">Tool</a><a href="#skill">Skill</a><a href="#hang">Xếp hạng</a><a href="#kien" class="rieng">Kiến thức</a></nav>
+<button id="up" class="btn ghost">Cập nhật</button></header>
+<main id="top">
+<section class="hero"><canvas id="model" aria-label="Mô hình 3D studio: kéo để xoay, cuộn để nhìn từ trên xuống"></canvas>
+<div class="intro"><h1>Một studio,<br>mọi công cụ của Nho.</h1><p id="sum"></p>
+<div class="cta"><a class="btn" id="cta1" href="#viec">Xem việc cần bạn</a><a class="btn ghost" href="#tool">Tìm một tool</a></div></div>
+<p class="hint">Kéo để xoay mô hình. Cuộn xuống để xem mặt bằng.</p></section>
+
+<section id="viec" class="sec rieng"><h2>Hôm nay đang có gì</h2><p class="sub">Số liệu chụp lúc <span class="luc"></span>.</p><div class="board" id="board"></div></section>
+<section id="ai" class="sec dark"><h2>Trợ lý của studio</h2><p class="sub">Mở thẳng trang chính thức. Trang này không đăng nhập thay bạn và không đọc được hạn mức còn lại.</p><div id="ais"></div></section>
+<section id="tool" class="sec"><h2 id="th"></h2><div class="bar"><input id="q" type="search" placeholder="Gõ tên hoặc việc cần làm, ví dụ: nén PDF" aria-label="Tìm tool"><div class="chips" id="chips"></div></div><div class="cat" id="cat"></div><button class="btn ghost" id="more"></button><p id="note" role="status"></p></section>
+<section id="skill" class="sec alt"><h2>Bộ skill đã có trong kho</h2><p class="sub">Kéo ngang để xem hết.</p><div class="rail" id="rail"></div></section>
+<section id="hang" class="sec"><h2>Kho skill đang được dùng nhiều</h2><p class="sub">Số sao lấy từ <a href="https://linkly.ai/skills/top-repos" target="_blank" rel="noopener">linkly.ai/skills/top-repos</a> (CC BY 4.0), chụp 24/12. Sao cao cho biết nhiều người dùng, không bảo đảm an toàn.</p><ol id="bars"></ol></section>
+<section id="kien" class="sec alt rieng"><h2>Kiến thức kiến trúc</h2><p class="sub">Sổ tay mô hình và đồ án.</p><div class="kt" id="kt"></div></section>
+</main>
+<div class="chon rieng" id="chon" aria-label="Chọn bản nháp"><span>Bản nháp</span></div>
+<footer><a class="rieng" href="ban-nhap.html">Xem thêm 30 kiểu màu và bố cục</a> · Studio AI của Nho, bản xem thử <span id="ver"></span>. Nội dung còn thay đổi theo góp ý.</footer>
+<script src="du-lieu.js"></script><script src="du-lieu-rieng.js"></script><script src="site.js"></script>
+</body></html>

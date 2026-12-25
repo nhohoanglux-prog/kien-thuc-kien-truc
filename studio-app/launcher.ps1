@@ -1,0 +1,117 @@
+﻿# Studio AI của Nho – mở trang studio trong cửa sổ app (PowerShell 5.1 trở lên).
+# Máy chủ nhỏ CHỈ trong máy bạn (127.0.0.1). Không ghi/xóa file của bạn.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $MyInvocation.MyCommand.Path
+trap { try { Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show("Không mở được app: $($_.Exception.Message)", 'Studio AI của Nho') } catch { }; break }
+$www = Join-Path $root 'www'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$token = [guid]::NewGuid().ToString('N')
+$lastPing = Get-Date; $seen = $false; $thoat = $null
+
+function Send-Bytes($ctx, [byte[]]$b, $type, $code = 200) {
+  $ctx.Response.StatusCode = $code; $ctx.Response.ContentType = $type
+  $ctx.Response.Headers['Cache-Control'] = 'no-store'; $ctx.Response.ContentLength64 = $b.Length
+  $ctx.Response.OutputStream.Write($b, 0, $b.Length); $ctx.Response.OutputStream.Close()
+}
+function Send-Text($ctx, $t, $code = 200) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes($t)) 'text/plain; charset=utf-8' $code }
+function Send-Json($ctx, $o) { Send-Bytes $ctx ([Text.Encoding]::UTF8.GetBytes(($o | ConvertTo-Json -Compress))) 'application/json; charset=utf-8' }
+
+# Chạy tool .jsx trong Photoshop bằng đường chính thức (COM). Lấy bản mới nhất từ kho công khai, không được thì dùng bản đi kèm.
+function Invoke-Jsx([string]$file) {
+  if ($file -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*\.jsx$') { return 'Tên tool không hợp lệ.' }
+  $run = Join-Path $root (Join-Path 'ps' $file)
+  try {
+    $moi = Join-Path ([IO.Path]::GetTempPath()) ('tvn-' + $file)
+    Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/nhohoanglux-prog/BoToolPhotoshop/main/2_ThuMucTool/$file" -OutFile $moi -TimeoutSec 8
+    $run = $moi
+  } catch { }
+  if (-not (Test-Path $run)) { return 'Chưa có file tool và không tải được (kiểm tra mạng).' }
+  try { $ps = New-Object -ComObject Photoshop.Application; [void]$ps.DoJavaScriptFile($run); return 'Đã chạy trong Photoshop.' }
+  catch { return "Chưa chạy được trong Photoshop: $($_.Exception.Message). Mở Photoshop rồi chạy từ bảng Tool Launcher." }
+}
+
+$port = 0; $listener = $null
+foreach ($p in 17920..17939) { try { $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://127.0.0.1:$p/"); $l.Start(); $listener = $l; $port = $p; break } catch { } }
+if (-not $listener) { throw 'Không mở được cổng cục bộ 17920-17939.' }
+$url = "http://127.0.0.1:$port/"
+
+# Lối tắt ngoài Desktop, biểu tượng riêng. Để thư mục app ở đâu (ổ D: cũng được) thì lối tắt trỏ tới đó.
+function Set-LoiTat {
+  if ($env:OS -ne 'Windows_NT' -or ($root -like "$env:TEMP*")) { return }
+  try {
+    $ver = ([string](Get-Content (Join-Path $root 'phien-ban.txt') -TotalCount 1)).Trim()
+    $ico = Join-Path $root "app-$ver.ico"   # tên đổi theo bản để Windows nạp lại biểu tượng
+    if (-not (Test-Path $ico)) { Copy-Item (Join-Path $root 'app.ico') $ico }
+    $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Studio AI Nho.lnk'))
+    $s.TargetPath = Join-Path $env:SystemRoot 'System32\conhost.exe'
+    $s.Arguments = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $root 'launcher.ps1') + '"'
+    $s.WorkingDirectory = $root; $s.IconLocation = $ico; $s.WindowStyle = 7; $s.Save()
+  } catch { }
+}
+Set-LoiTat
+
+# Nút Cập nhật: tải giao diện và danh sách tool mới từ kho công khai của chính mình. Bản cũ cất vào _cu, không xóa.
+$nguon = @('https://raw.githubusercontent.com/nhohoanglux-prog/kien-thuc-kien-truc/main/studio-app/')
+function Update-App {
+  $goc = $null; $m = $null
+  foreach ($u in $nguon) { try { $m = Invoke-RestMethod -UseBasicParsing -Uri ($u + 'capnhat.json?t=' + [guid]::NewGuid()) -TimeoutSec 10; if ($m.files) { $goc = $u; break } } catch { } }
+  if (-not $goc) { return @{ moi = $false; thongBao = 'Chưa có nơi cập nhật' } }
+  $cu = ([string](Get-Content (Join-Path $root 'phien-ban.txt') -TotalCount 1)).Trim()
+  if ([string]$m.ver -notmatch '^\d+(\.\d+){1,3}$') { return @{ moi = $false; thongBao = 'File cập nhật lỗi' } }
+  if ([version]$m.ver -le [version]$cu) { return @{ moi = $false; thongBao = "Đang là bản mới nhất ($cu)" } }
+  $tam = Join-Path ([IO.Path]::GetTempPath()) ('studio-' + [guid]::NewGuid().ToString('N'))
+  foreach ($f in $m.files) {   # tải hết và kiểm mã trước, đủ mới ghi
+    if ($f.f -notmatch '^(www/[A-Za-z0-9_/-]+\.(html|js|css|png|jpg|json|wasm)|app\.ico|launcher\.ps1)$') { return @{ moi = $false; thongBao = 'File cập nhật lạ, đã bỏ qua' } }
+    $t = Join-Path $tam $f.f; [void](New-Item -ItemType Directory -Force -Path (Split-Path $t))
+    Invoke-WebRequest -UseBasicParsing -Uri ($goc + $f.f) -OutFile $t -TimeoutSec 30
+    if ((Get-FileHash $t -Algorithm SHA256).Hash -ne $f.sha) { return @{ moi = $false; thongBao = 'Tải chưa đủ, thử lại sau ít phút' } }
+  }
+  foreach ($f in $m.files) {
+    $dich = Join-Path $root $f.f; [void](New-Item -ItemType Directory -Force -Path (Split-Path $dich))
+    if (Test-Path $dich) { $luu = Join-Path $root (Join-Path "_cu/$cu" $f.f); [void](New-Item -ItemType Directory -Force -Path (Split-Path $luu)); Copy-Item $dich $luu -Force }
+    Copy-Item (Join-Path $tam $f.f) $dich -Force
+  }
+  Set-Content -Path (Join-Path $root 'phien-ban.txt') -Value $m.ver -Encoding ASCII
+  Set-LoiTat
+  return @{ moi = $true; thongBao = "Đã cập nhật lên $($m.ver)" }
+}
+
+if (-not $env:TVN_KHONG_MO) {
+  $mo = $false
+  foreach ($c in "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "$env:LocalAppData\Google\Chrome\Application\chrome.exe") {
+    if (Test-Path $c) { Start-Process $c -ArgumentList "--app=$url"; $mo = $true; break }
+  }
+  if (-not $mo) { Start-Process $url }
+}
+Write-Host "Studio AI đang chạy ở $url"
+
+$mime = @{ '.html' = 'text/html; charset=utf-8'; '.js' = 'application/javascript; charset=utf-8'; '.json' = 'application/json'; '.webmanifest' = 'application/manifest+json'; '.wasm' = 'application/wasm'; '.png' = 'image/png'; '.ico' = 'image/x-icon'; '.css' = 'text/css'; '.jpg' = 'image/jpeg' }
+while ($listener.IsListening) {
+  $a = $listener.BeginGetContext($null, $null)
+  while (-not $a.AsyncWaitHandle.WaitOne(1000)) {
+    # trang báo đã đóng thì chờ 30 giây (phòng chuyển trang) rồi tắt; im hẳn 12 giờ cũng tắt
+    if (($thoat -and ((Get-Date) - $thoat).TotalSeconds -gt 30) -or ($seen -and ((Get-Date) - $lastPing).TotalHours -gt 12) -or (-not $seen -and ((Get-Date) - $lastPing).TotalSeconds -gt 180)) { $listener.Stop(); return }
+  }
+  $ctx = $listener.EndGetContext($a)
+  try {
+    $path = [Uri]::UnescapeDataString($ctx.Request.Url.AbsolutePath)
+    if (-not ($ctx.Request.IsLocal -and $ctx.Request.Url.Host -eq '127.0.0.1')) { Send-Text $ctx 'cấm' 403; continue }
+    $thoat = $null; $lastPing = Get-Date   # có yêu cầu mới = cửa sổ vẫn đang dùng
+    if ($path -eq '/api/ping') { $seen = $true; Send-Json $ctx @{ token = $token }; continue }
+    if ($path -eq '/api/thoat') { if ($ctx.Request.QueryString['t'] -eq $token) { $thoat = Get-Date }; Send-Text $ctx 'ok'; continue }
+    if ($path -like '/api/*') {
+      if ($ctx.Request.Headers['X-TVN'] -ne $token -or $ctx.Request.HttpMethod -ne 'POST') { Send-Text $ctx 'sai mã' 403; continue }
+      if ($path -eq '/api/mo' -and $ctx.Request.QueryString['app'] -eq 'khoiphuc') {
+        Start-Process (Join-Path $root 'khoi-phuc\KhoiPhucFile.bat') -WindowStyle Hidden
+        Send-Json $ctx @{ thongBao = 'Đang mở Khôi phục file ở cửa sổ riêng...' }; continue
+      }
+      if ($path -eq '/api/capnhat') { Send-Json $ctx (Update-App); continue }
+      if ($path -eq '/api/ps') { Send-Json $ctx @{ thongBao = (Invoke-Jsx ([string]$ctx.Request.QueryString['file'])) }; continue }
+      Send-Text $ctx 'không có' 404; continue
+    }
+    $rel = $path.TrimStart('/'); if (-not $rel -or $rel.EndsWith('/')) { $rel += 'index.html' }
+    if ($rel -match '\.\.' -or $rel -match '[\\:]') { Send-Text $ctx 'cấm' 403; continue }
+    $fp = Join-Path $www $rel; $ext = [IO.Path]::GetExtension($fp).ToLower()
+    if ((Test-Path $fp -PathType Leaf) -and $mime.ContainsKey($ext)) { Send-Bytes $ctx ([IO.File]::ReadAllBytes($fp)) $mime[$ext] } else { Send-Text $ctx 'không thấy' 404 }
+  } catch { try { Send-Text $ctx ('lỗi: ' + $_.Exception.Message) 500 } catch { } }
+}
