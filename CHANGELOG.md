@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.7.0: ảnh đồ án hiện trọn; Portfolio cuộn ngang, thêm chuyển động.
 - 2026-12-25: studio-app 0.6.1: nút Cập nhật tải theo mã commit, hết lỗi "Tải chưa đủ" do lưu đệm.
 - 2026-12-25: studio-app 0.6.0: giao diện chung cho các trang tool, gộp Đổi file và nén, thêm liên hệ của chủ kho.
 - 2026-12-25: studio-app 0.5.0: thêm nút Chuyển thư mục.

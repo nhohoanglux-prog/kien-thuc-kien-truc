@@ -6,9 +6,9 @@ body .dto{--line:#e4e4e4;--soft:#fbfaf8;font-family:Montserrat,"Segoe UI",sans-s
 .khg{display:flex;gap:24px;align-items:center;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid #eee;background:#fff;font:14px Montserrat,sans-serif;color:#111;flex:none}
 .khg a,.khg b{font:19px "Playfair Display",serif;color:#111;text-decoration:none;white-space:nowrap}.khg span{color:#666;margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .khg button{border:1px solid #111;background:#fff;color:#111;padding:6px 14px;font:13px Montserrat,sans-serif;cursor:pointer;white-space:nowrap}
-.kha{margin:0;background:#fff}.kha img{display:block;width:100%;height:180px;object-fit:cover}.kha figcaption{font:12px Montserrat,sans-serif;color:#777;padding:6px 16px}
+.kha{margin:0;background:#fff}.kha img{display:block;width:100%;height:auto;max-height:260px;object-fit:contain}.kha figcaption{font:12px Montserrat,sans-serif;color:#777;padding:6px 16px}
 .khf{font:13px Montserrat,sans-serif;color:#555;border-top:1px solid #eee;padding:18px clamp(16px,3vw,40px);display:flex;flex-wrap:wrap;gap:8px 28px}.khf b{font:16px "Playfair Display",serif;color:#111}.khf a{color:#555}
-@media(min-width:1100px){html body.kh{padding-right:30vw}.kha{position:fixed;right:0;top:0;bottom:0;width:30vw;display:flex;flex-direction:column;border-left:1px solid #eee;z-index:5}.kha img{flex:1;height:0}body.kh.kh-full header.top-fixed{right:30vw}}
+@media(min-width:1100px){html body.kh{padding-right:30vw}.kha{position:fixed;right:0;top:0;bottom:0;width:30vw;display:flex;flex-direction:column;border-left:1px solid #eee;z-index:5}.kha img{flex:1;height:0;max-height:none}body.kh.kh-full header.top-fixed{right:30vw}}
 body.kh.kh-tat{padding-right:0!important}body.kh-tat .kha{display:none}
 /* trang gộp (nhúng trong khung khác): bỏ đầu trang riêng */
 body.kh-nhung main>p:first-child,body.kh-nhung main>h1,body.kh-nhung .brand{display:none}
