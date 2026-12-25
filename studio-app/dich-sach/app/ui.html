@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Dịch sách</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:#1d1d1f;background:#f5f5f7;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid #e3e3e6}
+header>*{margin:3px 10px 3px 0}
+b.t{font-size:16px}
+button,select,a.btn{font:inherit;color:#1d1d1f;background:#fff;border:1px solid #d2d2d7;border-radius:8px;padding:6px 14px;cursor:pointer;text-decoration:none}
+button:hover,a.btn:hover{background:#f0f0f2}
+button.main{background:#1d1d1f;border-color:#1d1d1f;color:#fff}
+button:disabled,a.btn.off{opacity:.35;pointer-events:none}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #0066cc;outline-offset:2px}
+select{max-width:340px}
+#state{flex:1;min-width:200px;color:#6e6e73}
+#bar{height:3px;background:#1d1d1f;width:0;transition:width .3s}
+main{flex:1;display:flex;min-height:0}
+.pane{flex:1;overflow:auto;padding:10px 6px;min-width:0}
+.pane+.pane{border-left:1px solid #d2d2d7}
+.page{position:relative;background:#fff;margin:0 auto 10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.page img{display:block;width:100%;height:100%}
+.page span{position:absolute;left:8px;bottom:6px;font-size:11px;color:#86868b}
+.page.wait img{opacity:.25}
+.page.wait::after{content:"Chưa dịch";position:absolute;top:45%;left:0;right:0;text-align:center;color:#1d1d1f}
+#empty{margin:auto;text-align:center;max-width:420px;color:#6e6e73}
+#empty h1{color:#1d1d1f;font-size:22px;margin-bottom:8px}
+#empty button{margin-top:16px}
+</style></head><body>
+<header>
+ <b class="t">Dịch sách</b>
+ <button id="open">Mở sách PDF…</button><input id="file" type="file" accept="application/pdf,.pdf" hidden>
+ <select id="books" aria-label="Sách đã mở"></select>
+ <button id="go" class="main" disabled>Dịch toàn bộ cuốn sách</button>
+ <a id="dl" class="btn off">Tải PDF tiếng Việt</a>
+ <button id="minus" aria-label="Thu nhỏ">−</button><button id="plus" aria-label="Phóng to">+</button>
+ <span id="state" role="status"></span>
+</header>
+<div id="bar"></div>
+<main id="main"></main>
+<script>
+var book=null,list=[],done={},zoom=1,L,R,busy=false,timer=null,lock=null;
+function $(i){return document.getElementById(i)}
+function api(u,o){o=o||{};o.headers={"X-DichSach":"1"};return fetch(u,o).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
+function say(t){$("state").textContent=t}
+function empty(){$("main").innerHTML='<div id="empty"><h1>Chọn một cuốn sách PDF</h1><p>Bên trái là bản gốc, bên phải là bản tiếng Việt. Cần có mạng để dịch.</p><button class="main" id="open2">Mở sách PDF…</button></div>';$("open2").onclick=pick}
+function pick(){$("file").click()}
+$("open").onclick=pick;
+$("file").onchange=function(){var f=this.files[0];this.value="";if(!f)return;say("Đang mở "+f.name+"…");
+ api("/upload?name="+encodeURIComponent(f.name),{method:"POST",body:f}).then(function(b){return refresh().then(function(){show(b.id)})}).catch(function(e){say("Không mở được: "+e.message)})};
+function refresh(){return api("/books").then(function(l){list=l;var s=$("books");s.innerHTML="";s.hidden=!l.length;
+ l.forEach(function(b){var o=document.createElement("option");o.value=b.id;o.textContent=b.name+(b.done?"  ✓":"");s.appendChild(o)});if(book)s.value=book.id})}
+$("books").onchange=function(){show(this.value)};
+function show(id){book=list.filter(function(b){return b.id===id})[0];if(!book)return empty();$("books").value=id;done={};
+ var m=$("main");m.innerHTML="";L=document.createElement("div");R=document.createElement("div");L.className=R.className="pane";m.appendChild(L);m.appendChild(R);
+ [L,R].forEach(function(p){var vi=p===R;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)load(e.target,vi)})},{root:p,rootMargin:"600px"});
+  book.sizes.forEach(function(s,n){var d=document.createElement("div");d.className="page"+(vi?" wait":"");d.dataset.n=n;d.style.aspectRatio=s[0]+"/"+s[1];
+   var im=document.createElement("img");im.alt=(vi?"Trang tiếng Việt ":"Trang gốc ")+(n+1);var t=document.createElement("span");t.textContent=n+1;d.appendChild(im);d.appendChild(t);p.appendChild(d);io.observe(d)});
+  p.onscroll=function(){if(lock&&lock!==p)return;lock=p;var o=p===L?R:L;o.scrollTop=p.scrollTop;o.scrollLeft=p.scrollLeft;clearTimeout(p.t);p.t=setTimeout(function(){lock=null},80)}});
+ width();poll()}
+function load(d,vi){var im=d.firstChild,n=+d.dataset.n;d.seen=true;
+ if(vi){if(!done[n])return;d.classList.remove("wait")}
+ var src="/img?id="+book.id+"&page="+n+"&lang="+(vi?"vi":"en")+(vi?"&v="+done[n]:"");
+ if(im.getAttribute("src")!==src)im.src=src;else return;
+ if(vi)return;
+}
+function width(){[L,R].forEach(function(p){if(!p)return;Array.prototype.forEach.call(p.children,function(d){d.style.width=(zoom*100)+"%"})})}
+function zoomBy(k){zoom=Math.min(4,Math.max(.5,zoom*k));width()}
+$("plus").onclick=function(){zoomBy(1.25)};$("minus").onclick=function(){zoomBy(.8)};
+function current(){if(!L)return 0;var y=L.scrollTop+L.clientHeight/3,k=L.children;for(var i=0;i<k.length;i++)if(k[i].offsetTop-L.offsetTop+k[i].offsetHeight>y)return i;return 0}
+var run=1;
+function poll(){clearTimeout(timer);if(!book)return;var id=book.id;
+ api("/status?id="+id+"&page="+current()).then(function(s){if(!book||book.id!==id)return;
+  if(s.running&&!busy){run++;done={}}
+  busy=s.running;
+  s.done.forEach(function(n){if(!done[n]){done[n]=run;var d=R.children[n];if(d&&d.seen)load(d,true)}});
+  var total=book.pages;$("bar").style.width=s.running?(100*s.count/total)+"%":"0";
+  $("go").disabled=false;$("go").textContent=s.running?"Dừng":(s.ready?"Dịch lại":(s.count?"Dịch tiếp":"Dịch toàn bộ cuốn sách"));
+  $("dl").classList.toggle("off",!s.ready||s.running);$("dl").href="/pdf?id="+id;
+  var t=s.running?(s.phase+": "+s.count+"/"+total+" trang"):(s.error?s.error:(s.ready?"Đã dịch xong "+total+" trang.":total+" trang."));
+  if(!s.running&&book.scan&&!s.ready)t="Sách này giống bản scan (chữ là ảnh), tool chưa dịch được.";
+  if(s.failed.length)t+=" Trang giữ nguyên bản gốc vì lỗi: "+s.failed.join(", ")+".";
+  say(t);
+  if(!s.running&&s.ready&&book.done!==true){book.done=true;refresh()}
+  timer=setTimeout(poll,s.running?1000:20000)
+ }).catch(function(){say("Mất kết nối với tool. Đóng cửa sổ này rồi mở lại tool.");timer=setTimeout(poll,5000)})}
+$("go").onclick=function(){if(!book)return;this.disabled=true;
+ if(busy){say("Đang dừng…");api("/stop?id="+book.id,{method:"POST"}).then(function(){setTimeout(poll,500)});return}
+ api("/translate?id="+book.id+"&page="+current(),{method:"POST"}).then(poll).catch(function(e){say(e.message);$("go").disabled=false})};
+$("go").textContent="Dịch toàn bộ cuốn sách";
+refresh().then(function(){if(list.length)show(list[0].id);else empty()});
+</script></body></html>

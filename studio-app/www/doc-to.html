@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đọc to – Nho Phúc</title>
+<style>html,body{height:100%;margin:0;background:#e9e9ec}main{height:100%;max-width:1280px;margin:0 auto;padding:12px;box-sizing:border-box}</style></head><body><main id="dt"></main>
+<script src="doc-to.js"></script>
+<script>
+DocTo.mount(document.getElementById('dt'));
+if(location.hostname==='127.0.0.1')fetch('/api/ping').then(function(r){return r.json()}).then(function(k){
+ setInterval(function(){fetch('/api/ping').catch(function(){})},20000);
+ addEventListener('pagehide',function(){navigator.sendBeacon('/api/thoat?t='+k.token)})}).catch(function(){});
+</script>
+</body></html>

@@ -8,6 +8,8 @@ $('sum').textContent=(D.rieng?`${D.jobs.can.length} việc đang chờ bạn, ${
 if(!D.rieng){$('cta1').href='#ai';$('cta1').textContent='Mở trợ lý AI'}
 $('board').innerHTML=[['can','Cần bạn','first'],['chay','Đang chạy',''],['xong','Đã xong','']].map(([k,n,c])=>`<div class="${c}"><h3>${n}<b>${D.jobs[k].length}</b></h3>${D.jobs[k].slice(0,k==='xong'?6:9).map(j=>`<div class="job"><b>${esc(j[0])}</b><small>${esc(j[1])}</small>${k==='chay'?`<div class="prog"><i style="width:${j[2]}%"></i></div>`:''}</div>`).join('')}</div>`).join('');
 $('ais').innerHTML=D.ai.filter(a=>a.u).map(a=>`<article class="ai"><h3>${a.n}</h3><p>${esc(a.v)}</p><div><a class="btn ghost" href="${a.s}" target="_blank" rel="noopener">Tình trạng</a><a class="btn" href="${a.u}" target="_blank" rel="noopener">Mở</a></div></article>`).join('');
+/* giữ app sống khi cửa sổ còn mở; đóng cửa sổ thì app tự tắt */
+if(inApp){let tk='';const ping=()=>fetch('/api/ping').then(r=>r.json()).then(k=>tk=k.token).catch(()=>{});ping();setInterval(ping,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/api/thoat?t='+tk))}
 /* tool */
 let grp='Tất cả',all=false;
 const groups=['Tất cả',...new Set(D.tools.map(t=>t.g))];
