@@ -7,6 +7,7 @@
 - Mục: Do-an/, In-3D/, Cong-cu/, He-thong/. Thêm mục mới thì cập nhật MUC-LUC.md và README.md.
 - Mã plugin SketchUp nằm ở nhohoanglux-prog/BoToolSketchUp, không chép vào đây.
 - Làm trên nhánh riêng, mở pull request. Cập nhật CHANGELOG.md cùng commit.
+- Tool mới, tính năng nhiều bước, lỗi sửa mãi chưa xong: theo `He-thong/skills/spec-kit/SKILL.md`; việc nhỏ thì không dùng.
 - In 3D: đọc In-3D/LOI-KHONG-DUOC-LAP-LAI.md TRƯỚC, làm đủ bảng kiểm; lỗi mới thì thêm vào đó.
 - Đồ án quy hoạch: số liệu và luật ở Do-an/Quy-hoach/chung-cu.md, file .rb ở file-rb/, đánh dấu [Phúc]/[File]/[Claude]. Code Ruby: theo Ponytail (nhỏ nhất làm đủ việc, mỗi script có một phép tự kiểm, ghi "shortcut: ..."), chạy `ruby -c` trước khi giao, nói rõ nếu chưa chạy trên SketchUp thật.
 - Graphify (`pip install --break-system-packages graphifyy`): dùng cho thư mục nhiều file code, `graphify update <thư mục>` rồi `graphify query "<câu>" --budget 400`; chạy trên bản sao trong /tmp.
