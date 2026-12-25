@@ -106,9 +106,6 @@ if(c.length)document.querySelector('main').insertAdjacentHTML('beforeend',`<sect
 /* dải ảnh đồ án: lăn chuột thì chạy ngang, hết dải mới cuộn trang tiếp */
 document.querySelectorAll('.dai').forEach(d=>{d.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;const het=e.deltaY>0?d.scrollLeft>=d.scrollWidth-d.clientWidth-2:d.scrollLeft<=0;if(het)return;e.preventDefault();d.scrollLeft+=e.deltaY*(e.deltaMode?32:1)},{passive:false});
 d.parentNode.querySelectorAll('.lai button').forEach(b=>b.onclick=()=>d.scrollBy({left:b.dataset.d*d.clientWidth*.8,behavior:'smooth'}))});
-/* ô gõ tự chạy chữ gợi ý */
-{const VD=['nén portfolio xuống 10 MB','ghép pdf','video sang mp3','skp sang dae','đọc to tài liệu','khôi phục file hỏng'];let c=0,n=0,lui=false;
-if(!calm)(function go_chu(){const t=VD[c];n+=lui?-1:1;if(!q.value)q.placeholder=document.body.classList.contains('veil')&&n<1?'':t.slice(0,Math.max(0,n));let nghi=lui?30:70;if(!lui&&n>=t.length){lui=true;nghi=1800}else if(lui&&n<=0){lui=false;c=(c+1)%VD.length;nghi=400}setTimeout(go_chu,nghi)})()}
 /* mục lục nhỏ bên trái: chạy theo chỗ đang đọc */
 {const ds=[['top','Đầu trang','.hero'],['viec','Việc'],['pf','Portfolio'],['tool','Tool'],['repo','Repo'],['kien','Kiến thức'],['lienhe','Liên hệ']].map(([id,ten,s])=>({id,ten,el:document.querySelector(s||'#'+id)})).filter(x=>x.el&&!(x.el.classList.contains('rieng')&&!DL.rieng));
 const n=document.createElement('nav');n.className='ml';n.setAttribute('aria-label','Mục lục');n.innerHTML='<s></s>'+ds.map(x=>`<button type="button">${x.ten}</button>`).join('');document.body.append(n);
