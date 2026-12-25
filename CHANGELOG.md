@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.19: tool Dàn ảnh lên tờ (bảng ref, moodboard), web mở nhẹ hơn khoảng 3 lần, chữ xám dễ đọc hơn
 - 2026-12-25: studio-app 0.9.18: tool Sắp trang PDF, link riêng và khung xem ảnh lớn cho từng đồ án, trang Khôi phục file cùng kiểu
 - 2026-12-25: studio-app 0.9.17: bỏ ảnh đồ án khỏi mọi trang tool, chụp lại ảnh đại diện tool, sửa nút Cập nhật trên app
 - 2026-12-25: studio-app 0.9.16: menu điện thoại, Mở nhanh, cài lên máy và mở khi mất mạng, tool Bảng màu từ ảnh, Tỷ lệ bản vẽ.
