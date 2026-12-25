@@ -165,7 +165,8 @@ const loc=k=>{document.querySelectorAll('.chips button').forEach(b=>b.setAttribu
 document.querySelectorAll('.chips button').forEach(b=>b.onclick=()=>muot(()=>loc(b.dataset.k)));
 const na=[...document.querySelectorAll('.top nav a[href^="#"]')];addEventListener('scroll',()=>{let c='';na.forEach(a=>{if(document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.4)c=a.hash});na.forEach(a=>a.classList.toggle('on',a.hash===c))},{passive:true});
 const d=new Date(),ngay=Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5),p=+new URLSearchParams(location.search).get('bia')||0,[anh,ten,cu]=B.length?B[(ngay+p)%B.length]:['','',null],k4=(DL.khung||{})[anh]||cu; /* khung cắt lấy từ du-lieu.js: app đã cài còn giữ danh sách bìa cũ trong du-lieu-rieng.js */
-const o=[...document.querySelectorAll('.ob i')],vua=m=>{const [cx,cy,cw,ch]=k4||[0,0,1,1],r=m.naturalWidth*cw/(m.naturalHeight*ch),W=546,H=W/r,IW=W/cw,IH=H/ch;let x=0;o.forEach((i,k)=>{const w=W*[.59,.255,.155][k];i.style.cssText=`--w:${w}px;--h:${H}px;--l:${-x-cx*IW}px`;const g=i.firstElementChild;g.style.width=IW+'px';g.style.height=IH+'px';g.style.bottom=-(1-cy-ch)*IH+'px';x+=w})};const m0=o[0].firstElementChild;m0.addEventListener('load',()=>vua(m0));
+/* ảnh bìa liền một tấm, không cắt dải (Phúc, 26.12.2026) */
+const o=document.querySelector('.ob i'),vua=m=>{const [cx,cy,cw,ch]=k4||[0,0,1,1],r=m.naturalWidth*cw/(m.naturalHeight*ch),W=546,H=W/r,IW=W/cw,IH=H/ch;o.style.cssText=`--w:${W}px;--h:${H}px;--l:${-cx*IW}px`;const g=o.firstElementChild;g.style.width=IW+'px';g.style.height=IH+'px';g.style.bottom=-(1-cy-ch)*IH+'px'};const m0=o.firstElementChild;m0.addEventListener('load',()=>vua(m0));
 if(anh)document.querySelectorAll('.ob img,.cv img').forEach(i=>i.src='anh/bia/'+anh);document.querySelector('.cap').textContent=ten;document.querySelector('.cv figcaption').textContent=ten+' · đồ án của bạn';document.querySelector('.cv img').alt=ten;
 const mo=()=>{document.body.classList.add('gone');setTimeout(()=>{veil(false);document.body.classList.remove('gone')},calm?0:650)};
 const cv=document.getElementById('net'),cx=cv.getContext('2d'),nho=devicePixelRatio||1;let kieu='chi',truoc=null,dai=0;
@@ -234,7 +235,7 @@ addEventListener('scroll',ve,{passive:true});addEventListener('resize',ve);new R
 /* nút Tải app: chỉ trên web công khai, không hiện khi đang chạy trong app */
 if(!DL.rieng&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))document.querySelectorAll('.tai').forEach(a=>a.hidden=false);
 /* ảnh bìa màn mở đầu rộng khoảng 1/3 cửa sổ (Phúc 25.12); điện thoại tối đa 340px; không cao quá màn hình. 582 = 546 ảnh + 2 khe */
-const to=()=>document.querySelector('.ob').style.setProperty('--z',(Math.min(Math.max(innerWidth*.34,Math.min(innerWidth*.8,340)),innerHeight*.75)/582).toFixed(3));addEventListener('resize',to);to();
+const to=()=>document.querySelector('.ob').style.setProperty('--z',(Math.min(Math.max(innerWidth*.34,Math.min(innerWidth*.8,340)),innerHeight*.75)/546).toFixed(3));addEventListener('resize',to);to();
 
 /* Công viên 3D ngay dưới phần đầu: nút Ẩn/Hiện được nhớ; lăn chuột vẫn cuộn trang, kéo vẫn xoay công viên. */
 (function(){
