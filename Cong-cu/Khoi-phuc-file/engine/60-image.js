@@ -69,7 +69,7 @@ KP.carveJpegs = function (b, minKB, max) {
   while (res.length < max * 5) {
     p = U.indexOf(b, sig, p); if (p < 0) break;
     var r = jpegScan(b, p, Math.min(b.length, p + 60e6));
-    if (r.eoi && r.w >= 16 && r.h >= 16 && r.scans) { var n = r.end - p; if (n >= (minKB || 4) * 1024) res.push({ offset: p, length: n, w: r.w, h: r.h, bytes: U.copy(b.subarray(p, r.end)) }); p = r.end; } else p += 3;
+    if (r.eoi && r.w >= 16 && r.h >= 16 && r.scans && (r.sof === 0xC0 || r.sof === 0xC1 || r.sof === 0xC2) && (r.comps === 1 || r.comps === 3 || r.comps === 4) && r.w * r.h <= 2e8) { /* loại JPEG giả/lossless trong dữ liệu cảm biến RAW: trình duyệt không vẽ được */ var n = r.end - p; if (n >= (minKB || 4) * 1024) res.push({ offset: p, length: n, w: r.w, h: r.h, bytes: U.copy(b.subarray(p, r.end)) }); p = r.end; } else p += 3;
   }
   res.sort(function (a, c) { return c.w * c.h - a.w * a.h; });
   return res.slice(0, max);
