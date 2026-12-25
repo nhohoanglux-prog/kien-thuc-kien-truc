@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.2: ảnh màn mở đầu dạng chữ nhật ngang.
 - 2026-12-25: studio-app 0.9.1: màn mở đầu để ô gõ trống.
 - 2026-12-25: studio-app 0.9.0: mục lục nhỏ bên trái.
 - 2026-12-25: studio-app 0.8.0: ô gõ mở thẳng đúng việc, thêm chuyển động.
