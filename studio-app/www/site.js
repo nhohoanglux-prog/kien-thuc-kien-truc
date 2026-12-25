@@ -177,3 +177,12 @@ addEventListener('scroll',ve,{passive:true});addEventListener('resize',ve);new R
 if(!DL.rieng&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))document.querySelectorAll('.tai').forEach(a=>a.hidden=false);
 /* ảnh bìa màn mở đầu rộng khoảng 1/3 cửa sổ (Phúc 25.12); điện thoại tối đa 340px; không cao quá màn hình. 582 = 546 ảnh + 2 khe */
 const to=()=>document.querySelector('.ob').style.setProperty('--z',(Math.min(Math.max(innerWidth*.34,Math.min(innerWidth*.8,340)),innerHeight*.75)/582).toFixed(3));addEventListener('resize',to);to();
+
+/* Công viên 3D ngay dưới phần đầu: nút Ẩn/Hiện được nhớ; lăn chuột vẫn cuộn trang, kéo vẫn xoay công viên. */
+(function(){
+  var f=document.querySelector('#congvien iframe'), n=document.querySelector('#congvien button'), an=localStorage.getItem('congvien')==='0';
+  function ve(){ f.hidden=an; n.textContent=an?'Hiện công viên':'Ẩn công viên'; if(an)f.removeAttribute('src'); else if(!f.getAttribute('src'))f.src='cong-vien.html'; }
+  f.addEventListener('load',function(){ try{ var h=f.contentDocument.querySelector('header p'); if(h)h.textContent=h.textContent.replace('cuộn để phóng','Ctrl + cuộn để phóng'); f.contentWindow.addEventListener('wheel',function(e){ if(!e.ctrlKey)e.stopImmediatePropagation(); },{capture:true}); }catch(e){} });
+  n.onclick=function(){ an=!an; localStorage.setItem('congvien',an?'0':'1'); ve(); };
+  ve();
+})();
