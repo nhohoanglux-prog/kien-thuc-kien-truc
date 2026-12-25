@@ -80,7 +80,7 @@ function Update-App {
   return @{ moi = $true; thongBao = "Đã cập nhật lên $($m.ver)" }
 }
 
-# Chuyển thư mục: lần mở đầu tải app từ kho công khai (kiểm mã SHA-256). Về sau app tự có nút Cập nhật của nó.
+# Gửi file sang máy khác: lần mở đầu tải app từ kho công khai (kiểm mã SHA-256). Về sau app tự có nút Cập nhật của nó.
 function Open-ChuyenThuMuc {
   $exe = Join-Path $root 'chuyen-thu-muc\ChuyenThuMuc.exe'
   if (-not (Test-Path $exe)) {
@@ -91,10 +91,10 @@ function Open-ChuyenThuMuc {
       Invoke-WebRequest -UseBasicParsing -Uri ($goc + 'ChuyenThuMuc.exe') -OutFile $t -TimeoutSec 600
       if ((Get-FileHash $t -Algorithm SHA256).Hash -ne $m.sha) { return 'Tải chưa đủ, bấm lại sau ít phút.' }
       Move-Item $t $exe -Force
-    } catch { return 'Chưa tải được Chuyển thư mục. Kiểm tra mạng rồi bấm lại.' }
+    } catch { return 'Chưa tải được Gửi file sang máy khác. Kiểm tra mạng rồi bấm lại.' }
   }
   Start-Process $exe
-  return 'Đang mở Chuyển thư mục ở cửa sổ riêng...'
+  return 'Đang mở Gửi file sang máy khác ở cửa sổ riêng...'
 }
 
 if (-not $env:TVN_KHONG_MO) {
