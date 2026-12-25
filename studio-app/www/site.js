@@ -113,3 +113,5 @@ const nut=[...n.querySelectorAll('button')],vach=n.querySelector('s');
 nut.forEach((b,i)=>b.onclick=()=>{if(i)ds[i].el.scrollIntoView({behavior:calm?'auto':'smooth'});else scrollTo({top:0,behavior:calm?'auto':'smooth'})});
 const ve=()=>{let k=0;ds.forEach((x,i)=>{if(x.el.getBoundingClientRect().top<innerHeight*.4)k=i});if(innerHeight+scrollY>=document.body.scrollHeight-4)k=ds.length-1;nut.forEach((b,i)=>b.classList.toggle('on',i===k));vach.style.transform=`translateY(${nut[k].offsetTop}px)`;vach.style.height=nut[k].offsetHeight+'px'};
 addEventListener('scroll',ve,{passive:true});addEventListener('resize',ve);new ResizeObserver(ve).observe(document.body);ve()}
+/* nút Tải app: chỉ trên web công khai, không hiện khi đang chạy trong app */
+if(!DL.rieng&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))document.querySelectorAll('.tai').forEach(a=>a.hidden=false);
