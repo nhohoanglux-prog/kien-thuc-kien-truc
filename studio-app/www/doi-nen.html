@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đổi file và nén</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:#fff;color:#111;font:15px Montserrat,sans-serif}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:14px clamp(16px,3vw,40px)}.tabs button{border:1px solid #ddd;background:#fff;padding:8px 16px;font:14px Montserrat,sans-serif;cursor:pointer}.tabs button[aria-pressed=true]{background:#111;border-color:#111;color:#fff}
+iframe{display:block;width:100%;height:calc(100vh - 130px);min-height:520px;border:0;border-top:1px solid #eee}iframe[hidden]{display:none}</style></head><body>
+<div class="tabs" role="group" aria-label="Loại việc"><button type="button" data-u="nen.html" data-h="nen">Nén</button><button type="button" data-u="xuong-file/index.html" data-h="doi">Video, âm thanh, ảnh, PDF</button><button type="button" data-u="skp.html" data-h="skp">SketchUp sang DAE</button></div>
+<div id="kh"></div>
+<script>
+var nut=[].slice.call(document.querySelectorAll('.tabs button'));
+function mo(b){nut.forEach(function(x){x.setAttribute('aria-pressed',x===b);var i=document.getElementById('f-'+x.dataset.h);if(i)i.hidden=x!==b});
+ if(!document.getElementById('f-'+b.dataset.h)){var f=document.createElement('iframe');f.id='f-'+b.dataset.h;f.title=b.textContent;f.src=b.dataset.u+'?nhung';document.getElementById('kh').appendChild(f)}
+ history.replaceState(null,'','#'+b.dataset.h)}
+nut.forEach(function(b){b.onclick=function(){mo(b)}});
+mo(nut.filter(function(b){return '#'+b.dataset.h===location.hash})[0]||nut[0]);
+if(location.hostname==='127.0.0.1')fetch('/api/ping').then(function(r){return r.json()}).then(function(k){
+ setInterval(function(){fetch('/api/ping').catch(function(){})},20000);
+ addEventListener('pagehide',function(){navigator.sendBeacon('/api/thoat?t='+k.token)})}).catch(function(){});
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><link rel="stylesheet" href="khung.css"><script src="khung-anh.js"></script><script src="khung.js"></script></body></html>

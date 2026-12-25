@@ -6,7 +6,7 @@ const trang=t=>t.app||(t.mo==='khoiphuc'?'khoi-phuc/index.html':'');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 if(!DL.rieng)document.body.classList.add('cong');
 /* bản web không liệt kê tool SketchUp/Photoshop, chỉ app Windows mới có */
-const TOOLS=inApp?DL.tools:DL.tools.filter(t=>!(t.n==='ps'||t.n==='su'||((t.n==='script'||t.n==='kho')&&/sketchup|photoshop|\.rb\b/i.test(t.t+' '+t.d))));
+const TOOLS=inApp?DL.tools:DL.tools.filter(t=>!['ps','su','script','kho'].includes(t.n));
 const CAN=DL.jobs.can,XONG=DL.jobs.xong.slice(0,4),B=DL.bia||[];
 if(!B.length)document.body.classList.add('khonganh');
 $('h1').innerHTML=DL.rieng&&CAN.length?CAN.length+' việc<br>đang chờ bạn':'Mọi công cụ<br>của Nho';
@@ -79,4 +79,9 @@ document.querySelectorAll('#pick a').forEach(a=>a.onclick=e=>{e.preventDefault()
 if(inApp){let tk='';const ping=()=>fetch('/api/ping').then(r=>r.json()).then(k=>tk=k.token).catch(()=>{});ping();setInterval(ping,20000);addEventListener('pagehide',()=>navigator.sendBeacon('/api/thoat?t='+tk))}
 const api=async p=>{const t=(await (await fetch('/api/ping')).json()).token;return (await fetch('/api/'+p,{method:'POST',headers:{'X-TVN':t}})).json()};
 document.querySelectorAll('.chay').forEach(b=>b.onclick=async()=>{const t=TOOLS[b.dataset.i];if(t.app){window.open(t.app,'_blank');return}const p=b.parentNode.querySelector('p');p.textContent=t.mo==='chuyenthumuc'?'Đang mở... lần đầu tải thêm khoảng 33 MB.':'Đang chạy...';try{p.textContent=(await api(t.jsx?'ps?file='+t.jsx:'mo?app='+t.mo)).thongBao}catch{p.textContent='Chưa chạy được. Đóng app rồi mở lại.'}});
-document.querySelector('.up').onclick=async()=>{const b=document.querySelector('.up');if(inApp){b.textContent='Đang cập nhật...';try{const r=await api('capnhat');b.textContent=r.thongBao;if(r.moi)setTimeout(()=>location.reload(),900);return}catch{b.textContent='Chưa cập nhật được';return}}location.reload()};
+document.querySelector('.cn').onclick=async()=>{const b=document.querySelector('.cn');if(inApp){b.textContent='Đang cập nhật...';try{const r=await api('capnhat');b.textContent=r.thongBao;if(r.moi)setTimeout(()=>location.reload(),900);return}catch{b.textContent='Chưa cập nhật được';return}}location.reload()};
+/* nút tắt ảnh đồ án (nhớ cho cả các trang tool) và liên hệ cuối trang */
+{const n=document.querySelector('.tat');let tat=false;try{tat=localStorage.getItem('anh-tat')==='1'}catch{}
+const ve=()=>{document.body.classList.toggle('tatanh',tat);n.textContent=tat?'Hiện ảnh':'Tắt ảnh'};n.onclick=()=>{tat=!tat;try{localStorage.setItem('anh-tat',tat?'1':'0')}catch{}ve()};ve();
+const L=DL.lienhe||{},c=[L.sdt&&`<a href="tel:${esc(L.sdt)}">${esc(L.sdt)}</a>`,L.email&&`<a href="mailto:${esc(L.email)}">${esc(L.email)}</a>`,L.fb&&`<a href="${esc(L.fb)}" target="_blank" rel="noopener">Facebook</a>`].filter(Boolean);
+if(c.length)document.querySelector('main').insertAdjacentHTML('beforeend',`<section class="lh" id="lienhe"><h2>Liên hệ</h2><p>Đinh Nho Hoàng Phúc</p><div>${c.join('')}</div></section>`)}

@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.6.0: giao diện chung cho các trang tool, gộp Đổi file và nén, thêm liên hệ của chủ kho.
 - 2026-12-25: studio-app 0.5.0: thêm nút Chuyển thư mục.
 - 2026-12-25: studio-app/chuyen-thu-muc 0.1.0: app Chuyển thư mục cho Windows, nút Cập nhật đọc từ đây (chủ kho duyệt công khai).
 - 2026-12-25: studio-app 0.4.1: chia FFmpeg thành hai phần dưới 25 MB để lên được Cloudflare Pages.
