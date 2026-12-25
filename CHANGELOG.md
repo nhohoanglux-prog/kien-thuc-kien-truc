@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.4.0: thêm mục Portfolio (ảnh đồ án, chủ kho duyệt công khai).
 - 2026-12-25: studio-app 0.3.3: web mở được Nén, Đọc to, đổi SKP, Xưởng File (kèm FFmpeg, GPL), Khôi phục file.
 - 2026-12-25: studio-app 0.3.2: cập nhật giao diện (dòng vị trí cho việc đang chờ).
 - 2026-12-25: studio-app 0.3.1: thêm ảnh bìa đồ án (chủ kho duyệt công khai).
