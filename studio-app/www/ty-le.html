@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tỷ lệ bản vẽ</title>
+<style>*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#fff;color:#111;font:400 15px/1.55 Montserrat,"Segoe UI",sans-serif}
+main{max-width:920px;margin:0 auto;padding:clamp(24px,3.2vw,44px) clamp(18px,4vw,44px) 56px}
+h1{font:400 clamp(34px,3.8vw,52px)/1.12 "Playfair Display",serif;margin:0}p{margin:10px 0 0}.mo{color:#666;font-size:14px}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0;min-height:44px}:focus-visible{outline:2px solid #8a5a2b;outline-offset:2px}
+.tabs{display:flex;gap:clamp(18px,4vw,40px);border-bottom:1px solid #e4e4e4;margin:22px 0 28px}.tabs button{color:#666;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}.tabs button[aria-selected=true]{color:#111;border-color:#111}
+label{display:block;color:#666;font-size:13px}
+input,select{background:#fff;border:0;border-bottom:1px solid #bbb;padding:4px 0;min-height:48px;min-width:0}input:focus,select:focus{border-color:#111}
+input{width:100%;font:400 30px/1.3 "Playfair Display",serif;font-variant-numeric:lining-nums}input[aria-invalid=true]{border-color:#9b2c12;color:#9b2c12}select{cursor:pointer;font-size:16px}
+.tl{display:flex;align-items:flex-end;gap:10px}.tl>span{font:400 30px/48px "Playfair Display",serif;padding:5px 0;white-space:nowrap}.tl input{width:120px}
+.nhanh{display:flex;flex-wrap:wrap;gap:0 6px;margin-top:8px}.nhanh button{min-width:54px;font-size:14px;color:#666}.nhanh button span{border-bottom:1px solid transparent;padding-bottom:2px}.nhanh button[aria-pressed=true]{color:#111}.nhanh button[aria-pressed=true] span{border-color:#111}
+.doi{display:grid;grid-template-columns:1fr auto 1fr;gap:16px 26px;align-items:end;margin-top:30px}.doi>i{font:400 28px/48px "Playfair Display",serif;font-style:normal;color:#999}
+.o{display:grid;grid-template-columns:minmax(0,1fr) 68px;gap:12px;align-items:end}
+.cau{font:400 clamp(20px,2.2vw,26px)/1.45 "Playfair Display",serif;margin:30px 0 0;padding-top:20px;border-top:1px solid #e4e4e4;min-height:80px}
+.hai{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 26px}
+.to{font:400 clamp(64px,9vw,120px)/1.05 "Playfair Display",serif;margin:34px 0 0;font-variant-numeric:lining-nums;overflow-wrap:anywhere}
+.he{display:grid;grid-template-columns:1fr 1fr;gap:26px;max-width:520px;margin-top:24px}.he div{border-top:1px solid #111;padding-top:10px}.he b{display:block;font:400 30px "Playfair Display",serif}
+.nut{border:1px solid #111;padding:0 18px}.nut:hover{background:#111;color:#fff}
+.ba{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;max-width:640px}
+.vua{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:36px;align-items:start;margin-top:30px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:400;color:#666;font-size:12px;text-align:left;padding:0 8px 8px 0;border-bottom:1px solid #111}
+td{border-bottom:1px solid #e8e8e8;padding:0 8px 0 0;height:50px}tbody tr{cursor:pointer}tbody tr:hover td{color:#8a5a2b}td button{font:400 20px "Playfair Display",serif;min-width:44px;text-align:left;width:100%}
+tr.on td{border-bottom:2px solid #111}tr.on td button,tr.on td:nth-child(2){font-weight:600}td:nth-child(2){font-size:17px}
+.vua figure{margin:0;text-align:center}.vua figure svg{display:block;width:100%;height:300px}.vua figcaption{color:#666;font-size:13px;margin-top:8px}
+@media(max-width:860px){.vua{grid-template-columns:1fr}.vua figure{max-width:320px;width:100%;margin:0 auto}}
+@media(max-width:560px){.doi{grid-template-columns:1fr}.doi>i{display:none}.ba{grid-template-columns:1fr 1fr;gap:16px}.tabs{justify-content:space-between;gap:8px}.tabs button{font-size:14px}}
+</style></head><body><main>
+<h1>Tỷ lệ bản vẽ</h1>
+<div class="tabs" role="tablist" aria-label="Việc cần tính">
+<button type="button" role="tab" id="t0" aria-controls="p0">Quy đổi</button>
+<button type="button" role="tab" id="t1" aria-controls="p1">Đổi tỷ lệ</button>
+<button type="button" role="tab" id="t2" aria-controls="p2">Vừa khổ giấy</button></div>
+
+<section id="p0" role="tabpanel" aria-labelledby="t0">
+<label for="n">Tỷ lệ</label><div class="tl"><span aria-hidden="true">1 /</span><input id="n" inputmode="decimal" autocomplete="off"></div>
+<div class="nhanh" id="nhanh" role="group" aria-label="Tỷ lệ hay dùng"></div>
+<div class="doi">
+<div><label for="that">Ngoài thật</label><div class="o"><input id="that" inputmode="decimal" autocomplete="off"><select id="dvThat" aria-label="Đơn vị ngoài thật"><option>m</option><option>cm</option><option>mm</option></select></div></div>
+<i aria-hidden="true">=</i>
+<div><label for="giay">Trên giấy</label><div class="o"><input id="giay" inputmode="decimal" autocomplete="off"><select id="dvGiay" aria-label="Đơn vị trên giấy"><option>mm</option><option>cm</option></select></div></div>
+</div>
+<p class="cau" id="cau0" aria-live="polite"></p>
+</section>
+
+<section id="p1" role="tabpanel" aria-labelledby="t1">
+<div class="hai">
+<div><label for="a">Đang ở tỷ lệ</label><div class="tl"><span aria-hidden="true">1 /</span><input id="a" inputmode="decimal" autocomplete="off"></div></div>
+<div><label for="b">Muốn thành</label><div class="tl"><span aria-hidden="true">1 /</span><input id="b" inputmode="decimal" autocomplete="off"></div></div>
+<button type="button" class="nut" id="dao">Đảo</button></div>
+<div aria-live="polite"><p class="to" id="pt"></p><p id="cau1"></p>
+<div class="he"><div><b id="hsDai"></b><span class="mo">hệ số chiều dài</span></div><div><b id="hsDt"></b><span class="mo">hệ số diện tích</span></div></div></div>
+</section>
+
+<section id="p2" role="tabpanel" aria-labelledby="t2">
+<div class="ba">
+<div><label for="L">Dài công trình (m)</label><input id="L" inputmode="decimal" autocomplete="off"></div>
+<div><label for="W">Rộng công trình (m)</label><input id="W" inputmode="decimal" autocomplete="off"></div>
+<div><label for="le">Lề mỗi cạnh (mm)</label><input id="le" inputmode="decimal" autocomplete="off"></div></div>
+<div class="vua">
+<table><thead><tr><th scope="col">Khổ</th><th scope="col">Tỷ lệ lớn nhất</th><th scope="col">Hình trên giấy (mm)</th><th scope="col">Giấy</th></tr></thead><tbody id="bang"></tbody></table>
+<figure><svg id="hinh" role="img"></svg><figcaption id="chu"></figcaption></figure></div>
+</section>
+</main>
+<script>
+// ---- Hàm thuần ----
+const TL=window.TL={
+ DV:{mm:1,cm:10,m:1000},
+ KHO:[['A4',210,297],['A3',297,420],['A2',420,594],['A1',594,841],['A0',841,1189]],
+ CHUAN:[1,2,5,10,20,25,50,75,100,125,150,200,250,300,400,500,750,1000,1250,2000,2500,5000,10000],
+ // Phẩy luôn là dấu thập phân; chấm đứng một mình cũng là thập phân; có cả hai thì dấu cuối là thập phân.
+ doc(s){s=String(s).replace(/\s/g,'');if(!/^(\d|[.,]\d)[\d.,]*$/.test(s))return NaN
+  const i=Math.max(s.lastIndexOf(','),s.lastIndexOf('.'));if(i<0)return+s
+  const d=s[i],khac=d===','?'.':',';
+  if(s.indexOf(d)!==i){ // một loại dấu lặp nhiều lần: dấu phân nhóm nghìn
+   return !s.includes(khac)&&/^\d{1,3}([.,]\d{3})+$/.test(s)?+s.replace(/[.,]/g,''):NaN}
+  return +(s.slice(0,i).split(khac).join('')+'.'+s.slice(i+1))},
+ so(x,nhom){if(!isFinite(x))return'';return x.toLocaleString('vi-VN',Object.assign({useGrouping:!!nhom},Math.abs(x)>=1||!x?{maximumFractionDigits:3}:{maximumSignificantDigits:4}))},
+ sangGiay:(that,dt,n,dg)=>that*TL.DV[dt]/n/TL.DV[dg],
+ sangThat:(giay,dg,n,dt)=>giay*TL.DV[dg]*n/TL.DV[dt],
+ doiTyLe:(a,b)=>({pt:a/b*100,dai:a/b,dt:(a/b)**2}),
+ // tỷ lệ chuẩn lớn nhất vừa khổ (rộng x cao tính bằng mm, L W tính bằng m)
+ vua(L,W,le,ngan,dai){for(const n of TL.CHUAN){const w=L*1000/n,h=W*1000/n,vua=(pw,ph)=>w<=pw-2*le+1e-9&&h<=ph-2*le+1e-9,ngang=vua(dai,ngan),doc=vua(ngan,dai)
+   if(ngang||doc){const nam=ngang&&(L>=W||!doc);return{n,w,h,ngang:nam,pw:nam?dai:ngan,ph:nam?ngan:dai}}}return null}
+}
+// ---- Giao diện ----
+const $=id=>document.getElementById(id)
+let s={tab:0,n:'100',that:'12',giay:'120',dvThat:'m',dvGiay:'mm',nguon:'that',a:'100',b:'50',L:'30',W:'18',le:'10',kho:'A3'}
+try{const c=JSON.parse(localStorage.getItem('ty-le'))||{};for(const k in s)if(typeof c[k]===typeof s[k])s[k]=c[k]}catch(e){}
+const luu=()=>{try{localStorage.setItem('ty-le',JSON.stringify(s))}catch(e){}}
+const so=x=>TL.so(x,true),duong=id=>{const v=$(id).value,x=TL.doc(/^[nab]$/.test(id)&&/^\s*\d{1,3}(\.\d{3})+\s*$/.test(v)?v.replace(/\./g,''):v) /* ô tỷ lệ: 1.000 là một nghìn */,ok=x>0&&isFinite(x);$(id).setAttribute('aria-invalid',!ok&&$(id).value.trim()!=='');return ok?x:NaN}
+function quyDoi(){
+ const n=duong('n'),th=s.nguon==='that',src=th?'that':'giay',dich=th?'giay':'that'
+ const x=TL.doc($(src).value),ok=x>=0&&isFinite(x);$(src).setAttribute('aria-invalid',!ok&&$(src).value.trim()!=='');$(dich).setAttribute('aria-invalid',false)
+ const y=ok&&n?(th?TL.sangGiay(x,s.dvThat,n,s.dvGiay):TL.sangThat(x,s.dvGiay,n,s.dvThat)):NaN
+ $(dich).value=s[dich]=TL.so(y)
+ $('cau0').textContent=isFinite(y)?(th?`${so(x)} ${s.dvThat} ngoài thật vẽ ${so(y)} ${s.dvGiay} trên giấy, tỷ lệ 1/${so(n)}.`:`${so(x)} ${s.dvGiay} trên giấy là ${so(y)} ${s.dvThat} ngoài thật, tỷ lệ 1/${so(n)}.`):'Nhập tỷ lệ và một kích thước.'
+ ;[...$('nhanh').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===n))
+}
+function doiTyLe(){
+ const a=duong('a'),b=duong('b'),r=TL.doiTyLe(a,b),ok=isFinite(r.pt)
+ $('pt').textContent=ok?so(r.pt)+'%':'…'
+ $('cau1').textContent=ok?`Phóng hoặc in bản 1/${so(a)} ở ${so(r.pt)}% thì được 1/${so(b)}.`:'Nhập hai tỷ lệ.'
+ $('hsDai').textContent=ok?'× '+so(r.dai):'';$('hsDt').textContent=ok?'× '+so(r.dt):''
+}
+function khoGiay(){
+ const L=duong('L'),W=duong('W'),le0=TL.doc($('le').value),le=le0>=0?le0:NaN;$('le').setAttribute('aria-invalid',isNaN(le))
+ const bang=$('bang'),giu=bang.contains(document.activeElement);bang.textContent=''
+ const du=L>0&&W>0&&le>=0
+ TL.KHO.forEach(([ten,ngan,dai])=>{
+  const r=du?TL.vua(L,W,le,ngan,dai):null,tr=document.createElement('tr'),on=ten===s.kho
+  tr.className=on?'on':''
+  const b=document.createElement('button');b.type='button';b.textContent=ten;b.setAttribute('aria-pressed',on);b.id='kho'+ten
+  const td=x=>{const d=document.createElement('td');d.append(x);tr.appendChild(d)}
+  td(b);td(r?'1/'+so(r.n):du?'Không vừa':'…');td(r?`${so(Math.round(r.w*10)/10)} × ${so(Math.round(r.h*10)/10)}`:'');td(r?(r.ngang?'Ngang':'Dọc'):'')
+  tr.onclick=()=>{s.kho=ten;luu();khoGiay()};bang.appendChild(tr)
+  if(on)ve(ten,ngan,dai,r,le,du)})
+ if(giu)$('kho'+s.kho).focus()
+}
+// sơ đồ đúng tỷ lệ: đơn vị là mm giấy, khung vẽ đủ chứa A0 cũng co vừa ô
+function ve(ten,ngan,dai,r,le,du){
+ const pw=r?r.pw:dai,ph=r?r.ph:ngan,u=Math.max(pw,ph)/300,v=$('hinh')
+ v.setAttribute('viewBox',`${-2*u} ${-2*u} ${pw+4*u} ${ph+4*u}`)
+ const hcn=(x,y,w,h,m,them)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${m}" vector-effect="non-scaling-stroke" ${them||''}/>`
+ let h=hcn(0,0,pw,ph,'#999')
+ if(le>0&&2*le<Math.min(pw,ph))h+=hcn(le,le,pw-2*le,ph-2*le,'#bbb','stroke-dasharray="3 4"')
+ if(r)h+=hcn((pw-r.w)/2,(ph-r.h)/2,r.w,r.h,'#111','stroke-width="1.5"')
+ v.innerHTML=h
+ const chu=r?`${ten} ${r.ngang?'ngang':'dọc'} ${pw} × ${ph} mm, tỷ lệ 1/${so(r.n)}`:du?`Công trình không vừa khổ ${ten}`:'Nhập dài, rộng công trình'
+ $('chu').textContent=chu;v.setAttribute('aria-label',chu)
+}
+function tab(i,tap){s.tab=i;for(let j=0;j<3;j++){const t=$('t'+j);t.setAttribute('aria-selected',i===j);t.tabIndex=i===j?0:-1;$('p'+j).hidden=i!==j}if(tap){$('t'+i).focus();luu()}}
+;[20,50,100,200,500,1000].forEach(n=>{const b=document.createElement('button');b.type='button';b.dataset.n=n;b.innerHTML='<span>1/'+n+'</span>';b.onclick=()=>{$('n').value=s.n=String(n);quyDoi();luu()};$('nhanh').appendChild(b)})
+for(const k of['n','that','giay','a','b','L','W','le','dvThat','dvGiay'])$(k).value=s[k]
+$('n').oninput=()=>{s.n=$('n').value;quyDoi();luu()}
+for(const k of['that','giay'])$(k).oninput=()=>{s.nguon=k;s[k]=$(k).value;quyDoi();luu()}
+// đổi đơn vị: ô đang gõ giữ số, ô được tính đổi theo
+for(const k of['dvThat','dvGiay'])$(k).onchange=()=>{s[k]=$(k).value;quyDoi();luu()}
+for(const k of['a','b'])$(k).oninput=()=>{s[k]=$(k).value;doiTyLe();luu()}
+$('dao').onclick=()=>{[s.a,s.b]=[s.b,s.a];$('a').value=s.a;$('b').value=s.b;doiTyLe();luu()}
+for(const k of['L','W','le'])$(k).oninput=()=>{s[k]=$(k).value;khoGiay();luu()}
+for(let i=0;i<3;i++){$('t'+i).onclick=()=>tab(i,true);$('t'+i).onkeydown=e=>{const m={ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];if(m!=null){e.preventDefault();tab(m,true)}}}
+tab([0,1,2].includes(s.tab)?s.tab:0);quyDoi();doiTyLe();khoGiay()
+// Tự kiểm: mở trang với ?kiem=1
+if(/[?&]kiem=1/.test(location.search)){const t=(n,a,b)=>console.log((Object.is(a,b)||JSON.stringify(a)===JSON.stringify(b)?'OK ':'sai ')+n+' '+a)
+ t('phẩy',TL.doc('1,5'),1.5);t('chấm',TL.doc('1.5'),1.5);t('cả hai kiểu Việt',TL.doc('1.234,5'),1234.5);t('cả hai kiểu Anh',TL.doc('1,234.5'),1234.5);t('nhiều chấm',TL.doc('1.234.567'),1234567);t('chữ',TL.doc('abc'),NaN)
+ t('12 m ở 1/100',TL.sangGiay(12,'m',100,'mm'),120);t('5 cm giấy ở 1/50',TL.sangThat(5,'cm',50,'m'),2.5)
+ t('1/100 sang 1/50',TL.doiTyLe(100,50).pt,200);t('30x18 A3',TL.vua(30,18,10,297,420).n,75);t('quá lớn',TL.vua(1e6,1,10,210,297),null)}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><link rel="stylesheet" href="khung.css"><script src="khung-anh.js"></script><script src="khung.js"></script></body></html>

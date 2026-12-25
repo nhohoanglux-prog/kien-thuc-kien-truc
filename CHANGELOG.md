@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.16: menu điện thoại, Mở nhanh, cài lên máy và mở khi mất mạng, tool Bảng màu từ ảnh, Tỷ lệ bản vẽ.
 - 2026-12-25: studio-app 0.9.15: công viên 3D ở trang chính.
 - 2026-12-25: studio-app 0.9.14: sửa hàng nút đầu trang trên điện thoại.
 - 2026-12-25: studio-app 0.9.13: mục Portfolio kiểu mới (thanh kéo bốn mức dày thưa, bấm ảnh mở đồ án tại chỗ).
