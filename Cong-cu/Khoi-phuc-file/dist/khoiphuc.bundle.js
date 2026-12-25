@@ -1,12 +1,12 @@
-/* Recover File vạn năng – Nho Phúc v0.2.62 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Recover File vạn năng – Nho Phúc v0.2.63 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Recover File vạn năng – Nho Phúc – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.62';
+KP.VERSION = '0.2.63';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '17:15 ngày 25/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '20:07 ngày 25/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 /* Tìm nhiều tên một lúc (cách nhau dấu phẩy): không kể hoa/thường, dấu tiếng Việt, gạch nối. "7950-7965" = khoảng số ảnh.
    Tên máy ảnh khi xóa bị mất chữ đầu nên từ khóa có số (DSC_7347) còn khớp theo số cuối của tên. Trả null nếu không gõ gì. */
 KP.timTen = function (q) {
@@ -6971,7 +6971,7 @@ KP.mountUI = function (el, opts) {
       if (rep.dem) L.push('<li><b>' + rep.dem.tong + ' file còn thấy được tên</b> (' + rep.dem.daXoa + ' đã xóa, ' + rep.dem.conGhi + ' còn trong bảng cũ/đã bị format). Tên đầy đủ có thể mất nếu chỉ còn mục tên ngắn.</li>');
       L.push('<li>Sau đó công cụ cắt tìm theo nội dung để lấy thêm file không còn tên (tên sẽ là tim-duoc-xxxxx).</li></ul><p class="note">Format nhanh chỉ xóa danh sách file, dữ liệu thường còn nếu CHƯA ghi gì mới lên ổ. Đã ghi nhiều vào ổ thì khả năng cứu giảm.</p>');
       diskEl.innerHTML = L.join('');
-      rep.ents.slice(0, 20000).forEach(function (e) { st.items.push({ id: st.nid++, ghiDe: /ghi đè|bị file mới chiếm/.test(e.ghiChu || '') ? e.ghiChu : '', name: (e.inuse ? '' : '[đã xóa] ') + (e.ghiChu ? '[' + e.ghiChu + '] ' : '') + e.path, size: e.size, mtime: e.mtime || 0, status: 'cho', cat: 'khac', carved: true, dis: true, read: function () { return KP.disk.extract(rd, e); } }); });
+      rep.ents.slice(0, 20000).forEach(function (e) { st.items.push({ id: st.nid++, ghiDe: /ghi đè|bị file mới chiếm/.test(e.ghiChu || '') ? e.ghiChu : '', name: (e.inuse ? '' : '[đã xóa] ') + (e.ghiChu ? '[' + e.ghiChu + '] ' : '') + e.path, size: e.size, mtime: e.mtime || 0, status: 'cho', cat: 'khac', carved: true, dis: true, conTrenThe: !!e.inuse, vung: e.kind === 'fat' ? [e.off, e.off + e.size] : null, read: function () { return KP.disk.extract(rd, e); } }); });
       st.tong = st.items.length; st.sauPhanTich = function () { carveImage(f); }; render(); run();
     }, function (err) { diskEl.textContent = 'Không phân tích được hệ tệp (' + err + '); chuyển sang cắt tìm theo nội dung.'; carveImage(f); });
   }
@@ -6982,9 +6982,9 @@ KP.mountUI = function (el, opts) {
     function addItem(r, go) {
       seen[go] = 1; if (r.length < 512) return; if (go < covered) return; if (!r.uocLuong) covered = Math.max(covered, go + r.length); found++;
       var nm = (r.tenMay || 'tim-duoc-' + ('00000' + found).slice(-5)) + '@' + go.toString(16) + '.' + (r.duoi || (r.loai === 'raw' ? (r.cr2 ? 'cr2' : 'tif') : (EXT[r.loai] || 'bin'))), L = Math.min(r.length, 2e9);
-      if (r.xem) { var x0 = go - r.offset + r.xem.off, x1 = x0 + r.xem.len; found++; st.items.push({ id: st.nid++, name: r.xem.ten + '@' + x0.toString(16) + '.jpg', size: r.xem.len, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(x0, x1).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); } // ảnh JPEG nhúng: xem được ngay, kể cả khi RAW hỏng
-      st.items.push({ id: st.nid++, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } });
-      if (r.ghep && r.loai === 'jpg') { var g0 = go - r.offset + r.ghep.off, g1 = go - r.offset + r.ghep.end; st.items.push({ id: st.nid++, name: nm.replace(/\.jpg$/, '') + '.ghep-doan.jpg', size: L + g1 - g0, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all([f.slice(go, go + L).arrayBuffer(), f.slice(g0, g1).arrayBuffer()]).then(function (x) { var o = new Uint8Array(x[0].byteLength + x[1].byteLength); o.set(new Uint8Array(x[0]), 0); o.set(new Uint8Array(x[1]), x[0].byteLength); return o; }); } }); }
+      if (r.xem) { var x0 = go - r.offset + r.xem.off, x1 = x0 + r.xem.len; found++; st.items.push({ id: st.nid++, viTri: x0, name: r.xem.ten + '@' + x0.toString(16) + '.jpg', size: r.xem.len, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(x0, x1).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } }); } // ảnh JPEG nhúng: xem được ngay, kể cả khi RAW hỏng
+      st.items.push({ id: st.nid++, viTri: go, name: nm, size: L, status: 'cho', cat: 'khac', carved: true, read: function () { return f.slice(go, go + L).arrayBuffer().then(function (x) { return new Uint8Array(x); }); } });
+      if (r.ghep && r.loai === 'jpg') { var g0 = go - r.offset + r.ghep.off, g1 = go - r.offset + r.ghep.end; st.items.push({ id: st.nid++, viTri: go, name: nm.replace(/\.jpg$/, '') + '.ghep-doan.jpg', size: L + g1 - g0, status: 'cho', cat: 'khac', carved: true, read: function () { return Promise.all([f.slice(go, go + L).arrayBuffer(), f.slice(g0, g1).arrayBuffer()]).then(function (x) { var o = new Uint8Array(x[0].byteLength + x[1].byteLength); o.set(new Uint8Array(x[0]), 0); o.set(new Uint8Array(x[1]), x[0].byteLength); return o; }); } }); }
     }
     (function step() {
       if (st.dangLuu) return setTimeout(step, 300);
@@ -7371,10 +7371,25 @@ KP.mountUI = function (el, opts) {
   }
 
   // ---- lọc và vẽ ----
-  function dangLoc() { return !!(st.q.trim() || st.tu || st.den); }
+  function dangLoc() { return !!(st.q.trim() || st.tu || st.den || st.anCo); }
+  /* "Đã có trên thẻ": file thẻ còn liệt kê; bản cắt tìm được nằm ngay trong file đó, trùng giờ chụp + cỡ với nó, hoặc trùng file đã hiện dưới tên gốc (khỏi chép hai lần). */
+  function locDaCo() {
+    var vung = st.items.filter(function (v) { return v.vung; }).sort(function (x, y) { return x.vung[0] - y.vung[0]; }), song = {};
+    st.items.forEach(function (v) { if (v.conTrenThe && v.mtime) (song[v.size] = song[v.size] || []).push(v.mtime); });
+    return function (it) {
+      if (it.conTrenThe || it.daNhan) return true;
+      if (it.viTri === undefined) return false;
+      if (it.mtime && (song[it.size] || []).some(function (t) { return Math.abs(t - it.mtime) <= 2000; })) return true;
+      var lo = 0, hi = vung.length; while (lo < hi) { var m = (lo + hi) >> 1; if (vung[m].vung[0] <= it.viTri) lo = m + 1; else hi = m; }
+      for (var j = lo - 1; j >= 0 && j >= lo - 20; j--) { var v = vung[j]; if (it.viTri < v.vung[1] && (v.conTrenThe || (v.a && v.a.suckhoe === 'tot'))) return true; }
+      return false;
+    };
+  }
   function visible() {
     var khop = KP.timTen(st.q), tu = st.tu ? new Date(st.tu).getTime() : 0, den = st.den ? new Date(st.den).getTime() + 59999 : 0;
+    var daCo = st.anCo ? locDaCo() : null;
     var l = st.items.filter(function (i) {
+      if (daCo && daCo(i)) return false;
       if (st.cat !== 'all' && i.cat !== st.cat) return false;
       if (st.health !== 'all') { if (!i.a) return false; var h2 = i.a.suckhoe; if (st.health === 'can-sua' ? !(h2 === 'hong' || h2 === 'nhe') : lop(i) !== st.health) return false; }
       if (st.size === 'lon' && i.size < 10 * 1048576) return false; if (st.size === 'nho' && i.size > 1048576) return false;
@@ -7406,9 +7421,13 @@ KP.mountUI = function (el, opts) {
     var sz = sel(st.size || 'all', [['all', 'Mọi cỡ'], ['nho', '≤ 1 MB'], ['lon', '≥ 10 MB']], function (v) { st.size = v; });
     var so = sel(st.sort, [['cuu', 'Sắp: khả năng cứu'], ['tt', 'Sắp: nặng trước'], ['ten', 'Sắp: tên'], ['cc', 'Sắp: dung lượng']], function (v) { st.sort = v; });
     [seg, th, q, sz, so].forEach(function (x) { bar.appendChild(x); });
+    if (st.items.some(function (i) { return i.dis; })) { // chỉ khi quét ổ/thẻ mới biết file nào thẻ còn giữ
+      var co = h('input', { type: 'checkbox', onchange: function () { st.anCo = this.checked; st.sel = {}; render(); } }); co.checked = !!st.anCo;
+      bar.appendChild(h('label', { 'class': 'note', title: 'Ẩn file thẻ vẫn còn và bản tìm được trùng với chúng. Khi bật, nút Lưu chỉ lưu phần đang hiện.' }, [co, document.createTextNode(' Chỉ tìm file không còn trên thẻ' + (st.anCo ? ' (đang ẩn ' + st.items.filter(locDaCo()).length + ')' : ''))]));
+    }
     bar.appendChild(ngay('tu', 'Từ')); bar.appendChild(ngay('den', 'đến'));
     if (st.tu || st.den) { var kn = h('input', { type: 'checkbox', onchange: function () { st.anKhongNgay = this.checked; render(); } }); kn.checked = !!st.anKhongNgay; bar.appendChild(h('label', { 'class': 'note' }, [kn, document.createTextNode(' Ẩn file không rõ ngày')])); }
-    if (dangLoc()) bar.appendChild(h('button', { 'class': 'btn', text: 'Bỏ lọc', onclick: function () { st.q = ''; st.tu = st.den = ''; render(); } }));
+    if (dangLoc()) bar.appendChild(h('button', { 'class': 'btn', text: 'Bỏ lọc', onclick: function () { st.q = ''; st.tu = st.den = ''; st.anCo = false; render(); } }));
   }
   /* DUYỆT THEO THƯ MỤC như Explorer (khi nạp cả thư mục hoặc quét ổ có đường dẫn) */
   function duongDan(i) { return i.name.replace(/^(\[[^\]]*\] )+/, ''); }
