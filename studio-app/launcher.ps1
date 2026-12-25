@@ -54,6 +54,21 @@ function Set-LoiTat {
 }
 Set-LoiTat
 
+# Phúc 25.12: trang tool không có ảnh đồ án. Trang Khôi phục file nằm ngoài nút Cập nhật nên gỡ ảnh ở đây (bản cũ cất vào _cu).
+function Remove-AnhKhoiPhuc {
+  try {
+    $p = Join-Path $root 'khoi-phuc\www\index.html'
+    $t = [IO.File]::ReadAllText($p)
+    $moi = [regex]::Replace($t, '(\{"|,")anh":\s?\[\["data:image[^\]]*\](,\["data:image[^\]]*\])*\]', '$1anh":[]')
+    if ($moi -ne $t) {
+      $luu = Join-Path $root '_cu\khoi-phuc'; [void](New-Item -ItemType Directory -Force -Path $luu)
+      Copy-Item $p (Join-Path $luu 'index.html') -Force
+      [IO.File]::WriteAllText($p, $moi, (New-Object Text.UTF8Encoding $false))
+    }
+  } catch { }
+}
+Remove-AnhKhoiPhuc
+
 # Nút Cập nhật: tải giao diện và danh sách tool mới từ kho công khai của chính mình. Bản cũ cất vào _cu, không xóa.
 $nguon = @('https://raw.githubusercontent.com/nhohoanglux-prog/kien-thuc-kien-truc/main/studio-app/')
 function Update-App {

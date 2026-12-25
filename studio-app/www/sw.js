@@ -1,5 +1,5 @@
 /* Arch Nho Phúc: lấy mạng trước (luôn ra bản mới), mất mạng mới dùng bản lưu. Phông chữ Google thì dùng bản lưu trước. */
-const KHO='anp-1',KHUNG=['./','index.html','site.css','site.js','nhac.js','du-lieu.js','du-lieu-rieng.js','manifest.webmanifest','icon.png'];
+const KHO='anp-1',KHUNG=['./','index.html','site.css','site.js','nhac.js','du-lieu.js','du-lieu-rieng.js','manifest.json','icon.png'];
 const luu=async(k,r)=>{if(r.status!==200||+r.headers.get('content-length')>30*2**20)return;
   const b=r.redirected?new Response(await r.blob(),{status:200,headers:r.headers}):r;   /* trang bị chuyển hướng không dùng lại để điều hướng được */
   await (await caches.open(KHO)).put(k,b)};
