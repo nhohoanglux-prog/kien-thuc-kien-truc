@@ -5,7 +5,13 @@ if(/[?&]nhung/.test(location.search)){b.classList.add('kh-nhung');return}
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h)e.innerHTML=h;return e}
 b.classList.add('kh');
 var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Arch Nho Phúc</a>':'<b>Arch Nho Phúc</b>')+'<span></span>');
-h.children[1].textContent=document.title.split(' – ')[0];
+h.lastChild.textContent=document.title.split(' – ')[0];
+/* nút quay lại ở mép trái (Phúc, 26.12.2026): về đúng chỗ đang xem ở trang chính; vào từ trang PDF thì về trang PDF. Trong app, tool mở ở cửa sổ riêng nên chỉ cần đóng nó. */
+if(K.goc){var ve0=el('button','ql','<i aria-hidden="true">←</i> Quay lại');ve0.type='button';h.insertBefore(ve0,h.firstChild);
+ve0.onclick=function(){var pdf=/\/pdf(\.html)?([?#]|$)/,den=goc+(pdf.test(document.referrer)&&!pdf.test(location.pathname)?'pdf.html':'index.html');
+if(location.hostname==='127.0.0.1'&&history.length===1)window.close();
+else try{if(!sessionStorage.getItem('cho'))sessionStorage.setItem('cho','tool')}catch(e){}
+setTimeout(function(){location.href=den},location.hostname==='127.0.0.1'?150:0)}}
 var ds=K.anh||[],f;
 if(ds.length){
 var tat=false;try{tat=localStorage.getItem('anh-tat')==='1'}catch(e){}

@@ -119,6 +119,9 @@ body.kh-kp.kp-trong .kp :is(.side,.main .bar,.main .grid,.foot){display:none}
 .khg button{font:14px Montserrat,sans-serif;background:#fff;color:#111;border:1px solid #111;padding:9px 18px;min-height:0;cursor:pointer;white-space:nowrap}
 /* cân giữa trang */
 body.kh main>h1,body.kh main>h1+p,body.kh section>h1,body.kh header h1,body.kh header #ver{text-align:center}body.kh main .tabs{justify-content:center}body.kh.kh-kp .kp .drop>.kph{text-align:center}
+/* nút quay lại */
+.khg .ql{border:0;flex:none;white-space:nowrap;padding:9px 16px 9px 0;min-height:44px;border-right:1px solid #e4e4e4}.khg .ql i{font-style:normal;display:inline-block;transition:transform .25s}.khg .ql:hover i{transform:translateX(-4px)}
+@media(max-width:600px){.khg{gap:12px}.khg span{visibility:hidden}}@media(prefers-reduced-motion:reduce){.khg .ql i{transition:none}}
 </style><script>window.KHUNG={"lienhe":{"sdt":"0911053238","email":"arch.phucdinh@gmail.com","fb":"https://www.facebook.com/hoang.phuc.nho.inh/"}}</script><script>/* Thêm đầu trang, ảnh đồ án khổ đứng phủ kín cột bên phải (Phúc 25.12 tối), điện thoại thì nằm dưới tool, có nút Tắt ảnh, và liên hệ. KHUNG = {anh:[[src,tên,rộng,cao]], lienhe:{}, goc} */
 (function(){
 var K=window.KHUNG||{},b=document.body,s=document.currentScript,goc=s&&s.src?new URL('.',s.src).href:'';
@@ -126,7 +129,13 @@ if(/[?&]nhung/.test(location.search)){b.classList.add('kh-nhung');return}
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h)e.innerHTML=h;return e}
 b.classList.add('kh');
 var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Arch Nho Phúc</a>':'<b>Arch Nho Phúc</b>')+'<span></span>');
-h.children[1].textContent=document.title.split(' – ')[0];
+h.lastChild.textContent=document.title.split(' – ')[0];
+/* nút quay lại ở mép trái (Phúc, 26.12.2026): về đúng chỗ đang xem ở trang chính; vào từ trang PDF thì về trang PDF. Trong app, tool mở ở cửa sổ riêng nên chỉ cần đóng nó. */
+if(K.goc){var ve0=el('button','ql','<i aria-hidden="true">←</i> Quay lại');ve0.type='button';h.insertBefore(ve0,h.firstChild);
+ve0.onclick=function(){var pdf=/\/pdf(\.html)?([?#]|$)/,den=goc+(pdf.test(document.referrer)&&!pdf.test(location.pathname)?'pdf.html':'index.html');
+if(location.hostname==='127.0.0.1'&&history.length===1)window.close();
+else try{if(!sessionStorage.getItem('cho'))sessionStorage.setItem('cho','tool')}catch(e){}
+setTimeout(function(){location.href=den},location.hostname==='127.0.0.1'?150:0)}}
 var ds=K.anh||[],f;
 if(ds.length){
 var tat=false;try{tat=localStorage.getItem('anh-tat')==='1'}catch(e){}

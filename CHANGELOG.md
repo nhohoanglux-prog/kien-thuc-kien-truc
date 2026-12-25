@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.29: nút Quay lại bên trái ở mọi trang tool; chữ danh sách xổ ở trang PDF nhỏ lại
 - 2026-12-25: studio-app 0.9.28: sửa ô mật khẩu ở Bảng việc không nhận đúng mật khẩu
 - 2026-12-25: studio-app 0.9.27: bấm Bảng việc là gõ mật khẩu ngay tại chữ đó, đúng mới chuyển trang
 - 2026-12-25: studio-app 0.9.26: bộ đếm lượt truy cập (tự ẩn tới khi nối D1 trên Cloudflare)

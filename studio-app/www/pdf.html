@@ -12,6 +12,11 @@ main{max-width:980px;margin:0 auto;padding:56px 24px 48px}
 .luoi a{color:inherit;text-decoration:none}.hinh{aspect-ratio:16/9;border:1px solid #eee;overflow:hidden;display:flex;align-items:center;justify-content:center}.hinh img{width:100%;height:100%;object-fit:cover;filter:grayscale(1);transition:filter .4s}.luoi a:hover img{filter:none}.hinh svg{width:42%;fill:none;stroke:#161616;stroke-width:1}
 .luoi b{display:block;font:400 21px "Playfair Display",Georgia,serif;margin-top:10px}.luoi small{color:#777;font-size:12px}.luoi a:hover b{color:#1f4fd8}
 #bia{margin-top:72px;border-top:1px solid #161616;padding-top:20px;max-width:720px}#bia h2{font-size:28px;margin:0 0 8px}#bia li{margin:8px 0}#bia a{color:#1f4fd8}#bia p{color:#777;font-size:13px}
+.cau select,.cau select::picker(select){-webkit-appearance:base-select;appearance:base-select}
+.cau select{display:inline-block;min-height:0;padding:0;background:none;border:0;border-bottom:1px solid}.cau select::picker-icon{display:none}
+.cau select::picker(select){border:0;background:#fff;box-shadow:0 12px 32px #0000001a;padding:6px 0;margin-top:6px;position-area:bottom;position-try-fallbacks:flip-block}
+.cau select option{font:400 14px/1.5 Montserrat,"Segoe UI",sans-serif;color:#555;background:#fff;padding:5px 18px;min-height:0;justify-content:center;text-align:center}
+.cau select option::checkmark{display:none}.cau select option:checked{color:var(--a,#1f4fd8)}.cau select option:hover,.cau select option:focus-visible{color:var(--a,#1f4fd8);background:#f7f7f7}
 </style></head><body>
 <main>
 <p class="cau">Tôi muốn <select id="viec" aria-label="Tôi muốn"></select> <span id="duoi"></span></p>
