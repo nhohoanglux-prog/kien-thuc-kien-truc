@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.28: sửa ô mật khẩu ở Bảng việc không nhận đúng mật khẩu
 - 2026-12-25: studio-app 0.9.27: bấm Bảng việc là gõ mật khẩu ngay tại chữ đó, đúng mới chuyển trang
 - 2026-12-25: studio-app 0.9.26: bộ đếm lượt truy cập (tự ẩn tới khi nối D1 trên Cloudflare)
 - 2026-12-25: studio-app 0.9.25: mục PDF gom mọi công cụ PDF, lối vào ở menu, danh sách tool và ô gõ; sửa menu màn mở đầu không mở được Bảng việc
