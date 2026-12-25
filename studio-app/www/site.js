@@ -255,3 +255,11 @@ if('serviceWorker' in navigator&&!inApp&&((location.protocol==='https:'&&/\.(pag
 if(location.hash.startsWith('#do-an/')){history.scrollRestoration='manual';pf.tuHash()}
 /* đếm lượt truy cập, chỉ trên web thật: mỗi trình duyệt cách nhau 30 phút mới tính lượt mới; chưa có chỗ lưu thì im lặng */
 if(/^archnhophuc\.pages\.dev$|^localhost$/.test(location.hostname))(async()=>{try{let t=0;try{t=+localStorage.getItem('luot-luc')||0}catch{}const moi=Date.now()-t>18e5,r=await fetch('/api/luot',{method:'POST',body:moi?'1':'0'});if(!r.ok)return;const s=await r.json();try{localStorage.setItem('luot-luc',Date.now())}catch{}const e=$('luot');e.textContent=`Hôm nay ${so(s.nay)} lượt truy cập · Tổng ${so(s.tong)} lượt`;e.hidden=false}catch{}})();
+/* Bảng việc: bấm chữ thì chữ biến thành một đường kẻ để gõ mật khẩu; đúng rồi Enter mới chuyển trang, sai thì im lặng (Phúc, 26.12.2026).
+   Chỉ giữ 12 bit đầu của mã băm nên không dò ngược ra mật khẩu được. Lớp khóa thật là tài khoản claude.ai: trang đó chỉ Phúc mở được. */
+const BV=['d72a13d464fcdd1ec0e5ba3a','b05'],doMK=async v=>{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(v.trim().toLowerCase()),'PBKDF2',false,['deriveBits']),b=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(BV[0]),iterations:2e5},k,256));return [...b].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,3)===BV[1]};
+document.querySelectorAll('.bv').forEach(a=>{const chu=a.textContent;let i=null;
+const dong=()=>{if(!i)return;const c=i;i=null;c.remove();a.textContent=chu};
+const mo=()=>{if(i)return;const w=a.getBoundingClientRect().width;i=document.createElement('input');i.type='password';i.autocomplete='off';i.setAttribute('aria-label','Mật khẩu');i.style.width=w+'px';a.textContent='';a.append(i);i.focus();
+i.onblur=dong;i.onkeydown=async e=>{e.stopPropagation();if(e.key==='Escape'){dong();return}if(e.key!=='Enter')return;e.preventDefault();const c=i,v=c.value;c.value='';if(!v||!await doMK(v))return;dong();const u='https://claude.ai/artifact/9AMeQT3PMZPzbBjtGwjWBY';if(inApp||top!==self)window.open(u,'_blank','noopener');else location.assign(u)}};
+a.onclick=e=>{e.preventDefault();e.stopPropagation();mo()};a.onkeydown=e=>{if(e.target===a&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mo()}}});
