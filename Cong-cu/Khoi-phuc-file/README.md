@@ -14,6 +14,7 @@
 
 - **0.2.60 (25.12, Phúc yêu cầu):** mỗi mức tình trạng có màu và một dòng giải nghĩa; hiện thời gian còn lại theo tốc độ đọc thật; ảnh xem trước RAW bỏ qua JPEG giả nằm trong dữ liệu cảm biến (trước đó hiện khung lỗi 40690×60527), đọc lại khi ảnh đã bị bỏ khỏi bộ nhớ; file đã xóa có cụm bị ghi đè tối đa "Khả quan". **Giới hạn:** công cụ không giải mã điểm ảnh RAW, nên "Tốt" với RAW chỉ nghĩa là cấu trúc đọc được. Đã kiểm bằng file NEF giả lập, chưa kiểm trên NEF thật.
 
+- **0.2.63 (25.12, Phúc yêu cầu):** quét ổ/thẻ có ô "Chỉ tìm file không còn trên thẻ": ẩn file thẻ vẫn còn, bản tìm được trùng với chúng và bản trùng của file đã hiện tên; khi bật, Lưu chỉ lưu phần đang hiện. Đã thử ảnh ổ giả lập, chưa thử thẻ thật.
 - **0.2.62 (25.12, Phúc yêu cầu):** file không nhận ra hoặc dựng lại không mở được thì không lưu ra dưới tên gốc (ghi vào _khong-cuu-duoc.txt); bỏ JPEG giả trong dữ liệu RAW (hết báo "cắt cụt" oan và ảnh tim-duoc rác); ảnh mất đầu file được ghép lại tên gốc nếu cắt tìm thấy đúng tấm đó (giờ chụp + cỡ file). Đã kiểm bằng ảnh ổ giả lập và Chromium, chưa kiểm thẻ thật và app Windows.
 - **0.2.61 (25.12, Phúc yêu cầu):** bấm file thì chi tiết mở ở khung bên phải, không kéo xuống cuối trang; thanh tiến trình dính đầu trang; nút "↑ Lên đầu". Đã kiểm bằng Chromium, chưa kiểm app Windows thật.
 
