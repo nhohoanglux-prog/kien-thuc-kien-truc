@@ -1,0 +1,16 @@
+{
+  "name": "Xưởng File",
+  "short_name": "Xưởng File",
+  "description": "Đổi và nén video, ghi âm, ảnh, PDF ngay trên máy. Không tải file lên đâu.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f141c",
+  "theme_color": "#2563eb",
+  "lang": "vi",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
