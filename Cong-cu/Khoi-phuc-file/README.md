@@ -14,6 +14,8 @@
 
 - **0.2.60 (25.12, Phúc yêu cầu):** mỗi mức tình trạng có màu và một dòng giải nghĩa; hiện thời gian còn lại theo tốc độ đọc thật; ảnh xem trước RAW bỏ qua JPEG giả nằm trong dữ liệu cảm biến (trước đó hiện khung lỗi 40690×60527), đọc lại khi ảnh đã bị bỏ khỏi bộ nhớ; file đã xóa có cụm bị ghi đè tối đa "Khả quan". **Giới hạn:** công cụ không giải mã điểm ảnh RAW, nên "Tốt" với RAW chỉ nghĩa là cấu trúc đọc được. Đã kiểm bằng file NEF giả lập, chưa kiểm trên NEF thật.
 
+- **0.2.61 (25.12, Phúc yêu cầu):** bấm file thì chi tiết mở ở khung bên phải, không kéo xuống cuối trang; thanh tiến trình dính đầu trang; nút "↑ Lên đầu". Đã kiểm bằng Chromium, chưa kiểm app Windows thật.
+
 ---
 ## Quy trình cứu dữ liệu văn phòng khách (bản 21.12.2026)
 
