@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.31: bản tải app mới, bỏ nốt tên kho mã trong giao diện
 - 2026-12-25: studio-app 0.9.30: nút Mở nằm ngay dưới tên tool; bỏ mục kho mã trên giao diện
 - 2026-12-25: studio-app 0.9.29: nút Quay lại bên trái ở mọi trang tool; chữ danh sách xổ ở trang PDF nhỏ lại
 - 2026-12-25: studio-app 0.9.28: sửa ô mật khẩu ở Bảng việc không nhận đúng mật khẩu
