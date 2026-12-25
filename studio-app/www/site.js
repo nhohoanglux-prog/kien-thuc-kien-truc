@@ -3,6 +3,8 @@ const inApp=location.hostname==='127.0.0.1';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const flat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
 if(!D.rieng)document.body.classList.add('cong');
+/* bản web không liệt kê tool SketchUp/Photoshop, chỉ app Windows mới có */
+if(!inApp)D.tools=D.tools.filter(t=>!(t.n==='ps'||t.n==='su'||((t.n==='script'||t.n==='kho')&&/sketchup|photoshop|\.rb\b/i.test(t.t+' '+t.d))));
 $('ver').textContent=D.ver;document.querySelectorAll('.luc').forEach(e=>e.textContent=D.luc);
 $('sum').textContent=(D.rieng?`${D.jobs.can.length} việc đang chờ bạn, ${D.jobs.chay.length} việc đang chạy. `:'')+`${D.tools.length} tool và ${D.ai.length-2} trợ lý AI.`;
 if(!D.rieng){$('cta1').href='#ai';$('cta1').textContent='Mở trợ lý AI'}
