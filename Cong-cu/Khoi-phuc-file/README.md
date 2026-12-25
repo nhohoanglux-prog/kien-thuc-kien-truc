@@ -12,6 +12,8 @@
 - **Mã:** `engine/` (lõi JS), `web/` (giao diện), `dong-goi.py` (gộp bundle + capnhat.json), `kiem-thu/` (tạo mẫu hỏng, chạy ca, xác nhận), `hoc-hoi/` (đối chiếu Disk Drill, Stellar, PhotoRec), `windows/` (bản app mở trong cửa sổ riêng + nút Cập nhật, **chưa kiểm trên Windows thật**, ưu tiên cuối).
 - **Giới hạn:** không giải mã ransomware; không cứu được dữ liệu đã ghi đè; cứu ảnh/thumbnail từ file cụt chỉ là phần còn lại; app cập nhật lấy từ kho công khai `kien-thuc-kien-truc` nên cần kho đó có thư mục này.
 
+- **0.2.60 (25.12, Phúc yêu cầu):** mỗi mức tình trạng có màu và một dòng giải nghĩa; hiện thời gian còn lại theo tốc độ đọc thật; ảnh xem trước RAW bỏ qua JPEG giả nằm trong dữ liệu cảm biến (trước đó hiện khung lỗi 40690×60527), đọc lại khi ảnh đã bị bỏ khỏi bộ nhớ; file đã xóa có cụm bị ghi đè tối đa "Khả quan". **Giới hạn:** công cụ không giải mã điểm ảnh RAW, nên "Tốt" với RAW chỉ nghĩa là cấu trúc đọc được. Đã kiểm bằng file NEF giả lập, chưa kiểm trên NEF thật.
+
 ---
 ## Quy trình cứu dữ liệu văn phòng khách (bản 21.12.2026)
 
