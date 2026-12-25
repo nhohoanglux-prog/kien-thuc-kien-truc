@@ -109,3 +109,10 @@ d.parentNode.querySelectorAll('.lai button').forEach(b=>b.onclick=()=>d.scrollBy
 /* ô gõ tự chạy chữ gợi ý */
 {const VD=['nén portfolio xuống 10 MB','ghép pdf','video sang mp3','skp sang dae','đọc to tài liệu','khôi phục file hỏng'];let c=0,n=0,lui=false;
 if(!calm)(function go_chu(){const t=VD[c];n+=lui?-1:1;if(!q.value)q.placeholder=document.body.classList.contains('veil')&&n<1?'':t.slice(0,Math.max(0,n));let nghi=lui?30:70;if(!lui&&n>=t.length){lui=true;nghi=1800}else if(lui&&n<=0){lui=false;c=(c+1)%VD.length;nghi=400}setTimeout(go_chu,nghi)})()}
+/* mục lục nhỏ bên trái: chạy theo chỗ đang đọc */
+{const ds=[['top','Đầu trang','.hero'],['viec','Việc'],['pf','Portfolio'],['tool','Tool'],['repo','Repo'],['kien','Kiến thức'],['lienhe','Liên hệ']].map(([id,ten,s])=>({id,ten,el:document.querySelector(s||'#'+id)})).filter(x=>x.el&&!(x.el.classList.contains('rieng')&&!DL.rieng));
+const n=document.createElement('nav');n.className='ml';n.setAttribute('aria-label','Mục lục');n.innerHTML='<s></s>'+ds.map(x=>`<button type="button">${x.ten}</button>`).join('');document.body.append(n);
+const nut=[...n.querySelectorAll('button')],vach=n.querySelector('s');
+nut.forEach((b,i)=>b.onclick=()=>{if(i)ds[i].el.scrollIntoView({behavior:calm?'auto':'smooth'});else scrollTo({top:0,behavior:calm?'auto':'smooth'})});
+const ve=()=>{let k=0;ds.forEach((x,i)=>{if(x.el.getBoundingClientRect().top<innerHeight*.4)k=i});if(innerHeight+scrollY>=document.body.scrollHeight-4)k=ds.length-1;nut.forEach((b,i)=>b.classList.toggle('on',i===k));vach.style.transform=`translateY(${nut[k].offsetTop}px)`;vach.style.height=nut[k].offsetHeight+'px'};
+addEventListener('scroll',ve,{passive:true});addEventListener('resize',ve);new ResizeObserver(ve).observe(document.body);ve()}
