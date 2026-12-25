@@ -50,7 +50,7 @@ const pf={mo:null};
 const MUC=['Toàn cảnh','Mọi ảnh','Vừa','Lớn'];let muc=2,mo=null,chon=0,rongCu=0;
 const A=[],T=[],nap=(m,to)=>{const f=(to?'':'nho/')+m.dataset.g;if(m.dataset.f===f||(!to&&m.dataset.f===m.dataset.g))return;m.dataset.f=f;m.src='anh/pf/'+f};
 PFL.forEach(([ten,l],i)=>{l.forEach((ten_anh,n)=>{const b=document.createElement('button');b.type='button';b.className='pfa';b.setAttribute('aria-label',ten+', ảnh '+(n+1));
-  const m=document.createElement('img');m.alt='';m.loading='lazy';m.dataset.g=ten_anh;m.onerror=()=>pfLoi(m);nap(m);b.append(m);S.append(b);A.push({el:b,m,i,n});b.onclick=()=>bam(i,n)});
+  const m=document.createElement('img');m.alt='';m.loading='lazy';m.dataset.g=ten_anh;m.onerror=()=>pfLoi(m);nap(m);b.append(m);S.append(b);A.push({el:b,m,i,n});b.onclick=()=>mo===i&&chon===n?xem():bam(i,n)});
  const t=document.createElement('div');t.className='pft';t.textContent=ten;S.append(t);T.push(t)});
 const dat=(el,r,an)=>{el.style.transform=`translate(${r[0]}px,${r[1]}px)`;el.style.width=r[2]+'px';el.style.height=r[3]+'px';el.classList.toggle('an',!!an);el.tabIndex=an?-1:0};
 function xep(){const W=S.clientWidth;if(!W||!PFL.length)return 0;const hep=W<640,g=hep?10:24;rongCu=W;
@@ -71,21 +71,48 @@ function xep(){const W=S.clientWidth;if(!W||!PFL.length)return 0;const hep=W<640
   t.classList.remove('an');t.classList.toggle('dang',i==mo);t.style.transform=`translate(${x}px,${y+(muc==0?cover+nho+10:cover+8)}px)`;t.style.width=w+'px';
   if(i==mo)return;
   A.filter(a=>a.i==i&&a.n>0).forEach((a,n)=>{const hien=muc==0&&n<5;dat(a.el,hien?[x+n*(nho+4),y+cover+4,nho,nho]:[x+w*.1,y+cover*.1,w*.8,cover*.8],!hien);thay.add(a)})});
- A.forEach(a=>{a.el.classList.remove('to');if(a.i==mo||thay.has(a))return;const x=(a.i%cot)*(w+g),y=top(Math.floor(a.i/cot));dat(a.el,[x+w*.1,y+cover*.1,w*.8,cover*.8],true)});
- cua.forEach(a=>{a.el.classList.add('to');if(a.n==chon){nap(a.m,true);a.m.loading='eager';dat(a.el,[0,py,aw,lon]);if(!a.m.naturalWidth)a.m.addEventListener('load',xep,{once:true})}
+ A.forEach(a=>{a.el.classList.remove('to','lon');a.el.setAttribute('aria-label',PFL[a.i][0]+', ảnh '+(a.n+1));if(a.i==mo||thay.has(a))return;const x=(a.i%cot)*(w+g),y=top(Math.floor(a.i/cot));dat(a.el,[x+w*.1,y+cover*.1,w*.8,cover*.8],true)});
+ cua.forEach(a=>{a.el.classList.add('to');if(a.n==chon){a.el.classList.add('lon');a.el.setAttribute('aria-label',PFL[a.i][0]+', ảnh '+(a.n+1)+', xem lớn');nap(a.m,true);a.m.loading='eager';dat(a.el,[0,py,aw,lon]);if(!a.m.naturalWidth)a.m.addEventListener('load',xep,{once:true})}
   else{const j=phu.indexOf(a);dat(a.el,[ben+(j%tc)*(tw+8),py+(hep?lon:0)+chu+Math.floor(j/tc)*(th+8),tw,th])}});
  P.classList.toggle('mo',mo!==null);P.inert=mo===null;if(mo!==null)P.style.transform=`translate(${ben}px,${hep?py+lon+10:py}px)`;
  S.style.height=(hang*(cao+g)+ngan)+'px';
- [...N.children].forEach((b,i)=>b.setAttribute('aria-pressed',i==muc));R.value=muc;pf.mo=mo;return py}
+ [...N.children].forEach((b,i)=>b.setAttribute('aria-pressed',i==muc));R.value=muc;pf.mo=mo;xep0=py;return py}
 const cuon=y=>scrollTo({top:Math.max(0,S.getBoundingClientRect().top+scrollY+y-document.querySelector('.top').offsetHeight-12),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
-function bam(i,n){if(mo===i){chon=n;xep();return}mo=i;chon=n;cuon(xep())}
-const dong=()=>{mo=null;xep()},doi=v=>{muc=+v;const y=xep();if(mo!==null)cuon(y)};
+/* link riêng từng đồ án: #do-an/<tên-không-dấu>[/<ảnh thứ n>] */
+const SLUG=[];PFL.forEach(([ten])=>{const g=ten.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');let s=g,k=1;while(SLUG.includes(s))s=g+'-'+ ++k;SLUG.push(s)});
+const ghiHash=()=>{if(mo===null&&!location.hash.startsWith('#do-an/'))return;try{history.replaceState(history.state,'',mo===null?location.pathname+location.search:'#do-an/'+SLUG[mo]+(chon?'/'+(chon+1):''))}catch{}};
+const CL=P.querySelector('.chep'),OL=P.querySelector('.pfl');let hen;
+const boChep=()=>{clearTimeout(hen);CL.textContent='Chép link';OL.hidden=true};
+CL.onclick=async()=>{const u='https://archnhophuc.pages.dev/#do-an/'+SLUG[mo];boChep();try{await navigator.clipboard.writeText(u);CL.textContent='Đã chép';hen=setTimeout(boChep,1600);if(mo!==null)xep()}catch{OL.value=u;OL.hidden=false;xep();OL.focus();OL.select()}};
+function bam(i,n){if(mo===i){chon=n;xep();ghiHash();return}boChep();mo=i;chon=n;cuon(xep());ghiHash()}
+/* mở từ link: tới thẳng chỗ, giữ vị trí tới khi trang xếp xong (ảnh, phông chữ) hoặc người xem tự thao tác */
+function ghim(){const SK=['wheel','touchstart','pointerdown','keydown'],t0=performance.now();let het=false;const thoi=()=>{het=true;SK.forEach(s=>removeEventListener(s,thoi,true))};SK.forEach(s=>addEventListener(s,thoi,true));
+ const lap=()=>{if(het||mo===null||performance.now()-t0>3000)return thoi();const y=Math.max(0,Math.min(document.documentElement.scrollHeight-innerHeight,S.getBoundingClientRect().top+scrollY+xep0-document.querySelector('.top').offsetHeight-12));if(Math.abs(scrollY-y)>2)scrollTo({top:y,behavior:'instant'});requestAnimationFrame(lap)};lap()}
+let xep0=0;
+function tuHash(){const m=location.hash.match(/^#do-an\/([^/]+)(?:\/(\d+))?\/?$/);if(!m)return;const i=SLUG.indexOf(m[1].toLowerCase());if(i<0)return;const n=+m[2]||1;
+ if(document.body.classList.contains('veil')){veil(false);q.blur()}
+ boChep();mo=i;chon=n>0&&n<=PFL[i][1].length?n-1:0;xep();ghiHash();if(X.open)veXem();else ghim()}
+/* khung xem ảnh lớn */
+const X=$('pfx'),XA=X.querySelector('img'),XN=X.querySelector('b'),XS=X.querySelector('span');
+const tai=(m,f)=>{m.dataset.f=f;m.onerror=()=>pfLoi(m);m.src='anh/pf/'+f};
+function veXem(){if(mo===null){X.close();return}const [ten,l]=PFL[mo],so=l.length;XN.textContent=ten;XS.textContent=(chon+1)+' / '+so;XA.alt=ten+', ảnh '+(chon+1);if(XA.dataset.f!==l[chon])tai(XA,l[chon]);tai(new Image(),l[(chon+1)%so]);tai(new Image(),l[(chon+so-1)%so])}
+function xem(){if(document.body.classList.contains('tatanh'))return;veXem();document.documentElement.classList.add('khoa');X.showModal()}
+const lat=d=>{const so=PFL[mo][1].length;chon=(chon+d+so)%so;xep();ghiHash();veXem()};
+X.querySelector('.x').onclick=()=>X.close();X.querySelector('.tr').onclick=()=>lat(-1);X.querySelector('.sa').onclick=()=>lat(1);
+X.addEventListener('close',()=>{document.documentElement.classList.remove('khoa');const a=A.find(a=>a.i===mo&&a.n===chon);if(a)a.el.focus({preventScroll:true})});
+/* đang mở khung: phím chỉ dành cho khung (Esc không đóng đồ án, không kéo bình phong) */
+addEventListener('keydown',e=>{if(!X.open)return;e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();X.close()}else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();lat(e.key==='ArrowLeft'?-1:1)}},true);
+/* vuốt ngang để đổi ảnh; hai ngón (phóng) hoặc đang phóng to thì bỏ qua */
+let vuot=null;X.addEventListener('pointerdown',e=>{vuot=e.isPrimary&&!e.target.closest('button')&&!(window.visualViewport&&visualViewport.scale>1.05)?[e.clientX,e.clientY]:null});
+X.addEventListener('pointercancel',()=>vuot=null);X.addEventListener('pointerup',e=>{if(!vuot||!e.isPrimary)return;const x=e.clientX-vuot[0],y=e.clientY-vuot[1];vuot=null;if(Math.abs(x)>50&&Math.abs(x)>Math.abs(y))lat(x<0?1:-1)});
+addEventListener('hashchange',tuHash);
+const dong=()=>{boChep();mo=null;xep();ghiHash()},doi=v=>{muc=+v;const y=xep();if(mo!==null)cuon(y)};
 MUC.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>doi(i);N.append(b)});
-R.oninput=()=>doi(R.value);P.querySelector('button').onclick=dong;
+R.oninput=()=>doi(R.value);P.querySelector('.dong').onclick=dong;
 /* Esc khi đang mở đồ án: chỉ đóng đồ án, không kéo bình phong lại */
 addEventListener('keydown',e=>{if(e.key==='Escape'&&mo!==null&&!document.body.classList.contains('veil')){e.stopImmediatePropagation();dong()}},true);
 new ResizeObserver(()=>{if(S.clientWidth!==rongCu)xep()}).observe(S);xep();requestAnimationFrame(()=>requestAnimationFrame(()=>S.classList.add('chay')));
-Object.assign(pf,{bam,dong,doi})}
+Object.assign(pf,{bam,dong,doi,tuHash})}
 const REPO=DL.repo||[],so=v=>v.toLocaleString('vi-VN');
 const NHOM=[...new Set(REPO.map(r=>r[4]))];
 const veRepo=()=>{const mx=Math.max(1,...REPO.map(r=>r[1]));$('reps').innerHTML='<p class="chu"><s class="k dung"></s> đang dùng hoặc đã tải <s class="k"></s> chưa dùng · độ dài thanh là số sao</p>'+NHOM.map(g=>{const L=REPO.map((r,i)=>[r,i]).filter(x=>x[0][4]===g).sort((a,b)=>b[0][1]-a[0][1]);return `<div class="nhom"><h3>${esc(g)}<small>${L.length} repo</small></h3><div>${L.map(([[n,sao,d,x],i])=>`<a class="rp${/^Chưa/.test(x)?'':' dung'}" id="r${i}" href="https://github.com/${esc(n)}" target="_blank" rel="noopener" title="${esc(n)}: ${so(sao)} sao"><b>${esc(n.split('/')[1])}<small>${esc(n.split('/')[0])} · ${esc(x)}</small></b><span class="bar"><s style="width:${Math.max(1,sao/mx*100).toFixed(1)}%"></s><i>★ ${so(sao)}</i></span><span>${esc(d)}</span></a>`).join('')}</div></div>`}).join('')};veRepo();
@@ -109,6 +136,8 @@ const LAM=[['Nén file xuống đúng số MB','Ảnh, PDF, gửi cho Claude','d
 ['Đọc to tài liệu','PDF, Word, chữ dán vào','doc-to.html','doc to|doc sach|nghe|giong doc'],
 ['Gửi file sang máy khác','Thẳng giữa hai máy, file nặng cũng được','gui-file.html','gui file|chuyen file|chuyen du lieu|chia se file|gui thu muc|chuyen thu muc|copy sang may khac|send file'],
 ['Bảng màu từ ảnh','Lấy màu, chép mã, tải thẻ màu','bang-mau.html','bang mau|phoi mau|lay mau|hut mau|ma mau|palette|hex|mau tu anh'],
+['Sắp trang PDF','Đổi thứ tự, xoay, bỏ trang','trang-pdf.html','sap trang|sap xep trang|thu tu trang|doi thu tu|xoay trang|xoay pdf|xoa trang|bo trang'],
+['Đánh số trang PDF','Số trang, chữ mờ, nhiều trang trên một tờ','trang-pdf.html','danh so trang|so trang|chu mo|watermark|dong dau|ban nhap|nhieu trang|mot to|2 trang|4 trang'],
 ['Tỷ lệ bản vẽ','Quy đổi, đổi tỷ lệ, vừa khổ giấy','ty-le.html','ty le|ti le|scale|kho giay|quy doi|phong to|thu nho ban ve'],
 ['Khôi phục file hỏng','Đoán loại thật, tạo bản khôi phục','khoi-phuc/index.html','khoi phuc|file hong|file loi|recover|mat file|cuu anh|bi xoa|xoa nham|the nho']];
 /* MỞ NHANH: 4 ô dưới tiêu đề. Mỗi công cụ nhận ra bằng trang nó mở; lịch sử chỉ nằm trong máy (vua-dung). */
@@ -175,7 +204,7 @@ const khop=(t,a,goc)=>t.includes(' '+a+(goc||a.length>3?'':' '));
 /* điểm khớp: 0 = thiếu một ý; từ gõ đúng hơn từ đồng nghĩa, ở tên hơn ở mô tả; trùng nguyên cụm từ khóa được cộng thêm */
 function diem(ys,cau,ten,them,khoa){const n=sach(ten),r=sach(them+' '+khoa);let d=0,cum=0,thieu=0;for(const k of khoa.split('|')){const c=sach(k);if(c.trim().includes(' ')&&sach(cau).includes(c))cum+=8+c.length/10}for(const [g,...dn] of ys){const x=khop(n,g,1)?6:dn.some(a=>khop(n,a))?3:khop(r,g,1)?2:dn.some(a=>khop(r,a))?1:0;if(!x&&!(ys.length>1&&(g==='file'||dn.includes('file'))))thieu++;d+=x}return thieu&&!cum?0:d+cum}
 function ve(){h.textContent='';if(!q.value.trim()||(document.body.classList.contains('veil')&&q.value.trim().length<2)){L=[];return}const ys=y(q.value);
-const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/gui-file/.test(trang)?'chuyen':/khoi-phuc/.test(trang)?'khoiphuc':/bang-mau/.test(trang)?'bangmau':/ty-le/.test(trang)?'tyle':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:diem(ys,q.value,n,d,tk)+.5})).filter(x=>x.diem>.5);
+const lam=LAM.map(([n,d,trang,tk])=>({n,d,trang,g:'Làm ngay',img:(/gui-file/.test(trang)?'chuyen':/khoi-phuc/.test(trang)?'khoiphuc':/bang-mau/.test(trang)?'bangmau':/ty-le/.test(trang)?'tyle':/trang-pdf/.test(trang)?'trangpdf':/doc-to/.test(trang)?'docto':/#skp/.test(trang)?'skp':/#doi/.test(trang)?'xuong':'nen')+'.jpg',diem:diem(ys,q.value,n,d,tk)+.5})).filter(x=>x.diem>.5);
 const khac=D.map(x=>({...x,diem:diem(ys,q.value,x.n,x.d,x.k||'')})).filter(x=>x.diem);
 const thay=new Set();L=[...lam,...khac].sort((a,b)=>b.diem-a.diem).filter(x=>!thay.has(f(x.n))&&thay.add(f(x.n))).slice(0,8);k=0;
 L.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.className=i?'':'on';b.style.setProperty('--i',i);b.innerHTML=(x.img?'<img alt="" src="anh/tool/'+x.img+'">':'<i></i>')+'<span></span><em>'+x.g+'</em>';b.children[1].textContent=x.n;b.onclick=()=>go(x);h.append(b)});if(!L.length){const p=document.createElement('button');p.innerHTML='<i></i><span>Không thấy. Thử từ khác.</span>';h.append(p)}}
@@ -216,3 +245,6 @@ const to=()=>document.querySelector('.ob').style.setProperty('--z',(Math.min(Mat
 
 /* Cài lên máy, mở được khi mất mạng: chỉ trên web công khai (thử ở localhost thì thêm ?sw=1), không chạy trong app. */
 if('serviceWorker' in navigator&&!inApp&&((location.protocol==='https:'&&/\.(pages\.dev|github\.io)$/.test(location.hostname))||(location.hostname==='localhost'&&new URLSearchParams(location.search).get('sw')==='1')))navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* mở bằng link đồ án: chạy sau cùng, để không bị q.focus() kéo về đầu trang */
+if(location.hash.startsWith('#do-an/')){history.scrollRestoration='manual';pf.tuHash()}

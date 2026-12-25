@@ -7,6 +7,8 @@ b.classList.add('kh');
 var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Arch Nho Phúc</a>':'<b>Arch Nho Phúc</b>')+'<span></span>');
 h.children[1].textContent=document.title.split(' – ')[0];
 b.insertBefore(h,b.firstChild);
+/* Khôi phục file: số ở ô "Tất cả" là 0 thì cất bộ lọc và thanh lưu cho gọn */
+var kp=document.getElementById('kp');if(kp){b.classList.add('kh-kp');var dem=function(){var i=kp.querySelector('.side .cat i');b.classList.toggle('kp-trong',!!i&&i.textContent.trim()==='0')};new MutationObserver(dem).observe(kp,{childList:true,subtree:true,characterData:true});dem()}
 var L=K.lienhe||{},c=['<b>Đinh Nho Hoàng Phúc</b>'];
 if(L.sdt)c.push('<a href="tel:'+L.sdt+'">'+L.sdt+'</a>');
 if(L.email)c.push('<a href="mailto:'+L.email+'">'+L.email+'</a>');
