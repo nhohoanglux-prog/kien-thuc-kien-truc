@@ -61,7 +61,7 @@ function Update-App {
   if ([version]$m.ver -le [version]$cu) { return @{ moi = $false; thongBao = "Đang là bản mới nhất ($cu)" } }
   $tam = Join-Path ([IO.Path]::GetTempPath()) ('studio-' + [guid]::NewGuid().ToString('N'))
   foreach ($f in $m.files) {   # tải hết và kiểm mã trước, đủ mới ghi
-    if ($f.f -notmatch '^(www/[A-Za-z0-9_/-]+\.(html|js|css|png|jpg|json|wasm)|app\.ico|launcher\.ps1)$') { return @{ moi = $false; thongBao = 'File cập nhật lạ, đã bỏ qua' } }
+    if ($f.f -notmatch '^(www/[A-Za-z0-9_/-]+\.(html|js|css|png|jpg|json|wasm)|dich-sach/app/[A-Za-z0-9_-]+\.(py|html)|app\.ico|launcher\.ps1)$') { return @{ moi = $false; thongBao = 'File cập nhật lạ, đã bỏ qua' } }
     $t = Join-Path $tam $f.f; [void](New-Item -ItemType Directory -Force -Path (Split-Path $t))
     Invoke-WebRequest -UseBasicParsing -Uri ($goc + $f.f) -OutFile $t -TimeoutSec 30
     if ((Get-FileHash $t -Algorithm SHA256).Hash -ne $f.sha) { return @{ moi = $false; thongBao = 'Tải chưa đủ, thử lại sau ít phút' } }
@@ -104,6 +104,12 @@ while ($listener.IsListening) {
       if ($path -eq '/api/mo' -and $ctx.Request.QueryString['app'] -eq 'khoiphuc') {
         Start-Process (Join-Path $root 'khoi-phuc\KhoiPhucFile.bat') -WindowStyle Hidden
         Send-Json $ctx @{ thongBao = 'Đang mở Khôi phục file ở cửa sổ riêng...' }; continue
+      }
+      if ($path -eq '/api/mo' -and $ctx.Request.QueryString['app'] -eq 'dichsach') {
+        $py = Join-Path $root 'dich-sach\python\pythonw.exe'
+        if (Test-Path $py) { Start-Process $py -ArgumentList ('"' + (Join-Path $root 'dich-sach\app\app.py') + '"'); Send-Json $ctx @{ thongBao = 'Đang mở Dịch sách ở cửa sổ riêng...' } }
+        else { Send-Json $ctx @{ thongBao = 'Bản này chưa có Dịch sách, tải StudioAI.zip mới một lần.' } }
+        continue
       }
       if ($path -eq '/api/capnhat') { Send-Json $ctx (Update-App); continue }
       if ($path -eq '/api/ps') { Send-Json $ctx @{ thongBao = (Invoke-Jsx ([string]$ctx.Request.QueryString['file'])) }; continue }

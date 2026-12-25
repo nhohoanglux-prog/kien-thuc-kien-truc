@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.2.0: thêm Đọc to, Nén, đổi SKP và mã Dịch sách vào bản cập nhật của app.
 - 2026-12-25: thêm skill chon-dung-skill (việc nào dùng skill nào) + 2 skill chữ từ obra/superpowers (MIT).
 - 2026-12-25: thêm He-thong/skills/spec-kit/ (bản gọn, nguồn github/spec-kit, MIT).
 - 2026-12-25: studio-app/ = Studio AI của Nho 0.1.0 (xem thử), nút Cập nhật trong app đọc từ đây.
