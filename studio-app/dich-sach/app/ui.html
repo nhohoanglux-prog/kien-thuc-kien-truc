@@ -98,7 +98,7 @@ html body button,html body .btn,html body .go,html body select,html body input:n
 body .dto{--line:#e4e4e4;--soft:#fbfaf8;font-family:Montserrat,"Segoe UI",sans-serif;border-radius:0}body .dto button,body .dto select,body .dto .dto-drop,body .dto textarea{border-radius:0}
 .khg{display:flex;gap:24px;align-items:center;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid #eee;background:#fff;font:14px Montserrat,sans-serif;color:#111;flex:none}
 .khg a,.khg b{font:19px "Playfair Display",serif;color:#111;text-decoration:none;white-space:nowrap}.khg span{color:#666;margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.khf{font:13px Montserrat,sans-serif;color:#555;border-top:1px solid #eee;padding:18px clamp(16px,3vw,40px);display:flex;flex-wrap:wrap;gap:8px 28px}.khf b{font:16px "Playfair Display",serif;color:#111}.khf a{color:#555}
+.khf{font:13px Montserrat,sans-serif;color:#555;border-top:1px solid #eee;padding:18px clamp(16px,3vw,40px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 28px}.khf b{font:16px "Playfair Display",serif;color:#111}.khf a{color:#555}
 /* trang gộp (nhúng trong khung khác): bỏ đầu trang riêng */
 body.kh-nhung main>p:first-child,body.kh-nhung main>h1,body.kh-nhung .brand{display:none}
 html body .look,html body .logo{display:none}
@@ -113,7 +113,13 @@ body.kh-kp .kp .btn{min-height:44px;font-weight:400;padding:8px 16px}body.kh-kp 
 body.kh-kp .kp :is(.side,.main .bar){border-width:0 0 1px;padding:0 0 10px}body.kh-kp .kp .cat{min-height:40px}body.kh-kp .kp .cat.on{background:none;text-decoration:underline;text-underline-offset:6px}
 /* chưa có file: cất bộ lọc và thanh lưu, vẫn giữ dòng tiến độ */
 body.kh-kp.kp-trong .kp :is(.side,.main .bar,.main .grid,.foot){display:none}
-</style><script>window.KHUNG={"lienhe":{"sdt":"0911053238","email":"arch.phucdinh@gmail.com","fb":"https://www.facebook.com/hoang.phuc.nho.inh/"}}</script><script>/* Thêm đầu trang và liên hệ. Phúc 25.12: trang tool KHÔNG có ảnh đồ án. KHUNG = {lienhe:{}, goc} */
+/* ảnh đồ án: máy tính là cột đứng phủ kín cả màn bên phải; điện thoại nằm dưới tool, hết chiều ngang, hiện trọn */
+.kha{margin:40px 0 0;background:#fff;position:relative}.kha img{display:block;width:100%;height:auto;max-width:none}.kha figcaption{position:absolute;left:0;bottom:0;background:#fff;color:#111;font:12px Montserrat,sans-serif;padding:7px 14px}body.kh-tat .kha{display:none}
+@media(min-width:1200px){html body.kh:not(.kh-tat):has(.kha){padding-right:30vw}.kha{position:fixed;right:0;top:0;bottom:0;width:30vw;margin:0;z-index:5}.kha img{height:100%;object-fit:cover}}
+.khg button{font:14px Montserrat,sans-serif;background:#fff;color:#111;border:1px solid #111;padding:9px 18px;min-height:0;cursor:pointer;white-space:nowrap}
+/* cân giữa trang */
+body.kh main>h1,body.kh main>h1+p,body.kh section>h1,body.kh header h1,body.kh header #ver{text-align:center}body.kh main .tabs{justify-content:center}body.kh.kh-kp .kp .drop>.kph{text-align:center}
+</style><script>window.KHUNG={"lienhe":{"sdt":"0911053238","email":"arch.phucdinh@gmail.com","fb":"https://www.facebook.com/hoang.phuc.nho.inh/"}}</script><script>/* Thêm đầu trang, ảnh đồ án khổ đứng phủ kín cột bên phải (Phúc 25.12 tối), điện thoại thì nằm dưới tool, có nút Tắt ảnh, và liên hệ. KHUNG = {anh:[[src,tên,rộng,cao]], lienhe:{}, goc} */
 (function(){
 var K=window.KHUNG||{},b=document.body,s=document.currentScript,goc=s&&s.src?new URL('.',s.src).href:'';
 if(/[?&]nhung/.test(location.search)){b.classList.add('kh-nhung');return}
@@ -121,6 +127,15 @@ function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h)e.inn
 b.classList.add('kh');
 var h=el('header','khg',(K.goc?'<a href="'+goc+'index.html">Arch Nho Phúc</a>':'<b>Arch Nho Phúc</b>')+'<span></span>');
 h.children[1].textContent=document.title.split(' – ')[0];
+var ds=K.anh||[],f;
+if(ds.length){
+var tat=false;try{tat=localStorage.getItem('anh-tat')==='1'}catch(e){}
+var a=ds[Math.floor(Math.random()*ds.length)],nut=el('button');nut.type='button';
+f=el('figure','kha','<img alt="" loading="lazy"><figcaption></figcaption>');f.lastChild.textContent=a[1];f.firstChild.alt='Đồ án '+a[1];f.firstChild.width=a[2];f.firstChild.height=a[3];
+f.firstChild.onerror=function(){f.remove();nut.remove()};
+var ve=function(){b.classList.toggle('kh-tat',tat);nut.textContent=tat?'Hiện ảnh':'Tắt ảnh';if(!tat&&!f.firstChild.getAttribute('src'))f.firstChild.src=goc+a[0]};
+nut.onclick=function(){tat=!tat;try{localStorage.setItem('anh-tat',tat?'1':'0')}catch(e){}ve();dispatchEvent(new Event('resize'))};h.appendChild(nut);ve();
+}
 b.insertBefore(h,b.firstChild);
 /* Khôi phục file: số ở ô "Tất cả" là 0 thì cất bộ lọc và thanh lưu cho gọn */
 var kp=document.getElementById('kp');if(kp){b.classList.add('kh-kp');var dem=function(){var i=kp.querySelector('.side .cat i');b.classList.toggle('kp-trong',!!i&&i.textContent.trim()==='0')};new MutationObserver(dem).observe(kp,{childList:true,subtree:true,characterData:true});dem()}
@@ -128,6 +143,7 @@ var L=K.lienhe||{},c=['<b>Đinh Nho Hoàng Phúc</b>'];
 if(L.sdt)c.push('<a href="tel:'+L.sdt+'">'+L.sdt+'</a>');
 if(L.email)c.push('<a href="mailto:'+L.email+'">'+L.email+'</a>');
 if(L.fb)c.push('<a href="'+L.fb+'" target="_blank" rel="noopener">Facebook</a>');
+if(f)b.appendChild(f);
 if(c.length>1)b.appendChild(el('footer','khf',c.join('')));
 })();
 </script></body></html>

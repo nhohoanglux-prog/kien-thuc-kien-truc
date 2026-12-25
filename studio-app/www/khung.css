@@ -5,7 +5,7 @@ html body button,html body .btn,html body .go,html body select,html body input:n
 body .dto{--line:#e4e4e4;--soft:#fbfaf8;font-family:Montserrat,"Segoe UI",sans-serif;border-radius:0}body .dto button,body .dto select,body .dto .dto-drop,body .dto textarea{border-radius:0}
 .khg{display:flex;gap:24px;align-items:center;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid #eee;background:#fff;font:14px Montserrat,sans-serif;color:#111;flex:none}
 .khg a,.khg b{font:19px "Playfair Display",serif;color:#111;text-decoration:none;white-space:nowrap}.khg span{color:#666;margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.khf{font:13px Montserrat,sans-serif;color:#555;border-top:1px solid #eee;padding:18px clamp(16px,3vw,40px);display:flex;flex-wrap:wrap;gap:8px 28px}.khf b{font:16px "Playfair Display",serif;color:#111}.khf a{color:#555}
+.khf{font:13px Montserrat,sans-serif;color:#555;border-top:1px solid #eee;padding:18px clamp(16px,3vw,40px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px 28px}.khf b{font:16px "Playfair Display",serif;color:#111}.khf a{color:#555}
 /* trang gộp (nhúng trong khung khác): bỏ đầu trang riêng */
 body.kh-nhung main>p:first-child,body.kh-nhung main>h1,body.kh-nhung .brand{display:none}
 html body .look,html body .logo{display:none}
@@ -20,3 +20,9 @@ body.kh-kp .kp .btn{min-height:44px;font-weight:400;padding:8px 16px}body.kh-kp 
 body.kh-kp .kp :is(.side,.main .bar){border-width:0 0 1px;padding:0 0 10px}body.kh-kp .kp .cat{min-height:40px}body.kh-kp .kp .cat.on{background:none;text-decoration:underline;text-underline-offset:6px}
 /* chưa có file: cất bộ lọc và thanh lưu, vẫn giữ dòng tiến độ */
 body.kh-kp.kp-trong .kp :is(.side,.main .bar,.main .grid,.foot){display:none}
+/* ảnh đồ án: máy tính là cột đứng phủ kín cả màn bên phải; điện thoại nằm dưới tool, hết chiều ngang, hiện trọn */
+.kha{margin:40px 0 0;background:#fff;position:relative}.kha img{display:block;width:100%;height:auto;max-width:none}.kha figcaption{position:absolute;left:0;bottom:0;background:#fff;color:#111;font:12px Montserrat,sans-serif;padding:7px 14px}body.kh-tat .kha{display:none}
+@media(min-width:1200px){html body.kh:not(.kh-tat):has(.kha){padding-right:30vw}.kha{position:fixed;right:0;top:0;bottom:0;width:30vw;margin:0;z-index:5}.kha img{height:100%;object-fit:cover}}
+.khg button{font:14px Montserrat,sans-serif;background:#fff;color:#111;border:1px solid #111;padding:9px 18px;min-height:0;cursor:pointer;white-space:nowrap}
+/* cân giữa trang */
+body.kh main>h1,body.kh main>h1+p,body.kh section>h1,body.kh header h1,body.kh header #ver{text-align:center}body.kh main .tabs{justify-content:center}body.kh.kh-kp .kp .drop>.kph{text-align:center}
