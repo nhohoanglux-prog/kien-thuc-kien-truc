@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.11: đổi tên thành Arch Nho Phúc, nhạc nền (nút Tắt nhạc), mục Bảng việc.
 - 2026-12-25: studio-app 0.9.10: ảnh tool mới, gọn danh sách tool.
 - 2026-12-25: studio-app 0.9.8: ảnh bìa to hơn, khung cắt đi theo nút Cập nhật.
 - 2026-12-25: studio-app 0.9.7: bỏ tool SketchUp/Photoshop khỏi app và file tải.
