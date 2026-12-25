@@ -1,12 +1,12 @@
-/* Recover File vạn năng – Nho Phúc v0.2.61 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
+/* Recover File vạn năng – Nho Phúc v0.2.62 – tạo bởi dong-goi.py, đừng sửa tay (sửa trong engine/ và web/) */
 /* Recover File vạn năng – Nho Phúc – lõi dùng chung cho web, app Windows/Mac và dòng lệnh.
    Chỉ ĐỌC dữ liệu vào; mọi hàm sửa trả về bản sao mới, không bao giờ ghi lên file gốc. */
 (function (root) {
 'use strict';
 var KP = root.KP = root.KP || {};
-KP.VERSION = '0.2.61';
+KP.VERSION = '0.2.62';
 KP.TEN = 'Recover File vạn năng – Nho Phúc';
-KP.CAPNHAT = '15:25 ngày 25/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
+KP.CAPNHAT = '17:15 ngày 25/12/2026 (giờ Việt Nam)';   // sửa cùng lúc với VERSION
 /* Tìm nhiều tên một lúc (cách nhau dấu phẩy): không kể hoa/thường, dấu tiếng Việt, gạch nối. "7950-7965" = khoảng số ảnh.
    Tên máy ảnh khi xóa bị mất chữ đầu nên từ khóa có số (DSC_7347) còn khớp theo số cuối của tên. Trả null nếu không gõ gì. */
 KP.timTen = function (q) {
@@ -1493,6 +1493,20 @@ function jpegScan(b, st, limit) {
   res.err = 'file hết trước khi thấy EOI'; return res;
 }
 KP.jpegScan = jpegScan;
+/* Phần đầu JPEG thật đi liền mạch từ FFD8 tới đoạn SOS. Dữ liệu cảm biến RAW là byte gần như ngẫu nhiên nên thỉnh thoảng có FFD8FF giả:
+   đo thử trên 40 file NEF giả lập 47 MB thì 7 file bị báo "cắt cụt" oan. */
+KP.dauJpegSach = function (b, st) {
+  var p = st + 2, coKhung = false;
+  for (var i = 0; i < 64 && p + 4 <= b.length; i++) {
+    if (b[p] !== 0xFF) return false; var m = b[p + 1];
+    if (m === 0xFF) { p++; continue; }
+    if (m === 0xDA) return coKhung;
+    if (!((m >= 0xE0 && m <= 0xEF) || m === 0xDB || m === 0xC4 || m === 0xC0 || m === 0xC1 || m === 0xC2 || m === 0xDD || m === 0xFE)) return false;
+    if (m >= 0xC0 && m <= 0xC2) coKhung = true;
+    var len = U.be16(b, p + 2); if (len < 2) return false; p += 2 + len;
+  }
+  return false;
+};
 function trimZeros(b, end) { while (end > 2 && b[end - 1] === 0) end--; return end; }
 function midZero(b, from, to, min) { var run = 0; for (var i = from; i < to; i++) { if (b[i] === 0) { if (++run >= min) return i - run + 1; } else run = 0; } return -1; }
 function analyzeJpeg(b, ctx) {
@@ -4237,7 +4251,7 @@ KP.formats.tif = {
     if (so && so.vals && bc && bc.vals) { var maxEnd = 0; so.vals.forEach(function (o, i) { var e = o + (bc.vals[i] || 0); if (e > maxEnd) maxEnd = e; }); t.maxEnd = maxEnd; if (maxEnd > b.length) { var have = 0; so.vals.forEach(function (o, i) { if (o + bc.vals[i] <= b.length) have++; }); t.stripsHave = have; ctx.add('loi', 'tif-cut', 'Dữ liệu ảnh TIFF thiếu ' + U.fmtSize(maxEnd - b.length) + ' (' + have + '/' + so.vals.length + ' dải còn đủ)', 'File bị cắt cụt.'); } else ctx.add('ok', 'tif-strips', 'Các dải dữ liệu nằm trọn trong file'); }
     else if (!so && !t.tags[324]) ctx.add('info', 'tif-ds', 'Không tìm thấy dải/ô dữ liệu thông thường (định dạng đặc biệt/RAW)');
     var pv = KP.carveJpegs(b, 8, 5); ctx.tifPv = pv;
-    if (ctx.det.id === 'raw') { var sp = 0, cutJ = 0, tries = 0; while (tries++ < 12 && (sp = U.indexOf(b, [0xFF, 0xD8, 0xFF], sp + 3)) > 0) { var jr = KP.jpegScan(b, sp); if (jr.scans && !jr.eoi && jr.w >= 100) { cutJ++; ctx.meta.rawCutJpeg = jr.w + '×' + jr.h; } } if (cutJ) ctx.add('loi', 'raw-cut', 'Ảnh JPEG nhúng bị cắt cụt giữa chừng (' + ctx.meta.rawCutJpeg + ') → file RAW bị thiếu phần cuối', 'RAW hay chứa ảnh xem trước lớn nhất ở cuối file; phần dữ liệu RAW chính (điểm ảnh thô) thường cũng nằm đây và đã mất.'); } if (pv.length && ctx.det.id === 'raw') ctx.add('ok', 'raw-pv', 'Còn ' + pv.length + ' ảnh JPEG nhúng (xem trước), lớn nhất ' + pv[0].w + '×' + pv[0].h);
+    if (ctx.det.id === 'raw') { var sp = 0, cutJ = 0, tries = 0; while (tries++ < 12 && (sp = U.indexOf(b, [0xFF, 0xD8, 0xFF], sp + 3)) > 0) { var jr = KP.jpegScan(b, sp); if (jr.scans && !jr.eoi && jr.w >= 100 && KP.dauJpegSach(b, sp)) { cutJ++; ctx.meta.rawCutJpeg = jr.w + '×' + jr.h; } } if (cutJ) ctx.add('loi', 'raw-cut', 'Ảnh JPEG nhúng bị cắt cụt giữa chừng (' + ctx.meta.rawCutJpeg + ') → file RAW bị thiếu phần cuối', 'RAW hay chứa ảnh xem trước lớn nhất ở cuối file; phần dữ liệu RAW chính (điểm ảnh thô) thường cũng nằm đây và đã mất.'); } if (pv.length && ctx.det.id === 'raw') ctx.add('ok', 'raw-pv', 'Còn ' + pv.length + ' ảnh JPEG nhúng (xem trước), lớn nhất ' + pv[0].w + '×' + pv[0].h);
     if (ctx.det.id === 'raw') { var mk = t.tags[271]; ctx.add('info', 'raw-note', 'Ảnh RAW: công cụ không giải mã điểm ảnh RAW. Nếu file RAW hỏng, ảnh xem trước JPEG nhúng thường vẫn cứu được.'); }
   },
   repair: function (b, ctx, out) {
@@ -5561,6 +5575,7 @@ KP.carve = function (b, opt) {
     if (!hit) { i++; continue; }
     var t = hit[0], len = 0, est = false, extra = null;
     if (t === 'cr3') { if (i < 4 || i - 4 < lastEnd) { i++; continue; } var csz = U.be32(b, i - 4); if (csz < 16 || csz > 64 || !/^[A-Za-z0-9 ]{4}$/.test(U.str(b, i + 4, 4))) { i++; continue; } i -= 4; var brd = U.str(b, i + 8, 4); t = brd === 'crx ' ? 'cr3' : /^(heic|heix|hevc|mif1|msf1|avif|avis)/.test(brd) ? 'heic' : brd === 'qt  ' ? 'mov' : 'mp4'; }
+    if (t === 'jpg' && !KP.dauJpegSach(b, i)) { i++; continue; } // FFD8FF ngẫu nhiên trong dữ liệu khác: không phải ảnh
     if (t === 'jpg') { var r = KP.jpegScan(b, i, Math.min(n, i + 80e6));
       if (r.scans && r.w >= 16 && r.sos) { // phân mảnh: có đầu ảnh JPEG khác nằm đúng ranh giới 512 byte ngay giữa dữ liệu ảnh này -> ảnh này bị file khác chen vào, cắt tại đó
         var endJ = r.eoi ? r.end - 2 : r.lastOk, fr = -1; for (var pj = (Math.floor(r.sos / 512) + 1) * 512; pj + 4 < endJ; pj += 512) { if (b[pj] === 0xFF && b[pj + 1] === 0xD8 && b[pj + 2] === 0xFF && (b[pj + 3] === 0xE0 || b[pj + 3] === 0xE1 || b[pj + 3] === 0xDB || b[pj + 3] === 0xEE)) { var r2 = KP.jpegScan(b, pj, Math.min(n, pj + 80e6)); if (r2.scans && r2.w >= 16) { fr = pj; break; } } }
@@ -7003,7 +7018,20 @@ KP.mountUI = function (el, opts) {
   function showProg(p, msg) { tien.classList.toggle('chay', p !== null); if (p === null) { progWrap.style.display = 'none'; return; } progWrap.style.display = 'block'; progWrap.firstChild.style.width = Math.round(p * 100) + '%'; if (msg) status.textContent = msg; }
 
   /* Sau khi phân tích xong: file hỏng có bản dự phòng nguyên vẹn trong lô (.bak, .sv$, .skb, Revit .0001…) thì đính kèm làm bản khôi phục */
+  /* File đã xóa có tên nhưng đầu file không còn: cùng tấm ảnh đó có thể đã được cắt tìm ra ở chỗ khác (tim-duoc-…).
+     Chỉ nhận khi giờ chụp lệch <= 2 giây, cỡ lệch <= 64 KB và CHỈ MỘT file khớp. */
+  function ghepTheoGioChup() {
+    var tim = st.items.filter(function (x) { return /^tim-duoc-/.test(x.name) && x.a && x.a.suckhoe === 'tot' && x.mtime && !x.daNhan; });
+    st.items.forEach(function (it) {
+      if (!it.dis || it.nguon || !it.mtime || !it.a || (it.rep || []).length || !(khongLuu(it) || it.a.suckhoe === 'hong')) return;
+      var duoi = U.extOf(it.name), ung = tim.filter(function (x) { return !x.daNhan && U.extOf(x.name) === duoi && Math.abs(x.mtime - it.mtime) <= 2000 && Math.abs(x.size - it.size) <= 65536; });
+      if (ung.length !== 1) return;
+      var src = ung[0]; src.daNhan = it.nguon = src; it.khongMo = false; it.read = src.read; it.url = src.url; it.pv = src.pv; it.score = 85;
+      it.a = Object.assign({}, src.a, { name: it.a.name, suckhoe: 'nhe', findings: [{ nivel: 'canh-bao', ma: 'tim-lai', tieuDe: 'Đã tìm lại được ảnh này ở chỗ khác trên thẻ: ' + src.name, chiTiet: 'Khớp giờ chụp và cỡ file. Hãy mở xem đúng tấm chưa.' }].concat(src.a.findings) });
+    });
+  }
   function ghepDuPhong() {
+    ghepTheoGioChup();
     var list = st.items.map(function (x) { return { name: x.name.replace(/^\[đã xóa\] /, ''), loai: x.a && x.a.loai, suckhoe: x.a && x.a.suckhoe, mtime: x.mtime, size: x.size }; });
     var map = KP.ghepBanDuPhong(list), q = Promise.resolve();
     st.items.forEach(function (it) {
@@ -7077,6 +7105,20 @@ KP.mountUI = function (el, opts) {
     }).catch(function () { });
   }
 
+  // ---- bản dựng lại phải mở được thật: thử giải mã ngay trong trình duyệt, không mở được thì bỏ, không lưu ra như ảnh bình thường ----
+  function kiemAnh(it) {
+    var anh = (it.rep || []).filter(function (o) { return /\.(jpe?g|png)$/i.test(o.name); });
+    if (!anh.length || !window.createImageBitmap) return Promise.resolve();
+    return Promise.all(anh.map(function (o) { return createImageBitmap(new Blob([o.bytes]), { resizeWidth: 32 }).then(function (bm) { bm.close(); }, function () { o.hong = true; }); })).then(function () {
+      var so = it.rep.length; it.rep = it.rep.filter(function (o) { return !o.hong; }); if (it.rep.length === so) return;
+      it.score = it.rep.length ? Math.max.apply(null, it.rep.map(function (o) { return o.tin; })) : 0;
+      if (!it.rep.length) { it.khongMo = true; st.repaired--; it.a.suckhoe = 'hong'; }
+      it.a.findings.unshift({ nivel: 'loi', ma: 'khong-mo', tieuDe: 'Bản dựng lại không mở được nên đã bỏ', chiTiet: 'Phần dữ liệu ảnh ở vị trí này không còn là ảnh đọc được.' });
+    });
+  }
+  // file không còn là ảnh/tài liệu (không nhận ra, toàn số 0, hoặc dựng lại không mở được): không lưu ra dưới tên gốc
+  function khongLuu(it) { var d = it.a && it.a.ctx && it.a.ctx.det; return it.khongMo || !!(d && (d.id === 'unknown' || d.id === 'zero') && it.a.suckhoe !== 'tot' && it.a.suckhoe !== 'nhe'); }
+
   // ---- thời gian còn lại, tính từ tốc độ đã chạy thật ----
   function conLai(ms) { var s = Math.max(1, Math.round(ms / 1000)); return s < 60 ? 'còn khoảng ' + s + ' giây' : s < 3600 ? 'còn khoảng ' + Math.ceil(s / 60) + ' phút' : 'còn khoảng ' + Math.floor(s / 3600) + ' giờ ' + Math.ceil(s % 3600 / 60) + ' phút'; }
 
@@ -7103,6 +7145,7 @@ KP.mountUI = function (el, opts) {
           it.a = a; it.cat = KP.catOf(a.loai); it.score = a.suckhoe === 'tot' ? 100 : a.suckhoe === 'nhe' ? 90 : big ? undefined : 0; // hỏng mà chưa ra được bản nào = 0%
           if ((a.suckhoe === 'hong' || a.suckhoe === 'nhe' || (a.ctx.meta.saiDuoi)) && !big) { var rep = KP.repair(b, it.name, a); it.rep = rep.map(function (o) { return { name: o.name, bytes: o.bytes, mota: o.mota, tin: o.tin }; }); it.actions = rep.actions || []; it.partial = rep.partial; it.khongVa = rep.khongVaDuoc; if (rep.length) { var best = Math.max.apply(null, rep.map(function (o) { return o.tin; })); it.score = best; st.repaired++; } }
           else it.rep = [];
+          kiemAnh(it).then(function () {
           if (it.ghiDe) { // đọc được cấu trúc không có nghĩa là còn nguyên: một phần đã bị file mới ghi lên
             var cum = /(\d+)\/(\d+)/.exec(it.ghiDe), tran = cum ? Math.min(90, Math.floor(100 * (1 - cum[1] / cum[2]))) : 60;
             a.findings.unshift({ nivel: 'canh-bao', ma: 'ghi-de', tieuDe: 'Có phần đã bị ghi đè: ' + it.ghiDe, chiTiet: 'Công cụ không giải mã hết nội dung nên không biết hỏng ở đâu. Hãy mở file ra xem.' });
@@ -7116,7 +7159,9 @@ KP.mountUI = function (el, opts) {
           var xongFile = function () { it.status = 'xong'; gioPT += Date.now() - batDau; soPT++;
             tiep(); };
           if (coAnh) thuNho(it, nho ? nho.bytes : coAnh, it.pv.mime).then(xongFile); else xongFile();
-        } catch (e) { it.status = 'loi'; it.err = String(e && e.message || e); tiep(); }
+          }).catch(hong);
+        } catch (e) { hong(e); }
+        function hong(e) { it.status = 'loi'; it.err = String(e && e.message || e); tiep(); }
         function tiep() { loiLien = 0; st.xong++; if (st.xong % 5 === 0 || st.xong <= 30) render(); else if (it.rep && it.rep.length) renderCuu(); setTimeout(next, 0); }
       }, function (e) {
         if (!it.file) return loiO(it, e, next);
@@ -7485,16 +7530,19 @@ KP.mountUI = function (el, opts) {
     if (chinh.length) { var best = chinh.slice().sort(function (x, y) { return y.tin - x.tin; })[0]; return cb([{ path: dir + ten(best), bytes: best.bytes }]); }
     if (rep.length) return cb(rep.map(function (o) { return { path: dir + tenRa(o.name), bytes: o.bytes }; })); // chỉ còn ảnh/chữ trích ra: giữ tên để không tưởng là file đầy đủ
     // chưa sửa được nhưng vẫn là dữ liệu dùng được: file tốt/lưu ý, file quá lớn chưa chấm, file vớt từ ổ (đó chính là thứ cứu được)
+    if (khongLuu(it)) return cb([]);
     if (!it.a || it.a.suckhoe === 'tot' || it.a.suckhoe === 'nhe' || it.score === undefined || (it.carved && it.a.suckhoe !== 'khong-cuu')) return it.read().then(function (b) { cb([{ path: dir + base, bytes: b }]); }, function () { cb([]); });
     cb([]); // file hỏng mà chưa cứu được gì: không chép
   }
   // done(số file bỏ qua). Hai file ra cùng đường dẫn thì thêm (2), (3)…
-  function eachChosen(fn, done) { var l = chosen(), i = 0, boQua = 0, co = {};
+  function eachChosen(fn, done) { var l = chosen(), i = 0, boQua = 0, co = {}, ten = [];
     function khacTen(f) { var k = f.path.toLowerCase(), n = 1, p = f.path; while (co[p.toLowerCase()]) { n++; p = /\.[^.\/]+$/.test(f.path) ? f.path.replace(/(\.[^.\/]+)$/, ' (' + n + ')$1') : f.path + ' (' + n + ')'; } co[p.toLowerCase()] = 1; return { path: p, bytes: f.bytes }; }
-    (function nx() { if (i >= l.length) { markRec(l); return done(boQua); } showProg(i / l.length, 'Đang chuẩn bị ' + (i + 1) + '/' + l.length + '…'); packFor(l[i++], function (fs) { if (!fs.length) boQua++; var tiep = function () { setTimeout(nx, 0); }; Promise.resolve(fn(fs.map(khacTen))).then(tiep, tiep); }); })(); } // chờ ghi xong mới đọc file kế (đỡ tốn bộ nhớ)
+    (function nx() { if (i >= l.length) { markRec(l); if (!ten.length) return done(boQua);
+      var ds = { path: '_khong-cuu-duoc.txt', bytes: U.utf8('\ufeffCác file chưa cứu được nên KHÔNG chép ra (file gốc trên thẻ/ổ không bị đụng):\r\n' + ten.join('\r\n') + '\r\n') };
+      var xong = function () { done(boQua); }; return void Promise.resolve(fn([khacTen(ds)])).then(xong, xong); } showProg(i / l.length, 'Đang chuẩn bị ' + (i + 1) + '/' + l.length + '…'); var it = l[i++]; packFor(it, function (fs) { if (!fs.length) { boQua++; ten.push(it.name); } var tiep = function () { setTimeout(nx, 0); }; Promise.resolve(fn(fs.map(khacTen))).then(tiep, tiep); }); })(); } // chờ ghi xong mới đọc file kế (đỡ tốn bộ nhớ)
   // thông báo lưu nằm riêng ở chân trang để dòng "Đang phân tích…" không đè mất
   function baoLuu(t, dang) { st.dangLuu = !!dang; st.tinLuu = t; status.textContent = t; renderFoot(); }
-  function boQuaChu(n) { return n ? ' ' + n + ' file chưa cứu được gì nên không chép.' : ''; }
+  function boQuaChu(n) { return n ? ' ' + n + ' file chưa cứu được gì nên không chép (danh sách: _khong-cuu-duoc.txt).' : ''; }
   function zipSelected() { var all = []; baoLuu('Đang đọc file để đóng gói… (việc quét tạm chờ)', true); eachChosen(function (fs) { all = all.concat(fs); }, function (bo) { showProg(null); if (!all.length) { baoLuu('Không có file nào để lưu.' + boQuaChu(bo)); return; } try { var items = all.map(function (f) { return { name: f.path, method: 0, raw: f.bytes, usize: f.bytes.length, crc: U.crc32(f.bytes) }; }); download('khoi-phuc-' + new Date().toISOString().slice(0, 10) + '.zip', KP.zip.writeZip(items)); baoLuu('Đã tạo gói zip có ' + all.length + ' file đã khôi phục.' + boQuaChu(bo)); } catch (e) { baoLuu('Gói quá lớn để nén trong bộ nhớ (' + (e && e.message || e) + '). Dùng nút Lưu vào thư mục.'); } }); }
   function saveSelected() {
     if (!window.showDirectoryPicker) { status.textContent = 'Trình duyệt này không cho chọn thư mục để ghi: dùng "Tải 1 gói .zip" hoặc mở bằng Chrome/Edge.'; return; }
@@ -7504,7 +7552,7 @@ KP.mountUI = function (el, opts) {
       return dir.getDirectoryHandle(stamp, { create: true }).then(function (root2) {
         function put(path, bytes) { var parts = path.split('/').filter(Boolean).map(function (s) { return s.replace(/[<>:"|?*\\]/g, '_'); }), fn = parts.pop(); var p = Promise.resolve(root2); parts.forEach(function (d) { p = p.then(function (h2) { return h2.getDirectoryHandle(d, { create: true }); }); }); return p.then(function (d2) { return d2.getFileHandle(fn, { create: true }).then(function (fh) { return fh.createWritable().then(function (w) { return w.write(bytes).then(function () { return w.close(); }); }); }); }); }
         var queue = Promise.resolve();
-        eachChosen(function (fs) { fs.forEach(function (f) { queue = queue.then(function () { saved++; return put(f.path, f.bytes); }); }); return queue; }, function (bo) { queue = queue.then(function () { showProg(null); baoLuu('Đã lưu ' + saved + ' file đã khôi phục vào thư mục "' + stamp + '" (file gốc không bị đụng).' + boQuaChu(bo)); }, function (e) { showProg(null); baoLuu('Lưu bị lỗi sau ' + saved + ' file: ' + e.message); }); });
+        eachChosen(function (fs) { fs.forEach(function (f) { queue = queue.then(function () { if (f.path !== '_khong-cuu-duoc.txt') saved++; return put(f.path, f.bytes); }); }); return queue; }, function (bo) { queue = queue.then(function () { showProg(null); baoLuu('Đã lưu ' + saved + ' file đã khôi phục vào thư mục "' + stamp + '" (file gốc không bị đụng).' + boQuaChu(bo)); }, function (e) { showProg(null); baoLuu('Lưu bị lỗi sau ' + saved + ' file: ' + e.message); }); });
       });
     }).catch(function (e) { if (e && e.name !== 'AbortError') baoLuu('Không lưu được: ' + e.message); });
   }

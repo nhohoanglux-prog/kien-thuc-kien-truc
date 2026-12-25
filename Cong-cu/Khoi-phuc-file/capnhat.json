@@ -1,12 +1,12 @@
 {
  "ten": "Recover File vạn năng – Nho Phúc",
- "phienBan": "0.2.61",
+ "phienBan": "0.2.62",
  "ngay": "2026-12-25",
  "files": [
   {
    "duongDan": "dist/khoiphuc.bundle.js",
-   "sha256": "a05c2d5d6c2b577e6a8aac15507878a1b4cf18951eb17129d882fb98991dc47b",
-   "bytes": 706077
+   "sha256": "c5641ab308dd3665a9a88119f472a5000b21f6f2efaa0361348c3956093f636b",
+   "bytes": 710455
   },
   {
    "duongDan": "dist/index.html",

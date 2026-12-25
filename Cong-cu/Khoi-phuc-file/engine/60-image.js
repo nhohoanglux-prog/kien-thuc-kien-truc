@@ -37,6 +37,20 @@ function jpegScan(b, st, limit) {
   res.err = 'file hết trước khi thấy EOI'; return res;
 }
 KP.jpegScan = jpegScan;
+/* Phần đầu JPEG thật đi liền mạch từ FFD8 tới đoạn SOS. Dữ liệu cảm biến RAW là byte gần như ngẫu nhiên nên thỉnh thoảng có FFD8FF giả:
+   đo thử trên 40 file NEF giả lập 47 MB thì 7 file bị báo "cắt cụt" oan. */
+KP.dauJpegSach = function (b, st) {
+  var p = st + 2, coKhung = false;
+  for (var i = 0; i < 64 && p + 4 <= b.length; i++) {
+    if (b[p] !== 0xFF) return false; var m = b[p + 1];
+    if (m === 0xFF) { p++; continue; }
+    if (m === 0xDA) return coKhung;
+    if (!((m >= 0xE0 && m <= 0xEF) || m === 0xDB || m === 0xC4 || m === 0xC0 || m === 0xC1 || m === 0xC2 || m === 0xDD || m === 0xFE)) return false;
+    if (m >= 0xC0 && m <= 0xC2) coKhung = true;
+    var len = U.be16(b, p + 2); if (len < 2) return false; p += 2 + len;
+  }
+  return false;
+};
 function trimZeros(b, end) { while (end > 2 && b[end - 1] === 0) end--; return end; }
 function midZero(b, from, to, min) { var run = 0; for (var i = from; i < to; i++) { if (b[i] === 0) { if (++run >= min) return i - run + 1; } else run = 0; } return -1; }
 function analyzeJpeg(b, ctx) {
