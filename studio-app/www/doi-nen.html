@@ -18,6 +18,11 @@ html body{margin:0;background:#fff;color:#161616;font:15px/1.5 Montserrat,"Segoe
 iframe{display:block;width:100%;max-width:980px;height:88vh;border:0;border-top:1px solid #eee;margin:0 auto}
 @media(max-width:700px){.dg{height:auto;display:grid;gap:14px;justify-items:center}.dg svg{display:none}.tram{position:static;transform:none}}
 @media(prefers-reduced-motion:reduce){.dg path{animation:none;stroke-dashoffset:0}}
+.dn .tram select,.dn .tram select::picker(select){-webkit-appearance:base-select;appearance:base-select}
+.dn .tram select{display:inline-block;min-height:0;padding:0;background:none;border:0}.dn .tram select::picker-icon{display:none}
+.dn .tram select::picker(select){border:0;background:#fff;box-shadow:0 12px 32px #0000001a;padding:6px 0;margin-top:6px;position-area:bottom;position-try-fallbacks:flip-block}
+.dn .tram select option{font:400 14px/1.5 Montserrat,"Segoe UI",sans-serif;color:#555;background:#fff;padding:5px 18px;min-height:0;justify-content:center;text-align:center}
+.dn .tram select option::checkmark{display:none}.dn .tram select option:checked{color:var(--a,#1f4fd8)}.dn .tram select option:hover,.dn .tram select option:focus-visible{color:var(--a,#1f4fd8);background:#f7f7f7}
 </style></head><body>
 <main class="dn">
 <div class="o"><input id="q" aria-label="Gõ việc cần làm" autocomplete="off"><div class="goi" id="goi"></div></div>

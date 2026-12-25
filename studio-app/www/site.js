@@ -2,6 +2,8 @@
 const DL=window.DL,$=i=>document.getElementById(i),inApp=location.hostname==='127.0.0.1';
 /* trang của tool: chạy ngay trong trình duyệt. Xem ngoài web GitHub/app (bản claude.ai) thì trỏ về web GitHub */
 const GOC=inApp||/github\.io$|pages\.dev$|^localhost$/.test(location.hostname)?'':'https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/';
+/* trên web, tool của mình mở ngay trong thẻ đang xem để nút quay lại dùng được; app và bản xem thử thì mở cửa sổ riêng */
+const CUNG=!inApp&&!GOC;
 /* TỪ ĐỒNG NGHĨA cho ô gõ (chạy tại chỗ, không AI). Viết không dấu: gõ có dấu hay không đều khớp. Mỗi dòng là một ý; thêm từ mới vào đúng dòng. */
 const DONGNGHIA=['gui|chuyen|truyen|chia se|share|send|chep|copy|dua qua|ban qua',
 'doi|chuyen|chuyen doi|convert|xuat|bien',
@@ -39,7 +41,7 @@ $('jobs').innerHTML=CAN.map((j,i)=>{const [cau,chon]=HOI[j[0]]||[j[1],['Làm ti�
 const KINDS=['Tất cả',...new Set(TOOLS.map(t=>t.g))];
 $('tn').textContent=`${TOOLS.length} mục. Bấm một dòng là mở.`;
 $('chips').innerHTML=KINDS.map((k,i)=>`<button type="button" aria-pressed="${!i}" data-k="${esc(k)}">${esc(k)}</button>`).join('');
-$('rows').innerHTML=TOOLS.map((t,i)=>{const run=inApp&&(t.app||t.jsx||t.mo),pg=inApp?'':trang(t),web=/^https:/.test(t.u||'')&&!pg;return `<article class="row" id="t${i}" data-k="${esc(t.g)}"><button class="head" type="button" aria-expanded="false"><span class="info"><b>${esc(t.t)}</b><small>${esc(t.g)}</small></span><span class="pic">${t.anh?`<img src="anh/tool/${esc(t.anh)}" alt="Màn hình ${esc(t.t)}" loading="lazy">`:`<span class="noimg">${esc(t.t)}<small>chưa có ảnh chụp</small></span>`}</span><span class="txt">${esc(t.d)}</span></button><div class="act"><p>${esc(!inApp&&t.mo==='dichsach'?'Mở ngay trên web, chọn file PDF rồi bấm Dịch. Nên dùng máy tính.':!inApp&&t.mo==='khoiphuc'?'Trên web: sửa file bị hỏng. Đọc thẳng ổ đĩa, thẻ nhớ thì cần app Windows.':!inApp&&t.mo==='chuyenthumuc'?'Mở ngay trên web, hai máy cùng mở là gửi được. Thư mục rất nặng hoặc mạng cơ quan chặn thì dùng app Windows.':t.cach||(run||web||pg?'':'Chỉ mở được trong app Windows.'))}</p>${pg?`<a class="btn" href="${esc(GOC+pg)}" target="_blank" rel="noopener">Mở</a>`:''}${run?`<button class="btn chay" type="button" data-i="${i}">Mở</button>`:''}${web?`<a class="btn${run?' line':''}" href="${esc(t.u)}" target="_blank" rel="noopener">${run?'Trang của tool':'Mở'}</a>`:''}</div></article>`}).join('');
+$('rows').innerHTML=TOOLS.map((t,i)=>{const run=inApp&&(t.app||t.jsx||t.mo),pg=inApp?'':trang(t),web=/^https:/.test(t.u||'')&&!pg;return `<article class="row" id="t${i}" data-k="${esc(t.g)}"><button class="head" type="button" aria-expanded="false"><span class="info"><b>${esc(t.t)}</b><small>${esc(t.g)}</small></span><span class="pic">${t.anh?`<img src="anh/tool/${esc(t.anh)}" alt="Màn hình ${esc(t.t)}" loading="lazy">`:`<span class="noimg">${esc(t.t)}<small>chưa có ảnh chụp</small></span>`}</span><span class="txt">${esc(t.d)}</span></button><div class="act"><p>${esc(!inApp&&t.mo==='dichsach'?'Mở ngay trên web, chọn file PDF rồi bấm Dịch. Nên dùng máy tính.':!inApp&&t.mo==='khoiphuc'?'Trên web: sửa file bị hỏng. Đọc thẳng ổ đĩa, thẻ nhớ thì cần app Windows.':!inApp&&t.mo==='chuyenthumuc'?'Mở ngay trên web, hai máy cùng mở là gửi được. Thư mục rất nặng hoặc mạng cơ quan chặn thì dùng app Windows.':t.cach||(run||web||pg?'':'Chỉ mở được trong app Windows.'))}</p>${pg?`<a class="btn" href="${esc(GOC+pg)}"${CUNG?'':' target="_blank" rel="noopener"'}>Mở</a>`:''}${run?`<button class="btn chay" type="button" data-i="${i}">Mở</button>`:''}${web?`<a class="btn${run?' line':''}" href="${esc(t.u)}" target="_blank" rel="noopener">${run?'Trang của tool':'Mở'}</a>`:''}</div></article>`}).join('');
 /* Portfolio: bấm một dòng mới tải ảnh; app/bản claude.ai thiếu ảnh thì lấy từ web */
 const PFW='https://nhohoanglux-prog.github.io/kien-thuc-kien-truc/studio-app/www/',PFL=DL.pf||[];
 window.pfLoi=i=>{if(!i.src.startsWith(PFW))i.src=PFW+'anh/pf/'+i.dataset.f};
@@ -146,11 +148,11 @@ const NHANH=new Map(LAM.map(([n,d,tr])=>[tr,[n,d]]));TOOLS.forEach(t=>{const k=k
 const DAU=[['doi-nen.html','Đổi file và nén','Nén, đổi đuôi, ghép PDF'],['gui-file.html','Gửi file sang máy khác','Thẳng giữa hai máy'],['doc-to.html','Đọc to','PDF, Word, chữ dán vào'],['khoi-phuc/index.html','Khôi phục file','Cứu file bị hỏng']];
 DAU.forEach(([k,n,d])=>NHANH.set(k,[n,d]));
 const daDung=()=>{try{const a=JSON.parse(localStorage.getItem('vua-dung'));return Array.isArray(a)?a:[]}catch{return []}};
-function ghiDung(k){if(!NHANH.has(k))return;try{localStorage.setItem('vua-dung',JSON.stringify([k,...daDung().filter(x=>x!==k)].slice(0,8)))}catch{}setTimeout(veNhanh)} /* vẽ lại sau, để liên kết đang bấm còn kịp mở */
+function ghiDung(k){if(CUNG&&k&&!/^https:/.test(k))try{sessionStorage.setItem('cho',scrollY)}catch{}if(!NHANH.has(k))return;try{localStorage.setItem('vua-dung',JSON.stringify([k,...daDung().filter(x=>x!==k)].slice(0,8)))}catch{}setTimeout(veNhanh)} /* vẽ lại sau, để liên kết đang bấm còn kịp mở */
 function veNhanh(){const cu=daDung().filter(k=>NHANH.has(k)),B=$('nhanh');B.firstElementChild.textContent=cu.length?'Vừa dùng':'Mở nhanh';
 B.lastElementChild.replaceChildren(...[...new Set([...cu,...DAU.map(x=>x[0])])].slice(0,4).map(k=>{const [n,d]=NHANH.get(k),i=inApp?TOOLS.findIndex(t=>(t.mo||t.jsx)&&khoa(t)===k):-1,e=document.createElement(i<0?'a':'button');
 e.innerHTML=`<b>${esc(n)}</b><span>${esc(d)}</span>`;
-if(i<0){e.href=/^https:/.test(k)?k:GOC+k;e.target='_blank';e.rel='noopener';e.onclick=()=>ghiDung(k)}else{e.type='button';e.onclick=()=>{show('t'+i);document.querySelector('#t'+i+' .chay').click()}}
+if(i<0){e.href=/^https:/.test(k)?k:GOC+k;if(!CUNG||/^https:/.test(k))e.target='_blank';e.rel='noopener';e.onclick=()=>ghiDung(k)}else{e.type='button';e.onclick=()=>{show('t'+i);document.querySelector('#t'+i+' .chay').click()}}
 return e}))}
 veNhanh();
 document.querySelectorAll('.row').forEach(r=>{if(moNgay(r))r.querySelector('.head').removeAttribute('aria-expanded')});
@@ -158,7 +160,7 @@ $('rows').addEventListener('click',e=>{const a=e.target.closest('.act a');if(a)g
 const f=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase(),q=document.getElementById('q'),h=document.getElementById('hits');let L=[],k=0;
 function show(id){if(/^p\d+$/.test(id)){pf.bam(+id.slice(1),0);return}const e=document.getElementById(id);if(!e)return;if(e.hidden)loc('Tất cả');if(e.classList.contains('row')&&!moNgay(e))open_(e,true);if(e.classList.contains('v'))moViec(e,true);e.scrollIntoView();e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
 /* nút mở của dòng tool: có thì bấm dòng là mở luôn (Phúc, 25.12.2026); cần app Windows thì mới sổ ra để giải thích */
-function moNgay(r){return r.querySelector('.act .chay')||[...r.querySelectorAll('.act a')].find(a=>a.target==='_blank')}
+function moNgay(r){return r.querySelector('.act .chay')||[...r.querySelectorAll('.act a')][0]}
 function open_(r,v){r.classList.toggle('open',v);if(!moNgay(r)||r.classList.contains('open'))r.querySelector('.head').setAttribute('aria-expanded',r.classList.contains('open'))}
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,muot=fn=>document.startViewTransition&&!calm?document.startViewTransition(fn):fn();
 document.querySelectorAll('.row .head').forEach(b=>b.onclick=()=>{const r=b.parentNode,m=moNgay(r);if(m){m.click();return}r.style.viewTransitionName='dong';const t=muot(()=>open_(r));const x=()=>r.style.viewTransitionName='';t&&t.finished?t.finished.finally(x):x()});
@@ -194,14 +196,14 @@ ok.onclick=async()=>{const chon=[...v.querySelectorAll('[aria-pressed=true]')].m
 const text='Việc "'+v.querySelector('.j b').textContent+'". '+(chon?'Chọn: '+chon+'. ':'')+(them?'Nhắn: '+them:'');
 if(guiDuoc){ok.disabled=true;st.textContent='Đang gửi…';try{await cm.sendToClaude({anchor:await cm.anchorFor(v),text});st.textContent='Đã gửi. Claude trả lời ngay trong bình luận của trang.';ta.value=''}catch(e){guiDuoc=false;st.textContent='Chưa gửi được. Bấm OK lần nữa để chép và mở Claude.'}ok.disabled=false;return}
 if(navigator.clipboard)navigator.clipboard.writeText(text).catch(()=>{});const o=CAN[+v.id.slice(1)][4];open_cl(o||'https://claude.ai/new?q='+encodeURIComponent(text));st.textContent=o?'Đã chép lời nhắn và mở đúng chỗ trong Claude. Dán vào ô chat.':'Đã chép lời nhắn và mở Claude. Ô trống thì dán vào.'}});
-const open_cl=u=>window.open(u,'_blank','noopener');
+const open_cl=u=>window.open(u,'_blank','noopener'),moTool=u=>CUNG?location.assign(u):open_cl(u);
 if(!calm)addEventListener('mousemove',e=>document.querySelector('.ob').style.translate=(e.clientX/innerWidth-.5)*24+'px '+(e.clientY/innerHeight-.5)*16+'px');
 const veil=v=>{document.body.classList.toggle('veil',v);q.placeholder=v?'':'Gõ tên tool, repo, việc… rồi Enter';q.value='';h.textContent='';L=[];scrollTo(0,0);if(v)q.focus()};
 document.querySelectorAll('.sign,.ob').forEach(b=>b.onclick=mo);document.querySelector('.brand').onclick=()=>veil(true);q.focus();
 function go(x){h.textContent='';q.value='';q.blur();
-if(x.trang){ghiDung(x.trang);open_cl(GOC+x.trang);return}
+if(x.trang){ghiDung(x.trang);moTool(GOC+x.trang);return}
 document.body.classList.remove('veil');q.placeholder='Gõ tên tool, repo, việc… rồi Enter';if(x.u)window.open(x.u,'_blank','noopener');show(x.id);
-if(x.g==='Tool'){const t=TOOLS[+x.id.slice(1)];if(inApp&&(t.app||t.jsx||t.mo))document.querySelector('#'+x.id+' .chay').click();else if(!inApp){if(trang(t))open_cl(GOC+trang(t));if(x.u||trang(t))ghiDung(khoa(t))}else if(x.u)ghiDung(khoa(t))}}
+if(x.g==='Tool'){const t=TOOLS[+x.id.slice(1)];if(inApp&&(t.app||t.jsx||t.mo))document.querySelector('#'+x.id+' .chay').click();else if(!inApp){if(trang(t))moTool(GOC+trang(t));if(x.u||trang(t))ghiDung(khoa(t))}else if(x.u)ghiDung(khoa(t))}}
 const sach=s=>' '+f(s).replace(/[^a-z0-9]+/g,' ').trim()+' ';
 /* câu gõ -> các ý; mỗi ý gồm từ đã gõ và mọi từ đồng nghĩa */
 function y(cau){const w=sach(cau).trim().split(' ').filter(Boolean),ra=[];for(let i=0;i<w.length;){let n=Math.min(4,w.length-i),g;for(;n>0;n--){const p=w.slice(i,i+n).join(' ');g=DONGNGHIA.filter(x=>x.includes(p));if(g.length)break}if(!n){n=1}const goc=w.slice(i,i+n).join(' ');if(g.length||!BOQUA.has(goc))ra.push([goc,...new Set(g.flat().filter(x=>x!==goc))]);i+=n}return ra.length?ra:w.map(x=>[x])}
@@ -264,3 +266,7 @@ const dong=()=>{if(!i)return;const c=i;i=null;c.remove();a.textContent=chu};
 const mo=()=>{if(i)return;const w=a.getBoundingClientRect().width;i=document.createElement('input');i.type='password';i.autocomplete='off';i.setAttribute('aria-label','Mật khẩu');i.style.width=w+'px';a.textContent='';a.append(i);i.focus();
 i.onblur=dong;i.onkeydown=async e=>{e.stopPropagation();if(e.key==='Escape'){dong();return}if(e.key!=='Enter')return;e.preventDefault();const c=i,v=c.value;c.value='';if(!v||!await doMK(v))return;dong();const u='https://claude.ai/artifact/9AMeQT3PMZPzbBjtGwjWBY';if(inApp||top!==self)window.open(u,'_blank','noopener');else location.assign(u)}};
 a.onclick=e=>{e.preventDefault();e.stopPropagation();mo()};a.onkeydown=e=>{if(e.target===a&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mo()}}});
+/* Rời đi mở tool thì nhớ chỗ đang xem, quay lại là về đúng chỗ đó, không qua màn mở đầu */
+{let y=null;try{y=sessionStorage.getItem('cho');sessionStorage.removeItem('cho')}catch{}
+if(y!==null&&!location.hash){veil(false);q.blur();const ve=()=>y==='tool'?$('rows').scrollIntoView():scrollTo(0,+y);ve();addEventListener('load',ve,{once:true})}
+addEventListener('pageshow',e=>{if(e.persisted)try{sessionStorage.removeItem('cho')}catch{}})}

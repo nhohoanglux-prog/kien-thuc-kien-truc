@@ -26,3 +26,6 @@ body.kh-kp.kp-trong .kp :is(.side,.main .bar,.main .grid,.foot){display:none}
 .khg button{font:14px Montserrat,sans-serif;background:#fff;color:#111;border:1px solid #111;padding:9px 18px;min-height:0;cursor:pointer;white-space:nowrap}
 /* cân giữa trang */
 body.kh main>h1,body.kh main>h1+p,body.kh section>h1,body.kh header h1,body.kh header #ver{text-align:center}body.kh main .tabs{justify-content:center}body.kh.kh-kp .kp .drop>.kph{text-align:center}
+/* nút quay lại */
+.khg .ql{border:0;flex:none;white-space:nowrap;padding:9px 16px 9px 0;min-height:44px;border-right:1px solid #e4e4e4}.khg .ql i{font-style:normal;display:inline-block;transition:transform .25s}.khg .ql:hover i{transform:translateX(-4px)}
+@media(max-width:600px){.khg{gap:12px}.khg span{visibility:hidden}}@media(prefers-reduced-motion:reduce){.khg .ql i{transition:none}}
