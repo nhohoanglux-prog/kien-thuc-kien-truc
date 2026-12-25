@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.24: ảnh đồ án ở màn mở đầu liền một tấm, bỏ các dải trắng cắt ngang
 - 2026-12-25: studio-app 0.9.22: bấm tool là mở luôn, bỏ Bảng màu và Dàn ảnh, Sắp trang PDF vào Đổi file và nén, repo chỉ còn cái chưa cài, giọng Đọc to mới
 - 2026-12-25: studio-app 0.9.21: căn giữa trang tool, ảnh đồ án khổ đứng phủ kín cột bên phải
 - 2026-12-25: studio-app 0.9.20: ghi rõ Dịch sách PDF chỉ chạy trong app Windows, kèm nút Tải app
