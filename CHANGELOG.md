@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.5: "Gửi file sang máy khác" chạy ngay trên web (gui-file.html).
 - 2026-12-25: studio-app 0.9.4: nút "Tải app" trên web, tải từ studio-app/tai/.
 - 2026-12-25: studio-app 0.9.3: đổi tên tool thành "Gửi file sang máy khác" (0.1.1).
 - 2026-12-25: studio-app 0.9.2: ảnh màn mở đầu dạng chữ nhật ngang.
