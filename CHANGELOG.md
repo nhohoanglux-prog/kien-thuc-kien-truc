@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-25: studio-app 0.9.26: bộ đếm lượt truy cập (tự ẩn tới khi nối D1 trên Cloudflare)
 - 2026-12-25: studio-app 0.9.25: mục PDF gom mọi công cụ PDF, lối vào ở menu, danh sách tool và ô gõ; sửa menu màn mở đầu không mở được Bảng việc
 - 2026-12-25: studio-app 0.9.24: ảnh đồ án ở màn mở đầu liền một tấm, bỏ các dải trắng cắt ngang
 - 2026-12-25: studio-app 0.9.22: bấm tool là mở luôn, bỏ Bảng màu và Dàn ảnh, Sắp trang PDF vào Đổi file và nén, repo chỉ còn cái chưa cài, giọng Đọc to mới

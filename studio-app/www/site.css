@@ -73,3 +73,4 @@ html.khoa{overflow:hidden;scrollbar-gutter:stable}
 .nhanh{margin-top:40px}.nhanh>small{margin-bottom:10px;font-size:13px}.nhanh>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}.nhanh a,.nhanh button{display:block;border-top:2px solid #e4e4e4;padding-top:10px;transition:border-color .2s}.nhanh a:hover,.nhanh button:hover{border-color:#111}.nhanh b{display:block;font:20px/1.25 "Playfair Display",serif}.nhanh span{display:block;margin-top:4px;color:#666;font-size:13px}
 @media(max-width:600px),(min-width:901px) and (max-width:1300px){.nhanh>div{grid-template-columns:1fr 1fr;gap:20px 16px}}
 .chiapp{display:block;margin-top:10px;font-weight:600}
+#luot{margin:28px 0 0;font-size:13px;color:#757575;font-variant-numeric:tabular-nums}#luot[hidden]{display:none}

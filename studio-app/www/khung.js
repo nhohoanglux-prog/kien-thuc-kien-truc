@@ -25,3 +25,5 @@ if(L.fb)c.push('<a href="'+L.fb+'" target="_blank" rel="noopener">Facebook</a>')
 if(f)b.appendChild(f);
 if(c.length>1)b.appendChild(el('footer','khf',c.join('')));
 })();
+/* đếm lượt truy cập, chỉ trên web thật: mỗi trình duyệt cách nhau 30 phút mới tính lượt mới; chưa có chỗ lưu thì im lặng */
+if(/^archnhophuc\.pages\.dev$|^localhost$/.test(location.hostname))(async()=>{try{let t=0;try{t=+localStorage.getItem('luot-luc')||0}catch{}const moi=Date.now()-t>18e5,r=await fetch('/api/luot',{method:'POST',body:moi?'1':'0'});if(!r.ok)return;const s=await r.json();try{localStorage.setItem('luot-luc',Date.now())}catch{}}catch{}})();
