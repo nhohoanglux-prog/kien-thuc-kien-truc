@@ -1,0 +1,46 @@
+# Bảng thuật ngữ kiến trúc. Sửa bằng Notepad, lưu UTF-8.
+# 2 cột: nhãn bản vẽ (cả cụm) | tiếng Việt
+plan | mặt bằng
+floor plan | mặt bằng tầng
+ground floor plan | mặt bằng tầng trệt
+first floor plan | mặt bằng tầng 1
+second floor plan | mặt bằng tầng 2
+third floor plan | mặt bằng tầng 3
+basement floor plan | mặt bằng tầng hầm
+basement plan | mặt bằng tầng hầm
+ground floor | tầng trệt
+first floor | tầng 1
+second floor | tầng 2
+third floor | tầng 3
+fourth floor | tầng 4
+basement | tầng hầm
+type floor plan | mặt bằng tầng điển hình
+standard floor plan | mặt bằng tầng điển hình
+site plan | mặt bằng tổng thể
+overall plan | mặt bằng tổng thể
+general plan | mặt bằng tổng thể
+location plan | sơ đồ vị trí
+roof plan | mặt bằng mái
+section | mặt cắt
+sections | các mặt cắt
+cross section | mặt cắt ngang
+longitudinal section | mặt cắt dọc
+elevation | mặt đứng
+elevations | các mặt đứng
+north elevation | mặt đứng hướng Bắc
+south elevation | mặt đứng hướng Nam
+east elevation | mặt đứng hướng Đông
+west elevation | mặt đứng hướng Tây
+construction details | chi tiết cấu tạo
+construction detail | chi tiết cấu tạo
+model | mô hình
+sketch | phác thảo
+# 3 cột: từ tiếng Anh trong câu | chữ Google hay dịch sai | chữ đúng
+elevation | độ cao | mặt đứng
+elevations | độ cao | mặt đứng
+plan | kế hoạch | mặt bằng
+volume | khối lượng | hình khối
+volumes | khối lượng | hình khối
+profile | hồ sơ | đường viền
+enveloping | bao bì | bao bọc
+single-family | độc thân | một gia đình

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Dịch sách PDF – Arch Nho Phúc</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:14px/1.45 Montserrat,"Segoe UI",sans-serif;color:#111;background:#fff;display:flex;flex-direction:column}
+html body.doc{overflow:hidden;padding-right:0!important;height:100vh;height:100dvh}body.doc .kha,body.doc .khf,body.doc .khg button{display:none}body.doc .khg{padding-top:8px;padding-bottom:8px}
+header.cu[hidden]{display:none}header.cu{display:flex;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#fff;border-bottom:1px solid #e3e3e6}
+header.cu>*{margin:3px 10px 3px 0}
+b.t{font-size:16px}
+header.cu button,header.cu select,header.cu a.btn,#empty button{font:inherit;color:#111;background:#fff;border:1px solid #111;padding:6px 14px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+header.cu button:hover,header.cu a.btn:hover{border-color:#8a5a2b;color:#8a5a2b}
+header.cu button.main,#empty button.main{background:#111;border-color:#111;color:#fff}
+header.cu button:disabled,header.cu a.btn.off{opacity:.35;pointer-events:none}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #0066cc;outline-offset:2px}
+select{max-width:340px}
+#state{flex:1;min-width:200px;color:#6e6e73}
+#bar{height:3px;background:#1d1d1f;width:0;transition:width .3s}
+main{flex:1;display:flex;min-height:0}
+.pane{flex:1;overflow:auto;padding:10px 6px;min-width:0}
+.pane+.pane{border-left:1px solid #d2d2d7}
+.page{position:relative;background:#fff;margin:0 auto 10px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.page img{display:block;width:100%;height:100%}
+.page span{position:absolute;left:8px;bottom:6px;font-size:11px;color:#86868b}
+.page.wait img{opacity:.25}
+.page.wait::after{content:"Chưa dịch";position:absolute;top:45%;left:0;right:0;text-align:center;color:#1d1d1f}
+#empty{margin:auto;text-align:center;max-width:440px;color:#666;padding:48px 16px}
+#empty h1{color:#111;font:400 clamp(30px,3.6vw,46px)/1.15 "Playfair Display",serif;margin-bottom:12px}
+#empty button{margin-top:16px}
+</style></head><body>
+<header class="cu" hidden>
+ <b class="t">Dịch sách</b>
+ <button id="open">Mở sách PDF…</button><input id="file" type="file" accept="application/pdf,.pdf" hidden>
+ <button id="go" class="main" disabled>Dịch toàn bộ cuốn sách</button>
+ <a id="dl" class="btn off">Tải PDF tiếng Việt</a>
+ <button id="minus" aria-label="Thu nhỏ">−</button><button id="plus" aria-label="Phóng to">+</button>
+ <span id="state" role="status"></span>
+</header>
+<div id="bar"></div>
+<main id="main"><div id="empty"><h1>Dịch sách PDF</h1><p>Bên trái là bản gốc, bên phải là bản tiếng Việt giữ nguyên bố cục. Mở là dùng, không phải tải app.</p><p>Sách không rời máy; chỉ chữ cần dịch được gửi tới Google Dịch. Cần mạng, nên dùng trên máy tính.</p><button class="main" id="open2" type="button">Mở sách PDF…</button><p id="note" role="status"></p></div></main>
+<script>
+var book=null,done={},zoom=1,L,R,busy=false,stop=false,lock=null,gen=0,w,cho={},so=0,pdf=null,urls=[];
+function $(i){return document.getElementById(i)}
+function say(t){$("state").textContent=t;var e=$("note");if(e)e.textContent=t}
+function may(){w=new Worker("dich-sach/worker.js");cho={};
+ w.onmessage=function(e){var m=e.data;if(m.bao)return say(m.bao);var c=cho[m.id];delete cho[m.id];if(!c)return;if(m.loi)c[1](new Error(m.loi));else c[0](m.ra)};
+ w.onerror=function(){Object.keys(cho).forEach(function(k){cho[k][1](new Error("Bộ xử lý bị dừng (thiếu bộ nhớ hoặc mất mạng). Tải lại trang rồi mở lại sách."))});cho={}}}
+function goi(viec,o){o=o||{};o.viec=viec;o.id=++so;return new Promise(function(ok,no){cho[o.id]=[ok,no];w.postMessage(o)})}
+function url(b,t){var u=URL.createObjectURL(new Blob([b],{type:t}));urls.push(u);return u}
+function pick(){$("file").click()}
+function khoa(v){var e=$("open2");if(e)e.disabled=v}
+$("open").onclick=pick;$("open2").onclick=pick;
+$("file").onchange=function(){var f=this.files[0];this.value="";if(f)mo(f)};
+addEventListener("dragover",function(e){e.preventDefault()});
+addEventListener("drop",function(e){e.preventDefault();var f=e.dataTransfer.files[0];if(f&&/\.pdf$/i.test(f.name))mo(f)});
+function mo(f){if(busy&&!confirm("Đang dịch dở. Mở sách khác?"))return;
+ gen++;busy=false;if(w)w.terminate();may();urls.forEach(URL.revokeObjectURL);urls=[];pdf=null;var g=gen;
+ book=null;khoa(true);$("go").disabled=true;$("dl").classList.add("off");$("bar").style.width="0";say("Đang mở "+f.name+"…");
+ goi("mo",{file:f}).then(function(b){if(g!==gen)return;book=b;book.name=f.name;khoa(false);show()})
+ .catch(function(e){if(g!==gen)return;khoa(false);say("Không mở được: "+e.message)})}
+function show(){done={};document.body.classList.add("doc");document.querySelector("header.cu").hidden=false;
+ var m=$("main");m.innerHTML="";L=document.createElement("div");R=document.createElement("div");L.className=R.className="pane";m.appendChild(L);m.appendChild(R);
+ [L,R].forEach(function(p){var vi=p===R;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&!vi)load(e.target)})},{root:p,rootMargin:"300px"});
+  book.sizes.forEach(function(s,n){var d=document.createElement("div");d.className="page"+(vi?" wait":"");d.dataset.n=n;d.style.aspectRatio=s[0]+"/"+s[1];
+   var im=document.createElement("img");im.alt=(vi?"Trang tiếng Việt ":"Trang gốc ")+(n+1);var t=document.createElement("span");t.textContent=n+1;d.appendChild(im);d.appendChild(t);p.appendChild(d);io.observe(d)});
+  p.onscroll=function(){if(lock&&lock!==p)return;lock=p;var o=p===L?R:L;o.scrollTop=p.scrollTop;o.scrollLeft=p.scrollLeft;clearTimeout(p.t);p.t=setTimeout(function(){lock=null},80)}});
+ width();nut();say(book.scan?"Sách này giống bản scan (chữ là ảnh), tool chưa dịch được.":book.pages+" trang.")}
+function load(d){if(d.seen)return;d.seen=true;var g=gen;goi("anh",{n:+d.dataset.n,vi:false}).then(function(b){if(g===gen)d.firstChild.src=url(b,"image/jpeg")}).catch(function(e){d.seen=false;say(e.message)})}
+function width(){[L,R].forEach(function(p){if(!p)return;Array.prototype.forEach.call(p.children,function(d){d.style.width=(zoom*100)+"%"})})}
+function zoomBy(k){zoom=Math.min(4,Math.max(.5,zoom*k));width()}
+$("plus").onclick=function(){zoomBy(1.25)};$("minus").onclick=function(){zoomBy(.8)};
+function current(){if(!L)return 0;var y=L.scrollTop+L.clientHeight/3,k=L.children;for(var i=0;i<k.length;i++)if(k[i].offsetTop-L.offsetTop+k[i].offsetHeight>y)return i;return 0}
+function dem(){return Object.keys(done).length}
+function nut(){$("go").disabled=!book||stop&&busy;$("go").textContent=busy?"Dừng":(dem()?(dem()<book.pages?"Dịch tiếp":"Đã dịch xong"):"Dịch toàn bộ cuốn sách");if(!busy&&book&&dem()===book.pages)$("go").disabled=true;$("dl").classList.toggle("off",!pdf)}
+async function dich(){var g=gen,loi=[];busy=true;stop=false;nut();
+ try{say("Đang đọc kiểu chữ…");
+  while(!stop&&dem()<book.pages){var n=current();while(n<book.pages&&done[n])n++;if(n>=book.pages){n=0;while(done[n])n++}
+   var r=await goi("dich",{n:n});if(g!==gen)return;done[n]=1;if(r.loi)loi.push(n+1);
+   var d=R.children[n];d.classList.remove("wait");d.firstChild.src=url(r.anh,"image/jpeg");
+   $("bar").style.width=(100*dem()/book.pages)+"%";say("Đang dịch: "+dem()+"/"+book.pages+" trang")}
+  if(dem()===book.pages){say("Đang lưu PDF…");var b=await goi("luu");if(g!==gen)return;
+   pdf=url(b,"application/pdf");$("dl").href=pdf;$("dl").download=book.name.replace(/\.pdf$/i,"")+" - tiếng Việt.pdf";
+   say("Đã dịch xong "+book.pages+" trang."+(loi.length?" Trang giữ nguyên bản gốc vì lỗi: "+loi.join(", ")+".":""))}
+  else say("Đã dừng ở "+dem()+"/"+book.pages+" trang.")
+ }catch(e){if(g!==gen)return;say(e.message)}
+ busy=false;$("bar").style.width="0";nut()}
+$("go").onclick=function(){if(!book)return;if(busy){stop=true;say("Đang dừng…");nut();return}dich()};
+addEventListener("beforeunload",function(e){if(busy){e.preventDefault();e.returnValue=""}});
+</script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><link rel="stylesheet" href="khung.css"><script src="khung-anh.js"></script><script src="khung.js"></script></body></html>
