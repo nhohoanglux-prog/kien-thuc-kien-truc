@@ -245,7 +245,9 @@ const to=()=>document.querySelector('.ob').style.setProperty('--z',(Math.min(Mat
 /* Công viên 3D ngay dưới phần đầu: nút Ẩn/Hiện được nhớ; lăn chuột vẫn cuộn trang, kéo vẫn xoay công viên. */
 (function(){
   var f=document.querySelector('#congvien iframe'), n=document.querySelector('#congvien button'), an=localStorage.getItem('congvien')==='0';
-  function ve(){ f.hidden=an; n.textContent=an?'Hiện công viên':'Ẩn công viên'; if(an)f.removeAttribute('src'); else if(!f.getAttribute('src'))f.src='cong-vien.html'; }
+  function ve(){ f.hidden=an; n.textContent=an?'Hiện công viên':'Ẩn công viên'; if(an)f.removeAttribute('src'); else if(!f.getAttribute('src')&&!document.body.classList.contains('veil'))f.src='cong-vien.html'; }
+  /* chưa mở khỏi màn vẽ thì chưa tải công viên, không thì nét vẽ bị trễ (Phúc, 26.12.2026) */
+  new MutationObserver(ve).observe(document.body,{attributes:true,attributeFilter:['class']});
   f.addEventListener('load',function(){ try{ var h=f.contentDocument.querySelector('header p'); if(h)h.textContent=h.textContent.replace('cuộn để phóng','Ctrl + cuộn để phóng'); f.contentWindow.addEventListener('wheel',function(e){ if(!e.ctrlKey)e.stopImmediatePropagation(); },{capture:true}); }catch(e){} });
   n.onclick=function(){ an=!an; localStorage.setItem('congvien',an?'0':'1'); ve(); };
   ve();

@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-26: studio-app 0.9.35: sửa nét vẽ ở màn mở đầu bị trễ (công viên 3D chỉ tải sau khi rời màn vẽ, và ngừng vẽ khi quay lại).
 - 2026-12-26: studio-app 0.9.34: bỏ kính lúp cạnh con trỏ trong Đo ảnh. Quy tắc model: chỉ dùng Sonnet.
 - 2026-12-26: studio-app 0.9.33: thêm tool Đo ảnh (đặt tỉ lệ bằng 2 điểm, khóa, đo đoạn khác).
 - 2026-12-26: studio-app 0.9.32: thêm Lưu quán ăn (lưu chỗ, bản đồ, mở Google Maps)
