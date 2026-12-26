@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-26: studio-app 0.9.34: bỏ kính lúp cạnh con trỏ trong Đo ảnh. Quy tắc model: chỉ dùng Sonnet.
 - 2026-12-26: studio-app 0.9.33: thêm tool Đo ảnh (đặt tỉ lệ bằng 2 điểm, khóa, đo đoạn khác).
 - 2026-12-26: studio-app 0.9.32: thêm Lưu quán ăn (lưu chỗ, bản đồ, mở Google Maps)
 - 2026-12-25: studio-app 0.9.31: bản tải app mới, bỏ nốt tên kho mã trong giao diện
