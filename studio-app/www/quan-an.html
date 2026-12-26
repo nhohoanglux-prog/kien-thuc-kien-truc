@@ -195,6 +195,8 @@ $('nap').onchange=function(){
 };
 ve();vua();dinhVi();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)dinhVi()});
+// Vào từ widget iPhone (?luu=1): mở sẵn ô tên
+if(/[?&]luu=1/.test(location.search)){history.replaceState(null,'',location.pathname);moForm(null);$('ten').focus()}
 })();
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><link rel="stylesheet" href="khung.css"><script src="khung-anh.js"></script><script src="khung.js"></script></body>
