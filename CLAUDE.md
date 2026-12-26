@@ -16,10 +16,10 @@
 - Phúc làm cả với Gemini: đầu phiên đọc He-thong/nhat-ky/chuyen-giao/ (3–5 file mới nhất) và git log, đối chiếu rồi tự làm tiếp; cuối đợt tạo thêm một file chuyển giao theo mẫu trong README của thư mục đó.
 - Dựng bình khối chung cư: đọc phần "QUY TẮC DỰNG BÌNH KHỐI CHUNG CƯ" cuối Do-an/Quy-hoach/chung-cu.md trước (hình = copy module có hốc, tầng tính cả trệt, tối thiểu 7 tầng, kề lệch <= 3, gờ nhô 500 mm nhưng khe hốc >= 1,0 m, gờ đỏ mỗi 5 tầng).
 
-## 🔴 CHỌN MODEL (Phúc, 14.12.2026)
-- Ưu tiên model nhẹ, ít token: việc không quá khó dùng **Haiku** (kể cả khi giao việc cho subagent); Haiku làm không được mới dùng **Sonnet**. Kết quả vẫn phải chính xác.
-- **Không dùng Opus** hoặc model nặng hơn, trừ khi Phúc cho phép.
-- AI không tự đổi được model của đoạn chat: chat đang ở model nặng thì nhắc Phúc 1 dòng để đổi.
+## 🔴 CHỌN MODEL (Phúc, 26.12.2026, thay bản 14.12)
+- **Chỉ dùng Sonnet** (kể cả khi mở luồng mới hay giao việc cho subagent). Không dùng Opus, Haiku hay model khác.
+- Ngoại lệ duy nhất: chính Phúc tự chọn hoặc yêu cầu model khác.
+- AI không tự đổi được model của đoạn chat: chat đang chạy model khác mà Phúc không chọn thì nhắc 1 dòng để đổi.
 
 ## ⛔ Làm theo ảnh ref (Phúc, 17.12.2026, BẮT BUỘC)
 Trước khi làm theo ảnh ref: phóng to ảnh, lập bảng cho từng thành phần (số lượng, ngang/dọc, kích thước và tỷ lệ, cách mỗi mép, khoảng cách giữa các cái, lớp trong/ngoài, xử lý góc). Số ước từ ảnh ghi là SUY LUẬN; không rõ thì hỏi. Làm xong đối chiếu lại từng dòng với ref.

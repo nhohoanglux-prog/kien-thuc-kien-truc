@@ -306,14 +306,6 @@ function draw(){
  }
  if(S.tpl&&at&&!drag){const g=ghost(at),a=toScr(g.a),b=toScr(g.b);ctx.globalAlpha=.75;line(a,b,ACC,3);pill(a,b,fmt(S.tpl),false,ACC);ctx.globalAlpha=1;}
  if(S.n===2)rulers();
- // kính lúp tròn cạnh con trỏ
- if(S.n!==4&&cur&&!S.tpl&&(!drag||drag.mode==='handle'||drag.mode==='maybe')&&!space){
-  let p=S.pending?endPoint(S.pending,at):at;
-  if(drag&&drag.mode==='handle')p=drag.p;
-  const R=60,x=cur.x+30+2*R>W?cur.x-30-R:cur.x+30+R,y=cur.y-30-2*R<0?cur.y+30+R:cur.y-30-R;
-  ctx.save();ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.clip();magnify(ctx,2*R,p,x-R,y-R,Math.max(5,S.view.s*2));ctx.restore();
-  ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.strokeStyle='#111';ctx.lineWidth=1;ctx.stroke();
- }
  if(S.n===4)drawLoupes();
  placePop();
 }
