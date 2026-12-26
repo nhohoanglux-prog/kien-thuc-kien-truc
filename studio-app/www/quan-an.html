@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lưu quán ăn</title>
+<meta name="apple-mobile-web-app-title" content="Quán ăn">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="stylesheet" href="leaflet.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#111;font:400 15px/1.5 Montserrat,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:24px clamp(16px,3vw,36px) 48px}
+h1{font:400 clamp(30px,3.6vw,46px)/1.15 "Playfair Display",serif;margin:0 0 20px;text-align:center}
+button,input,.btn{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0}
+button,.btn{cursor:pointer;min-height:44px}
+button:disabled{opacity:.35;cursor:default}
+input{font-size:16px;width:100%;min-height:48px;border-bottom:1px solid #111;outline:0}
+input:focus{border-bottom:2px solid #c2410c}
+:is(button,a,.btn):focus-visible,.btn:focus-within{outline:2px solid #c2410c;outline-offset:2px}
+a{color:inherit;text-decoration:none}
+#luoi{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:860px){#luoi{grid-template-columns:320px minmax(0,1fr);align-items:start}#phai{position:sticky;top:16px}}
+.mo{color:#666;font-size:13px}
+#luu{display:block;width:180px;height:180px;border-radius:50%!important;background:#111;color:#fff;font-size:19px;font-weight:500;margin:36px auto;position:relative}
+#luu::before,#luu::after{content:"";position:absolute;inset:0;border:1px solid #111;border-radius:50%;animation:ring 3.2s infinite ease-in}
+#luu::after{animation-delay:1.6s}
+@keyframes ring{from{transform:scale(1.32);opacity:0}60%{opacity:.5}to{transform:scale(1);opacity:.9}}
+#luu:active{background:#c2410c}
+#form{border:1px solid #111;padding:16px 18px;margin:18px 0}
+#form p{margin:0 0 4px}
+.chon{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}.chon button{color:#666;white-space:nowrap}.chon [aria-pressed=true]{color:#111;font-weight:600;text-decoration:underline;text-underline-offset:6px}
+.hai{display:flex;gap:10px;margin-top:12px}.hai button{flex:1;border:1px solid #111}.hai [type=submit]{background:#111;color:#fff}
+#ds{margin-top:6px}
+.q{display:flex;align-items:center;gap:8px;border-bottom:1px solid #e4e4e4}
+.q a{display:flex;flex:1;min-width:0;align-items:baseline;gap:10px;padding:13px 0;min-height:52px}
+.q b{font-weight:500;flex:1;overflow-wrap:anywhere}.q i{font-style:normal;color:#666;font-size:13px;white-space:nowrap}
+.q a:hover b{text-decoration:underline;text-underline-offset:5px}
+.q button{color:#666;font-size:13px;min-width:44px}
+#map{height:62vh;min-height:360px;border:1px solid #111;z-index:0;background:#f4f4f4}
+#map .leaflet-tile-pane{filter:grayscale(1) contrast(.95)}
+#map .leaflet-tooltip{font:500 12px Montserrat,"Segoe UI",sans-serif;border:1px solid #111;border-radius:0;box-shadow:none;padding:2px 6px}
+.cuoi{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:22px;border-top:1px solid #111;padding-top:8px}
+.cuoi button,.cuoi .btn{font-size:14px;text-decoration:underline;text-underline-offset:5px;display:inline-flex;align-items:center}
+.cuoi input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+@media(prefers-reduced-motion:reduce){#luu::before,#luu::after{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Quán ăn đã lưu</h1>
+<div id="luoi">
+<div id="trai">
+<input type="search" id="tim" aria-label="Tìm quán đã lưu" placeholder="Tìm quán đã lưu" autocomplete="off">
+<button type="button" id="luu">Lưu chỗ này</button>
+<form id="form" hidden>
+<p id="hoi">Quán tên gì?</p>
+<input id="ten" aria-label="Tên quán" placeholder="Nhập tên quán" autocomplete="off" enterkeyhint="done">
+<div class="chon" id="mon"></div>
+<p class="mo" id="vt" aria-live="polite"></p>
+<div class="hai"><button type="button" id="huy">Hủy</button><button type="submit" id="ok" disabled>Lưu chỗ</button></div>
+</form>
+<div id="ds"></div>
+<div class="chon" id="xe" aria-label="Đi bằng"></div>
+</div>
+<div id="phai">
+<div id="map" role="region" aria-label="Bản đồ các quán đã lưu"></div>
+<p class="mo" id="ghi"></p>
+</div>
+</div>
+<div class="cuoi">
+<button type="button" id="saoluu">Sao lưu danh sách</button>
+<label class="btn">Nạp bản sao lưu<input type="file" id="nap" accept=".json,application/json"></label>
+</div>
+<p class="mo">Danh sách chỉ nằm trong máy này. iPhone: bấm Chia sẻ, chọn “Thêm vào MH chính” <b>trước</b> khi lưu quán, rồi luôn mở từ biểu tượng đó (Safari và biểu tượng giữ dữ liệu riêng nhau).</p>
+</main>
+<script src="leaflet.js"></script>
+<script>
+(function(){
+var MON=['Cơm','Phở, bún','Cà phê','Ăn vặt','Khác'],XE=[['two-wheeler','Xe máy'],['driving','Ô tô'],['walking','Đi bộ']];
+var $=function(i){return document.getElementById(i)};
+function doc(k,mac){try{var v=JSON.parse(localStorage.getItem(k));return v==null?mac:v}catch(e){return mac}}
+var hong=false;
+function ghi(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){hong=true;return false}}
+function hopLe(q){return q&&typeof q.t==='string'&&q.t&&Array.isArray(q.p)&&isFinite(q.p[0])&&isFinite(q.p[1])&&Math.abs(q.p[0])<=90&&Math.abs(q.p[1])<=180}
+var P=doc('quan-an',[]);P=Array.isArray(P)?P.filter(hopLe):[];
+var xe=doc('quan-an-xe','two-wheeler'),toi=null,sai=0,sua=null,diem=null,tay=false,mon=0,loi='';
+
+function kd(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').trim()}
+function xa(a,b){var r=Math.PI/180,x=(b[0]-a[0])*r,y=(b[1]-a[1])*r*Math.cos(a[0]*r);return 6371000*Math.hypot(x,y)}
+function chu(d){return d<25?'tại đây':d<950?Math.round(d/10)*10+' m':(d/1000).toFixed(1).replace('.',',')+' km'}
+function url(q){return 'https://www.google.com/maps/dir/?api=1&destination='+q.p[0]+'%2C'+q.p[1]+'&travelmode='+xe+'&dir_action=navigate'}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function mo(a){a.target='_blank';a.rel='noopener';return a}
+
+/* ---- bản đồ ---- */
+var map=null,lop,cham,ghim;
+if(window.L){
+  map=L.map('map',{zoomControl:true}).setView([10.7769,106.7009],13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
+  lop=L.layerGroup().addTo(map);
+  map.on('click',function(e){if($('form').hidden)return;var p=e.latlng.wrap();diem=[+p.lat.toFixed(6),+p.lng.toFixed(6)];tay=true;veForm()});
+  addEventListener('resize',function(){map.invalidateSize()});
+}else $('map').textContent='Chưa tải được bản đồ.';
+function vua(){
+  if(!map)return;var ds=P.map(function(q){return q.p});if(toi)ds.push(toi);
+  if(ds.length)map.fitBounds(ds,{padding:[40,40],maxZoom:16,animate:false});
+}
+function veMap(){
+  if(!map)return;lop.clearLayers();
+  P.forEach(function(q){
+    var d=el('div');d.appendChild(el('b',null,q.t));d.appendChild(el('br'));var a=mo(el('a',null,'Chỉ đường'));a.href=url(q);d.appendChild(a);
+    L.circleMarker(q.p,{radius:7,color:'#111',weight:2,fillColor:'#111',fillOpacity:1}).bindTooltip(el('span',null,q.t),{permanent:P.length<=25,direction:'right',offset:[8,0]}).bindPopup(d).addTo(lop);
+  });
+  if(toi)L.circleMarker(toi,{radius:8,color:'#fff',weight:3,fillColor:'#c2410c',fillOpacity:1}).bindTooltip('Bạn ở đây').addTo(lop);
+  if(diem&&!$('form').hidden)L.circleMarker(diem,{radius:11,color:'#c2410c',weight:3,fill:false}).addTo(lop);
+}
+
+/* ---- danh sách ---- */
+function ve(){
+  var s=kd($('tim').value).split(/\s+/),ds=P.slice().sort(function(a,b){return toi?xa(toi,a.p)-xa(toi,b.p):b.id-a.id});
+  var loc=ds.filter(function(q){var k=kd(q.t+' '+(MON[q.m]||''));return s.every(function(w){return k.indexOf(w)>=0})});
+  var h=$('ds');h.textContent='';
+  loc.forEach(function(q){
+    var r=el('div','q'),a=mo(el('a'));a.href=url(q);a.appendChild(el('b',null,q.t));a.appendChild(el('i',null,toi?chu(xa(toi,q.p)):MON[q.m]||''));
+    var b=el('button',null,'Sửa');b.type='button';b.setAttribute('aria-label','Sửa '+q.t);b.onclick=function(){moForm(q)};
+    r.appendChild(a);r.appendChild(b);h.appendChild(r);
+  });
+  if(!loc.length)h.appendChild(el('p','mo',P.length?'Chưa lưu quán nào tên vậy.':'Chưa có quán nào. Tới quán rồi bấm “Lưu chỗ này”.'));
+  $('ghi').textContent=(hong?'Máy đang chặn lưu dữ liệu, quán sẽ mất khi đóng trang. ':'')+P.length+' quán. Bấm vào chấm để chỉ đường.';
+  veMap();
+}
+
+/* ---- định vị ---- */
+function dinhVi(xong){
+  if(!navigator.geolocation){loi='Máy này không định vị được.';if(xong)xong();return}
+  navigator.geolocation.getCurrentPosition(function(g){
+    var lan=!toi;toi=[+g.coords.latitude.toFixed(6),+g.coords.longitude.toFixed(6)];sai=Math.round(g.coords.accuracy);loi='';
+    if(xong)xong();ve();if(lan&&$('form').hidden)vua();
+  },function(e){loi=e.code===1?'Bạn chưa cho trang này dùng vị trí.':'Chưa lấy được vị trí.';if(xong)xong()},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+/* ---- lưu, sửa ---- */
+function veForm(){
+  var t=diem?(tay?'Vị trí chọn trên bản đồ.':'Vị trí hiện tại, sai số khoảng '+sai+' m.'+(sai>60?' Lệch thì bấm đúng chỗ trên bản đồ.':'')):(loi?loi+' Bấm vào bản đồ để chọn chỗ.':'Đang lấy vị trí…');
+  $('vt').textContent=t;
+  $('ok').disabled=!(diem&&$('ten').value.trim());
+  [].forEach.call($('mon').children,function(b,i){b.setAttribute('aria-pressed',i===mon)});
+  veMap();
+}
+function moForm(q){
+  sua=q||null;diem=q?q.p:null;tay=!!q;mon=q?q.m:0;loi='';
+  $('hoi').textContent=q?'Sửa quán. Bấm bản đồ nếu muốn dời vị trí.':'Quán tên gì?';
+  $('ten').value=q?q.t:'';$('huy').textContent=q?'Đóng':'Hủy';$('ok').textContent=q?'Lưu sửa':'Lưu chỗ';
+  var x=$('xoa');if(x)x.remove();
+  if(q){x=el('button',null,'Xóa quán này');x.type='button';x.id='xoa';x.className='mo';
+    x.onclick=function(){if(x.dataset.chac){P=P.filter(function(v){return v!==q});ghi('quan-an',P);dong()}else{x.dataset.chac=1;x.textContent='Bấm lần nữa để xóa hẳn'}};
+    $('form').appendChild(x)}
+  $('form').hidden=false;$('luu').hidden=true;veForm();
+  $('ten').focus();$('form').scrollIntoView({block:'nearest'});
+  if(q){if(map)map.setView(q.p,16,{animate:false})}
+  else dinhVi(function(){if($('form').hidden||sua||tay)return;if(toi&&!loi){diem=toi;if(map)map.setView(toi,17,{animate:false});
+    var cu=P.filter(function(v){return xa(v.p,toi)<25})[0];
+    if(cu){$('hoi').textContent='Chỗ này gần “'+cu.t+'”. Quán khác thì cứ nhập tên mới.'}}veForm()});
+}
+function dong(){$('form').hidden=true;$('luu').hidden=false;sua=diem=null;ve();vua()}
+$('luu').onclick=function(){moForm(null)};
+$('huy').onclick=dong;
+$('ten').oninput=veForm;
+$('form').onsubmit=function(e){
+  e.preventDefault();var t=$('ten').value.trim();if(!t||!diem)return;
+  if(sua){sua.t=t;sua.m=mon;sua.p=diem}else P.push({id:Date.now(),t:t,m:mon,p:diem});
+  ghi('quan-an',P);$('tim').value='';
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+  dong();
+};
+MON.forEach(function(t,i){var b=el('button',null,t);b.type='button';b.onclick=function(){mon=i;veForm()};$('mon').appendChild(b)});
+XE.forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.setAttribute('aria-pressed',x[0]===xe);
+  b.onclick=function(){xe=x[0];ghi('quan-an-xe',xe);[].forEach.call($('xe').children,function(c){c.setAttribute('aria-pressed',c===b)});ve()};$('xe').appendChild(b)});
+$('tim').oninput=ve;
+$('tim').onkeydown=function(e){if(e.key==='Enter'){var a=document.querySelector('#ds a');if(a)a.click()}};
+
+/* ---- sao lưu ---- */
+$('saoluu').onclick=function(){
+  var a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(P)],{type:'application/json'}));a.download='quan-an.json';document.body.appendChild(a);a.click();a.remove();
+};
+$('nap').onchange=function(){
+  var f=this.files[0],o=this;if(!f)return;var r=new FileReader();
+  r.onload=function(){
+    var ds;try{ds=JSON.parse(r.result).filter(hopLe)}catch(e){ds=[]}
+    var moi=0;ds.forEach(function(q){if(!P.some(function(v){return v.t===q.t&&xa(v.p,q.p)<5})){P.push({id:+q.id||Date.now()+moi,t:q.t,m:+q.m||0,p:[+q.p[0],+q.p[1]]});moi++}});
+    ghi('quan-an',P);ve();vua();$('ghi').textContent=ds.length?'Đã nạp thêm '+moi+' quán.':'File này không phải bản sao lưu quán.';o.value='';
+  };
+  r.readAsText(f);
+};
+ve();vua();dinhVi();
+document.addEventListener('visibilitychange',function(){if(!document.hidden)dinhVi()});
+})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><link rel="stylesheet" href="khung.css"><script src="khung-anh.js"></script><script src="khung.js"></script></body>
+</html>
