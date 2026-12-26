@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 2026-12-26: studio-app 0.9.36: màn mở đầu là tờ giấy, giữ ảnh rồi quăng ra ngoài thì còn màn trắng, chấm đen góc phải gọi ảnh lại (nháp 1 Phúc chọn).
 - 2026-12-26: web dựng lại để bật bộ đếm lượt truy cập (đã có chỗ lưu D1)
 - 2026-12-26: studio-app 0.9.35: sửa nét vẽ ở màn mở đầu bị trễ (công viên 3D chỉ tải sau khi rời màn vẽ, và ngừng vẽ khi quay lại).
 - 2026-12-26: studio-app 0.9.34: bỏ kính lúp cạnh con trỏ trong Đo ảnh. Quy tắc model: chỉ dùng Sonnet.

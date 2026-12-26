@@ -187,6 +187,20 @@ addEventListener('pointercancel',()=>truoc=null);
 addEventListener('pointermove',e=>{if(!truoc||!(e.buttons&1)||!document.body.classList.contains('veil')){truoc=null;return}const x=e.clientX,y=e.clientY;const l=Math.hypot(x-truoc[0],y-truoc[1]);if(l<4)return;NET[kieu](truoc[0],truoc[1],x,y,l,Math.floor(dai));dai+=l;truoc=[x,y]});
 addEventListener('pointerup',()=>truoc=null);
 document.querySelectorAll('.but button').forEach(b=>b.onclick=()=>{if(b.dataset.net==='xoa'){cx.clearRect(0,0,innerWidth,innerHeight);return}kieu=b.dataset.net;document.querySelectorAll('.but button').forEach(o=>o.setAttribute('aria-pressed',o===b))});
+/* màn ngoài là tờ giấy: giữ ảnh rồi quăng ra ngoài thì còn trắng tinh, chấm đen góc phải gọi lại (Phúc chọn nháp 1, 26.12.2026) */
+(function(){const ob=document.querySelector('.ob'),B=document.body,lay=document.createElement('button');lay.type='button';lay.id='lay';lay.title='Lấy ảnh lại';lay.setAttribute('aria-label','Lấy ảnh lại');document.querySelector('.hero').appendChild(lay);
+let g=null,an=null,nuot=false;const z=()=>+ob.style.getPropertyValue('--z')||1,o=(x,y,r)=>'translate('+x/z()+'px,'+y/z()+'px) rotate('+r+'deg)',nhac=()=>{g.cam=true;ob.classList.add('cam')};
+ob.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;nuot=false;if(an)an.cancel();an=null;ob.setPointerCapture(e.pointerId);g={x:e.clientX,y:e.clientY,dx:0,dy:0,cam:false,t:[[e.clientX,e.clientY,e.timeStamp]]};g.hen=setTimeout(nhac,250)});
+ob.addEventListener('pointermove',e=>{if(!g)return;g.dx=e.clientX-g.x;g.dy=e.clientY-g.y;if(!g.cam){if(Math.hypot(g.dx,g.dy)<8)return;clearTimeout(g.hen);nhac()}ob.style.transform=o(g.dx,g.dy,0);g.t.push([e.clientX,e.clientY,e.timeStamp]);if(g.t.length>5)g.t.shift()});
+const tha=e=>{if(!g)return;clearTimeout(g.hen);const {dx,dy,cam,t:[a]}=g;g=null;if(!cam)return;nuot=true;
+const ms=Math.max(1,e.timeStamp-a[2]),vx=(e.clientX-a[0])/ms,vy=(e.clientY-a[1])/ms,nh=Math.hypot(vx,vy),xa=Math.hypot(dx,dy),tu=o(dx,dy,0);ob.style.transform='';ob.offsetWidth;ob.classList.remove('cam');
+if(e.type==='pointercancel'||!xa||(nh<.5&&xa<Math.min(innerWidth,innerHeight)*.3)){an=ob.animate([{transform:tu},{transform:o(0,0,0)}],{duration:calm?1:400,easing:'cubic-bezier(.3,1.4,.5,1)'});return}
+const hx=nh>.5?vx/nh:dx/xa,hy=nh>.5?vy/nh:dy/xa,d=Math.hypot(innerWidth,innerHeight)+ob.getBoundingClientRect().width;
+an=ob.animate([{transform:tu},{transform:o(dx+hx*d,dy+hy*d,hx>0?35:-35)}],{duration:calm?1:Math.min(900,Math.max(380,d/Math.max(nh,1.6))),easing:'cubic-bezier(.3,.3,.7,1)',fill:'forwards'});B.classList.add('trang')};
+ob.addEventListener('pointerup',tha);ob.addEventListener('pointercancel',tha);
+/* vừa giữ hay kéo ảnh thì không tính là bấm mở studio */
+ob.addEventListener('click',e=>{if(nuot&&e.detail){e.stopImmediatePropagation();nuot=false}},true);
+lay.onclick=()=>{if(an)an.cancel();an=null;B.classList.remove('trang');ob.animate([{opacity:0},{opacity:1}],calm?1:450);q.focus()};})();
 document.querySelectorAll('.lpdf').forEach(a=>a.href=GOC+'pdf.html');
 document.querySelectorAll('#mn a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();veil(false);q.blur();document.querySelector(a.hash).scrollIntoView()});
 const moViec=(v,m)=>{v.classList.toggle('open',m);v.querySelector('.j').setAttribute('aria-expanded',v.classList.contains('open'))};
