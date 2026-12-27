@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 27.12.2026: Arch Nho Phúc 0.9.39: "Lưu địa điểm", hiện địa chỉ dưới mỗi tên đã lưu.
 - 27.12.2026: Arch Nho Phúc 0.9.38, sửa số điện thoại ở mục Liên hệ (web, app, gói tải).
 - 26.12.2026: Arch Nho Phúc 0.9.37, Lưu quán ăn mở sẵn ô tên khi vào từ widget.
 - 2026-12-26: studio-app 0.9.36: màn mở đầu là tờ giấy, giữ ảnh rồi quăng ra ngoài thì còn màn trắng, chấm đen góc phải gọi ảnh lại (nháp 1 Phúc chọn).

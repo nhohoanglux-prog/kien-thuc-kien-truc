@@ -142,7 +142,7 @@ const LAM=[['Mục PDF','Mọi công cụ PDF ở một chỗ','pdf.html','pdf|m
 ['Đánh số trang PDF','Số trang, chữ mờ, nhiều trang trên một tờ','doi-nen.html#doi/sap-pdf','danh so trang|so trang|chu mo|watermark|dong dau|ban nhap|nhieu trang|mot to|2 trang|4 trang'],
 ['Tỷ lệ bản vẽ','Quy đổi, đổi tỷ lệ, vừa khổ giấy','ty-le.html','ty le|ti le|scale|kho giay|quy doi|phong to|thu nho ban ve'],
 ['Đo ảnh','2 điểm, nhập số đúng, khóa tỉ lệ rồi đo','do-anh.html','do anh|thuoc do|scale anh|do kich thuoc|do khoang cach|do tren anh|do ban ve|can ty le anh|can ti le anh|do dai'],
-['Lưu quán ăn','Lưu chỗ đang đứng, mở Google Maps','quan-an.html','quan an|luu quan|quan ngon|dia diem an|an gi|ban do quan|google maps|luu vi tri|quan cafe|quan com|quan pho'],
+['Lưu địa điểm','Lưu chỗ đang đứng, mở Google Maps','quan-an.html','luu dia diem|dia diem|quan an|luu quan|quan ngon|dia diem an|an gi|ban do quan|google maps|luu vi tri|quan cafe|quan com|quan pho'],
 ['Khôi phục file hỏng','Đoán loại thật, tạo bản khôi phục','khoi-phuc/index.html','khoi phuc|file hong|file loi|recover|mat file|cuu anh|bi xoa|xoa nham|the nho']];
 /* MỞ NHANH: 4 ô dưới tiêu đề. Mỗi công cụ nhận ra bằng trang nó mở; lịch sử chỉ nằm trong máy (vua-dung). */
 const khoa=t=>t.app||trang(t)||(inApp&&(t.mo||t.jsx))||(/^https:/.test(t.u||'')?t.u:'');

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lưu quán ăn</title>
-<meta name="apple-mobile-web-app-title" content="Quán ăn">
+<title>Lưu địa điểm</title>
+<meta name="apple-mobile-web-app-title" content="Địa điểm">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="stylesheet" href="leaflet.css">
 <style>
@@ -34,7 +34,7 @@ a{color:inherit;text-decoration:none}
 #ds{margin-top:6px}
 .q{display:flex;align-items:center;gap:8px;border-bottom:1px solid #e4e4e4}
 .q a{display:flex;flex:1;min-width:0;align-items:baseline;gap:10px;padding:13px 0;min-height:52px}
-.q b{font-weight:500;flex:1;overflow-wrap:anywhere}.q i{font-style:normal;color:#666;font-size:13px;white-space:nowrap}
+.q span{flex:1;min-width:0;overflow-wrap:anywhere}.q b{font-weight:500}.q small{display:block;color:#666;font-size:13px;line-height:1.4}.q i{font-style:normal;color:#666;font-size:13px;white-space:nowrap}
 .q a:hover b{text-decoration:underline;text-underline-offset:5px}
 .q button{color:#666;font-size:13px;min-width:44px}
 #map{height:62vh;min-height:360px;border:1px solid #111;z-index:0;background:#f4f4f4}
@@ -48,14 +48,15 @@ a{color:inherit;text-decoration:none}
 </head>
 <body>
 <main>
-<h1>Quán ăn đã lưu</h1>
+<h1>Địa điểm đã lưu</h1>
 <div id="luoi">
 <div id="trai">
-<input type="search" id="tim" aria-label="Tìm quán đã lưu" placeholder="Tìm quán đã lưu" autocomplete="off">
+<input type="search" id="tim" aria-label="Tìm địa điểm đã lưu" placeholder="Tìm địa điểm đã lưu" autocomplete="off">
 <button type="button" id="luu">Lưu chỗ này</button>
 <form id="form" hidden>
-<p id="hoi">Quán tên gì?</p>
-<input id="ten" aria-label="Tên quán" placeholder="Nhập tên quán" autocomplete="off" enterkeyhint="done">
+<p id="hoi">Chỗ này tên gì?</p>
+<input id="ten" aria-label="Tên địa điểm" placeholder="Nhập tên" autocomplete="off" enterkeyhint="done">
+<input id="dc" aria-label="Địa chỉ" placeholder="Địa chỉ: số nhà, đường, phường, quận" autocomplete="off" enterkeyhint="done">
 <div class="chon" id="mon"></div>
 <p class="mo" id="vt" aria-live="polite"></p>
 <div class="hai"><button type="button" id="huy">Hủy</button><button type="submit" id="ok" disabled>Lưu chỗ</button></div>
@@ -64,7 +65,7 @@ a{color:inherit;text-decoration:none}
 <div class="chon" id="xe" aria-label="Đi bằng"></div>
 </div>
 <div id="phai">
-<div id="map" role="region" aria-label="Bản đồ các quán đã lưu"></div>
+<div id="map" role="region" aria-label="Bản đồ các địa điểm đã lưu"></div>
 <p class="mo" id="ghi"></p>
 </div>
 </div>
@@ -72,7 +73,7 @@ a{color:inherit;text-decoration:none}
 <button type="button" id="saoluu">Sao lưu danh sách</button>
 <label class="btn">Nạp bản sao lưu<input type="file" id="nap" accept=".json,application/json"></label>
 </div>
-<p class="mo">Danh sách chỉ nằm trong máy này. iPhone: bấm Chia sẻ, chọn “Thêm vào MH chính” <b>trước</b> khi lưu quán, rồi luôn mở từ biểu tượng đó (Safari và biểu tượng giữ dữ liệu riêng nhau).</p>
+<p class="mo">Danh sách chỉ nằm trong máy này. iPhone: bấm Chia sẻ, chọn “Thêm vào MH chính” <b>trước</b> khi lưu, rồi luôn mở từ biểu tượng đó (Safari và biểu tượng giữ dữ liệu riêng nhau). Địa chỉ tra từ OpenStreetMap, sai hoặc thiếu thì bấm Sửa để gõ lại.</p>
 </main>
 <script src="leaflet.js"></script>
 <script>
@@ -93,13 +94,36 @@ function url(q){return 'https://www.google.com/maps/dir/?api=1&destination='+q.p
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function mo(a){a.target='_blank';a.rel='noopener';return a}
 
+/* ---- địa chỉ (OpenStreetMap Nominatim, mỗi lượt cách nhau hơn 1 giây) ---- */
+var hang=Promise.resolve(),lanHoi=0,dcTay=false,dcCho='';
+function diaChi(p){
+  var kq=hang.then(function(){return new Promise(function(x){setTimeout(x,Math.max(0,lanHoi+1100-Date.now()))})}).then(function(){
+    lanHoi=Date.now();
+    return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=vi&lat='+p[0]+'&lon='+p[1]);
+  }).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var a=j.address||{},duong=[a.house_number,a.road||a.pedestrian].filter(Boolean).join(' ');
+    return [duong,a.suburb||a.quarter||a.village||a.town,a.city_district||a.county||a.district,a.city||a.state].filter(Boolean).join(', ');
+  });
+  hang=kq.catch(function(){});return kq;
+}
+function dienDc(){
+  if(dcTay||!diem||dcCho===String(diem))return;
+  var k=dcCho=String(diem);$('dc').value='';
+  diaChi(diem).then(function(d){if(dcCho===k&&!dcTay&&!$('form').hidden)$('dc').value=d}).catch(function(){});
+}
+function buDc(){
+  var q=P.filter(function(v){return v.dc===undefined&&!v.hoi})[0];if(!q||buDc.ban)return;
+  buDc.ban=true;Object.defineProperty(q,'hoi',{value:true,configurable:true});var p=q.p;
+  diaChi(p).then(function(d){if(q.p===p&&q.dc===undefined&&P.indexOf(q)>=0){q.dc=d;ghi('quan-an',P);ve()}}).catch(function(){}).then(function(){buDc.ban=false;buDc()});
+}
+
 /* ---- bản đồ ---- */
 var map=null,lop,cham,ghim;
 if(window.L){
   map=L.map('map',{zoomControl:true}).setView([10.7769,106.7009],13);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(map);
   lop=L.layerGroup().addTo(map);
-  map.on('click',function(e){if($('form').hidden)return;var p=e.latlng.wrap();diem=[+p.lat.toFixed(6),+p.lng.toFixed(6)];tay=true;veForm()});
+  map.on('click',function(e){if($('form').hidden)return;var p=e.latlng.wrap();diem=[+p.lat.toFixed(6),+p.lng.toFixed(6)];tay=true;dcTay=false;veForm()});
   addEventListener('resize',function(){map.invalidateSize()});
 }else $('map').textContent='Chưa tải được bản đồ.';
 function vua(){
@@ -109,7 +133,7 @@ function vua(){
 function veMap(){
   if(!map)return;lop.clearLayers();
   P.forEach(function(q){
-    var d=el('div');d.appendChild(el('b',null,q.t));d.appendChild(el('br'));var a=mo(el('a',null,'Chỉ đường'));a.href=url(q);d.appendChild(a);
+    var d=el('div');d.appendChild(el('b',null,q.t));d.appendChild(el('br'));if(q.dc){d.appendChild(el('span',null,q.dc));d.appendChild(el('br'))}var a=mo(el('a',null,'Chỉ đường'));a.href=url(q);d.appendChild(a);
     L.circleMarker(q.p,{radius:7,color:'#111',weight:2,fillColor:'#111',fillOpacity:1}).bindTooltip(el('span',null,q.t),{permanent:P.length<=25,direction:'right',offset:[8,0]}).bindPopup(d).addTo(lop);
   });
   if(toi)L.circleMarker(toi,{radius:8,color:'#fff',weight:3,fillColor:'#c2410c',fillOpacity:1}).bindTooltip('Bạn ở đây').addTo(lop);
@@ -119,15 +143,15 @@ function veMap(){
 /* ---- danh sách ---- */
 function ve(){
   var s=kd($('tim').value).split(/\s+/),ds=P.slice().sort(function(a,b){return toi?xa(toi,a.p)-xa(toi,b.p):b.id-a.id});
-  var loc=ds.filter(function(q){var k=kd(q.t+' '+(MON[q.m]||''));return s.every(function(w){return k.indexOf(w)>=0})});
+  var loc=ds.filter(function(q){var k=kd(q.t+' '+(MON[q.m]||'')+' '+(q.dc||''));return s.every(function(w){return k.indexOf(w)>=0})});
   var h=$('ds');h.textContent='';
   loc.forEach(function(q){
-    var r=el('div','q'),a=mo(el('a'));a.href=url(q);a.appendChild(el('b',null,q.t));a.appendChild(el('i',null,toi?chu(xa(toi,q.p)):MON[q.m]||''));
+    var r=el('div','q'),a=mo(el('a'));a.href=url(q);var c=el('span');c.appendChild(el('b',null,q.t));if(q.dc)c.appendChild(el('small',null,q.dc));a.appendChild(c);a.appendChild(el('i',null,toi?chu(xa(toi,q.p)):MON[q.m]||''));
     var b=el('button',null,'Sửa');b.type='button';b.setAttribute('aria-label','Sửa '+q.t);b.onclick=function(){moForm(q)};
     r.appendChild(a);r.appendChild(b);h.appendChild(r);
   });
-  if(!loc.length)h.appendChild(el('p','mo',P.length?'Chưa lưu quán nào tên vậy.':'Chưa có quán nào. Tới quán rồi bấm “Lưu chỗ này”.'));
-  $('ghi').textContent=(hong?'Máy đang chặn lưu dữ liệu, quán sẽ mất khi đóng trang. ':'')+P.length+' quán. Bấm vào chấm để chỉ đường.';
+  if(!loc.length)h.appendChild(el('p','mo',P.length?'Không thấy địa điểm nào như vậy.':'Chưa có địa điểm nào. Tới nơi rồi bấm “Lưu chỗ này”.'));
+  $('ghi').textContent=(hong?'Máy đang chặn lưu dữ liệu, dữ liệu sẽ mất khi đóng trang. ':'')+P.length+' địa điểm. Bấm vào chấm để chỉ đường.';
   veMap();
 }
 
@@ -146,14 +170,14 @@ function veForm(){
   $('vt').textContent=t;
   $('ok').disabled=!(diem&&$('ten').value.trim());
   [].forEach.call($('mon').children,function(b,i){b.setAttribute('aria-pressed',i===mon)});
-  veMap();
+  veMap();dienDc();
 }
 function moForm(q){
   sua=q||null;diem=q?q.p:null;tay=!!q;mon=q?q.m:0;loi='';
-  $('hoi').textContent=q?'Sửa quán. Bấm bản đồ nếu muốn dời vị trí.':'Quán tên gì?';
-  $('ten').value=q?q.t:'';$('huy').textContent=q?'Đóng':'Hủy';$('ok').textContent=q?'Lưu sửa':'Lưu chỗ';
+  $('hoi').textContent=q?'Sửa địa điểm. Bấm bản đồ nếu muốn dời vị trí.':'Chỗ này tên gì?';
+  $('ten').value=q?q.t:'';$('dc').value=q&&q.dc||'';dcTay=!!(q&&q.dc);dcCho='';$('huy').textContent=q?'Đóng':'Hủy';$('ok').textContent=q?'Lưu sửa':'Lưu chỗ';
   var x=$('xoa');if(x)x.remove();
-  if(q){x=el('button',null,'Xóa quán này');x.type='button';x.id='xoa';x.className='mo';
+  if(q){x=el('button',null,'Xóa địa điểm này');x.type='button';x.id='xoa';x.className='mo';
     x.onclick=function(){if(x.dataset.chac){P=P.filter(function(v){return v!==q});ghi('quan-an',P);dong()}else{x.dataset.chac=1;x.textContent='Bấm lần nữa để xóa hẳn'}};
     $('form').appendChild(x)}
   $('form').hidden=false;$('luu').hidden=true;veForm();
@@ -161,18 +185,21 @@ function moForm(q){
   if(q){if(map)map.setView(q.p,16,{animate:false})}
   else dinhVi(function(){if($('form').hidden||sua||tay)return;if(toi&&!loi){diem=toi;if(map)map.setView(toi,17,{animate:false});
     var cu=P.filter(function(v){return xa(v.p,toi)<25})[0];
-    if(cu){$('hoi').textContent='Chỗ này gần “'+cu.t+'”. Quán khác thì cứ nhập tên mới.'}}veForm()});
+    if(cu){$('hoi').textContent='Chỗ này gần “'+cu.t+'”. Chỗ khác thì cứ nhập tên mới.'}}veForm()});
 }
 function dong(){$('form').hidden=true;$('luu').hidden=false;sua=diem=null;ve();vua()}
 $('luu').onclick=function(){moForm(null)};
 $('huy').onclick=dong;
 $('ten').oninput=veForm;
+$('dc').oninput=function(){dcTay=true};
 $('form').onsubmit=function(e){
   e.preventDefault();var t=$('ten').value.trim();if(!t||!diem)return;
-  if(sua){sua.t=t;sua.m=mon;sua.p=diem}else P.push({id:Date.now(),t:t,m:mon,p:diem});
+  var dc=$('dc').value.trim()||(dcTay?'':undefined),q=sua;
+  if(q){if(q.p!==diem&&!dcTay)delete q.hoi;q.t=t;q.m=mon;q.p=diem}else P.push(q={id:Date.now(),t:t,m:mon,p:diem});
+  if(dc===undefined){delete q.dc;delete q.hoi}else q.dc=dc;
   ghi('quan-an',P);$('tim').value='';
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
-  dong();
+  dong();buDc();
 };
 MON.forEach(function(t,i){var b=el('button',null,t);b.type='button';b.onclick=function(){mon=i;veForm()};$('mon').appendChild(b)});
 XE.forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.setAttribute('aria-pressed',x[0]===xe);
@@ -188,12 +215,12 @@ $('nap').onchange=function(){
   var f=this.files[0],o=this;if(!f)return;var r=new FileReader();
   r.onload=function(){
     var ds;try{ds=JSON.parse(r.result).filter(hopLe)}catch(e){ds=[]}
-    var moi=0;ds.forEach(function(q){if(!P.some(function(v){return v.t===q.t&&xa(v.p,q.p)<5})){P.push({id:+q.id||Date.now()+moi,t:q.t,m:+q.m||0,p:[+q.p[0],+q.p[1]]});moi++}});
-    ghi('quan-an',P);ve();vua();$('ghi').textContent=ds.length?'Đã nạp thêm '+moi+' quán.':'File này không phải bản sao lưu quán.';o.value='';
+    var moi=0;ds.forEach(function(q){if(!P.some(function(v){return v.t===q.t&&xa(v.p,q.p)<5})){var n={id:+q.id||Date.now()+moi,t:q.t,m:+q.m||0,p:[+q.p[0],+q.p[1]]};if(typeof q.dc==='string')n.dc=q.dc;P.push(n);moi++}});
+    ghi('quan-an',P);ve();vua();$('ghi').textContent=ds.length?'Đã nạp thêm '+moi+' địa điểm.':'File này không phải bản sao lưu địa điểm.';o.value='';buDc();
   };
   r.readAsText(f);
 };
-ve();vua();dinhVi();
+ve();vua();dinhVi();buDc();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)dinhVi()});
 // Vào từ widget iPhone (?luu=1): mở sẵn ô tên
 if(/[?&]luu=1/.test(location.search)){history.replaceState(null,'',location.pathname);moForm(null);$('ten').focus()}
