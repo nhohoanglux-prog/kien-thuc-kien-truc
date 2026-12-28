@@ -18,6 +18,7 @@ description: Dùng ở đầu mỗi việc (trừ hỏi đáp ngắn) để ch�
 |---|---|---|
 | Tool mới, tính năng nhiều bước | `spec-kit/` | Viết đặc tả trước khi viết mã |
 | Lỗi sửa mãi chưa xong | `spec-kit/` (3 bước sửa lỗi); khó quá thì `chon-dung-skill/nguon/superpowers/systematic-debugging/` | Tìm nguyên nhân có bằng chứng rồi mới sửa; sai 3 lần thì xem lại cách làm |
+| Tìm skill mới cho một việc | `find-skills/` | Tra kho trước, chưa có mới tìm trên skills.sh |
 | Trước khi báo xong | `chon-dung-skill/nguon/superpowers/verification-before-completion/` | Mọi việc có sản phẩm |
 | Làm theo ảnh ref | `lam-theo-ref/` | Đếm, đo trước khi làm |
 | Tool Photoshop | `bo-tool-photoshop/` + CLAUDE.md kho BoToolPhotoshop | |
