@@ -42,7 +42,8 @@ a{color:inherit;text-decoration:none}
 #map .leaflet-tooltip{font:500 12px Montserrat,"Segoe UI",sans-serif;border:1px solid #111;border-radius:0;box-shadow:none;padding:2px 6px}
 .cuoi{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:22px;border-top:1px solid #111;padding-top:8px}
 .cuoi button,.cuoi .btn{font-size:14px;text-decoration:underline;text-underline-offset:5px;display:inline-flex;align-items:center}
-.cuoi input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.cuoi input[type=file]{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+#db{border:1px solid #111;padding:14px 18px;margin-top:14px}#db p{margin:0 0 6px}#db code{font:500 18px/1.6 ui-monospace,Menlo,monospace;letter-spacing:1px;overflow-wrap:anywhere}#db .hai button{font-size:14px}
 @media(prefers-reduced-motion:reduce){#luu::before,#luu::after{animation:none}}
 </style>
 </head>
@@ -72,8 +73,22 @@ a{color:inherit;text-decoration:none}
 <div class="cuoi">
 <button type="button" id="saoluu">Sao lưu danh sách</button>
 <label class="btn">Nạp bản sao lưu<input type="file" id="nap" accept=".json,application/json"></label>
+<button type="button" id="nutdb" aria-expanded="false">Đồng bộ máy khác</button>
 </div>
-<p class="mo">Danh sách chỉ nằm trong máy này. iPhone: bấm Chia sẻ, chọn “Thêm vào MH chính” <b>trước</b> khi lưu, rồi luôn mở từ biểu tượng đó (Safari và biểu tượng giữ dữ liệu riêng nhau). Địa chỉ tra từ OpenStreetMap, sai hoặc thiếu thì bấm Sửa để gõ lại.</p>
+<div id="db" hidden>
+<div id="dbchua">
+<p>Tạo mã ở máy đang có danh sách, rồi nhập mã đó ở máy kia. Ai có mã đều xem và sửa được danh sách, nên chỉ giữ cho mình.</p>
+<input id="dbnhap" aria-label="Mã đồng bộ" placeholder="Nhập mã từ máy kia" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div class="hai"><button type="button" id="dbtao">Tạo mã mới</button><button type="button" id="dbnoi">Kết nối</button></div>
+</div>
+<div id="dbco" hidden>
+<p>Mã đồng bộ của bạn</p>
+<code id="dbma"></code>
+<div class="hai"><button type="button" id="dbchep">Chép link ghép máy</button><button type="button" id="dbngat">Ngắt máy này</button></div>
+</div>
+<p class="mo" id="dbtt" aria-live="polite"></p>
+</div>
+<p class="mo"><span id="noio">Danh sách chỉ nằm trong máy này.</span> iPhone: bấm Chia sẻ, chọn “Thêm vào MH chính” <b>trước</b> khi lưu, rồi luôn mở từ biểu tượng đó (Safari và biểu tượng giữ dữ liệu riêng nhau). Địa chỉ tra từ OpenStreetMap, sai hoặc thiếu thì bấm Sửa để gõ lại.</p>
 </main>
 <script src="leaflet.js"></script>
 <script>
@@ -178,7 +193,7 @@ function moForm(q){
   $('ten').value=q?q.t:'';$('dc').value=q&&q.dc||'';dcTay=!!(q&&q.dc);dcCho='';$('huy').textContent=q?'Đóng':'Hủy';$('ok').textContent=q?'Lưu sửa':'Lưu chỗ';
   var x=$('xoa');if(x)x.remove();
   if(q){x=el('button',null,'Xóa địa điểm này');x.type='button';x.id='xoa';x.className='mo';
-    x.onclick=function(){if(x.dataset.chac){P=P.filter(function(v){return v!==q});ghi('quan-an',P);dong()}else{x.dataset.chac=1;x.textContent='Bấm lần nữa để xóa hẳn'}};
+    x.onclick=function(){if(x.dataset.chac){P=P.filter(function(v){return v!==q});ghi('quan-an',P);ghi('quan-an-xoa',daXoa().concat({id:q.id,x:1,s:Date.now()}));dong()}else{x.dataset.chac=1;x.textContent='Bấm lần nữa để xóa hẳn'}};
     $('form').appendChild(x)}
   $('form').hidden=false;$('luu').hidden=true;veForm();
   $('ten').focus();$('form').scrollIntoView({block:'nearest'});
@@ -187,7 +202,7 @@ function moForm(q){
     var cu=P.filter(function(v){return xa(v.p,toi)<25})[0];
     if(cu){$('hoi').textContent='Chỗ này gần “'+cu.t+'”. Chỗ khác thì cứ nhập tên mới.'}}veForm()});
 }
-function dong(){$('form').hidden=true;$('luu').hidden=false;sua=diem=null;ve();vua()}
+function dong(){$('form').hidden=true;$('luu').hidden=false;sua=diem=null;ve();vua();dongBo()}
 $('luu').onclick=function(){moForm(null)};
 $('huy').onclick=dong;
 $('ten').oninput=veForm;
@@ -195,7 +210,7 @@ $('dc').oninput=function(){dcTay=true};
 $('form').onsubmit=function(e){
   e.preventDefault();var t=$('ten').value.trim();if(!t||!diem)return;
   var dc=$('dc').value.trim()||(dcTay?'':undefined),q=sua;
-  if(q){if(q.p!==diem&&!dcTay)delete q.hoi;q.t=t;q.m=mon;q.p=diem}else P.push(q={id:Date.now(),t:t,m:mon,p:diem});
+  if(q){if(q.p!==diem&&!dcTay)delete q.hoi;q.t=t;q.m=mon;q.p=diem;q.s=Date.now()}else P.push(q={id:Date.now(),t:t,m:mon,p:diem});
   if(dc===undefined){delete q.dc;delete q.hoi}else q.dc=dc;
   ghi('quan-an',P);$('tim').value='';
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
@@ -215,12 +230,73 @@ $('nap').onchange=function(){
   var f=this.files[0],o=this;if(!f)return;var r=new FileReader();
   r.onload=function(){
     var ds;try{ds=JSON.parse(r.result).filter(hopLe)}catch(e){ds=[]}
-    var moi=0;ds.forEach(function(q){if(!P.some(function(v){return v.t===q.t&&xa(v.p,q.p)<5})){var n={id:+q.id||Date.now()+moi,t:q.t,m:+q.m||0,p:[+q.p[0],+q.p[1]]};if(typeof q.dc==='string')n.dc=q.dc;P.push(n);moi++}});
-    ghi('quan-an',P);ve();vua();$('ghi').textContent=ds.length?'Đã nạp thêm '+moi+' địa điểm.':'File này không phải bản sao lưu địa điểm.';o.value='';buDc();
+    var moi=0;ds.forEach(function(q){if(!P.some(function(v){return v.t===q.t&&xa(v.p,q.p)<5})){var n={id:+q.id||Date.now()+moi,t:q.t,m:+q.m||0,p:[+q.p[0],+q.p[1]]};if(typeof q.dc==='string')n.dc=q.dc;n.s=Date.now();P.push(n);moi++}});
+    ghi('quan-an',P);ve();vua();$('ghi').textContent=ds.length?'Đã nạp thêm '+moi+' địa điểm.':'File này không phải bản sao lưu địa điểm.';o.value='';buDc();dongBo();
   };
   r.readAsText(f);
 };
-ve();vua();dinhVi();buDc();
+/* ---- đồng bộ giữa các máy: ai sửa sau thì thắng, xóa để lại dấu {id,x,s} ---- */
+var API=(location.hostname==='archnhophuc.pages.dev'?'':'https://archnhophuc.pages.dev')+'/api/dia-diem';
+var ma=doc('quan-an-ma',''),dbDang=false,dbNua=false;
+function daXoa(){var d=doc('quan-an-xoa',[]);return Array.isArray(d)?d:[]}
+function gop(a,b){
+  var m={};a.concat(b).forEach(function(q){
+    var c=m[q.id],s=q.s||q.id,cs=c&&(c.s||c.id);
+    if(!c||s>cs||(s===cs&&!c.x&&(q.x||(c.dc===undefined&&q.dc!==undefined))))m[q.id]=q;
+  });return Object.keys(m).map(function(k){return m[k]});
+}
+function nhan(ds){
+  var truoc=JSON.stringify(P),cu={};P.forEach(function(q){cu[q.id]=q});
+  var all=gop(P.concat(daXoa()),ds);
+  P=all.filter(function(q){return !q.x&&hopLe(q)}).map(function(q){var o=cu[q.id];if(!o||o===q)return q;if(q.dc===undefined)delete o.dc;return Object.assign(o,q)});
+  P.sort(function(a,b){return a.id-b.id});
+  ghi('quan-an',P);ghi('quan-an-xoa',all.filter(function(q){return q.x}));
+  if(JSON.stringify(P)!==truoc){var moi=!Object.keys(cu).length;ve();if(moi)vua();buDc()}
+}
+function tt(x){$('dbtt').textContent=x}
+function dongBo(){
+  if(!ma||!$('form').hidden)return;if(dbDang){dbNua=true;return}
+  dbDang=true;var m=ma;tt('Đang đồng bộ…');
+  var c=window.AbortController?new AbortController():null,h=setTimeout(function(){if(c)c.abort()},10000);
+  fetch(API,{method:'POST',body:JSON.stringify({ma:m,ds:P.concat(daXoa())}),signal:c?c.signal:undefined})
+    .then(function(r){if(!r.ok)throw new Error('lỗi '+r.status);return r.json()})
+    .then(function(j){if(m!==ma)return;if(!$('form').hidden){tt('');return}nhan(j.ds);var d=new Date();tt('Đã đồng bộ lúc '+d.getHours()+':'+('0'+d.getMinutes()).slice(-2)+'.')})
+    .catch(function(e){if(m===ma)tt('Chưa đồng bộ được ('+(/^lỗi/.test(e.message)?e.message:'không kết nối được')+'). Danh sách vẫn còn trong máy, sẽ thử lại.')})
+    .then(function(){clearTimeout(h);dbDang=false;if(dbNua){dbNua=false;dongBo()}});
+}
+function dep(m){return m.match(/.{4}/g).join('-')}
+function veDb(){
+  $('dbchua').hidden=!!ma;$('dbco').hidden=!ma;$('dbma').textContent=ma?dep(ma):'';
+  $('noio').textContent=ma?'Danh sách đang đồng bộ giữa các máy cùng mã.':'Danh sách chỉ nằm trong máy này.';
+}
+function noi(chuoi){
+  var m=String(chuoi).toLowerCase().split('dongbo=').pop().replace(/[^a-z0-9]/g,'');
+  if(!/^[a-z2-9]{16}$/.test(m)){tt('Mã chưa đúng. Mã gồm 16 chữ và số.');return false}
+  ma=m;ghi('quan-an-ma',ma);$('dbnhap').value='';veDb();dongBo();return true;
+}
+function moDb(mo){$('db').hidden=!mo;$('nutdb').setAttribute('aria-expanded',!!mo)}
+$('nutdb').onclick=function(){moDb($('db').hidden);if(!$('db').hidden)$('db').scrollIntoView({block:'nearest'})};
+$('dbtao').onclick=function(){
+  var c='abcdefghijkmnpqrstuvwxyz23456789',m='';
+  crypto.getRandomValues(new Uint8Array(16)).forEach(function(b){m+=c[b%32]});noi(m);
+};
+$('dbnoi').onclick=function(){noi($('dbnhap').value)};
+$('dbchep').onclick=function(){
+  var l='https://archnhophuc.pages.dev/quan-an#dongbo='+ma;
+  var tay=function(){prompt('Chép link này sang máy kia:',l)};
+  if(navigator.clipboard)navigator.clipboard.writeText(l).then(function(){tt('Đã chép. Gửi link cho chính bạn rồi mở ở máy kia.')},tay);else tay();
+};
+$('dbngat').onclick=function(){if(!confirm('Ngừng đồng bộ máy này? Danh sách trong máy vẫn còn.'))return;ma='';ghi('quan-an-ma','');veDb();tt('')};
+function tuLink(){
+  var h=location.hash.match(/^#dongbo=([a-z0-9-]+)$/i);if(!h)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(confirm('Ghép máy này vào danh sách đồng bộ trong link? Chỉ đồng ý nếu link do chính bạn gửi.')){moDb(true);noi(h[1])}
+}
+addEventListener('hashchange',tuLink);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)dongBo()});
+setInterval(function(){if(!document.hidden)dongBo()},60000);
+
+ve();vua();dinhVi();buDc();veDb();tuLink();dongBo();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)dinhVi()});
 // Vào từ widget iPhone (?luu=1): mở sẵn ô tên
 if(/[?&]luu=1/.test(location.search)){history.replaceState(null,'',location.pathname);moForm(null);$('ten').focus()}
