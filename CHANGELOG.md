@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 01.01.2027: Studio AI 0.9.41: Nén file có ô "Nén sát mức MB" (bật sẵn), file ra gần sát giới hạn. Chưa thử trên điện thoại.
 - 31.12.2026: Arch Nho Phúc 0.9.40: "Lưu địa điểm" đồng bộ giữa điện thoại và máy tính bằng mã riêng (functions/api/dia-diem.js, D1).
 - 27.12.2026: Arch Nho Phúc 0.9.39: "Lưu địa điểm", hiện địa chỉ dưới mỗi tên đã lưu.
 - 27.12.2026: Arch Nho Phúc 0.9.38, sửa số điện thoại ở mục Liên hệ (web, app, gói tải).
