@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Điền form – Arch Nho Phúc</title><link rel="icon" type="image/png" href="icon.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400&family=Montserrat:wght@400;600&display=swap"><style>*{box-sizing:border-box;margin:0;padding:0}body{font:15px/1.6 Montserrat,system-ui,sans-serif;color:#111;background:#fff}
+header{display:flex;justify-content:space-between;padding:18px clamp(16px,4vw,56px);font-size:14px}header a{color:#111;text-decoration:none;font-weight:600}
+main{max-width:720px;margin:0 auto;padding:8px clamp(16px,4vw,56px) 80px}h1{font:400 clamp(38px,9vw,64px)/1.2 "Playfair Display",Georgia,serif;margin-bottom:22px}
+p{margin:18px 0 8px}small{color:#777;font-size:13px;display:block}textarea{width:100%;height:230px;border:1px solid #111;padding:12px;font:13px/1.6 Montserrat,system-ui,sans-serif}
+#nut{display:inline-block;background:#111;color:#fff;padding:14px 30px;text-decoration:none;font-weight:600;cursor:grab}#bao{color:#777;margin-left:12px}</style></head><body>
+<header><a href="index.html">Arch Nho Phúc</a><a href="index.html">← Về trang chính</a></header>
+<main><h1>Điền form</h1>
+<p><b>1.</b> Dán bộ câu trả lời, mỗi dòng: <i>vài chữ trong câu hỏi</i> = <i>câu trả lời</i></p>
+<textarea id="t" spellcheck="false" placeholder="tên đầy đủ = Nguyễn Văn A&#10;Quốc gia = Vietnam"></textarea>
+<small>Chỉ lưu trong trình duyệt của máy này, không gửi đi đâu.</small>
+<p><b>2.</b> Bấm Ctrl+Shift+B, rồi giữ chuột kéo nút này lên thanh dấu trang.</p>
+<a id="nut" href="#">Điền form</a><span id="bao"></span>
+<p><b>3.</b> Mở trang có form, bấm nút trên thanh dấu trang, rồi bấm <b>Điền tất cả</b>.</p>
+<small>Đổi câu trả lời thì xoá nút cũ và kéo lại, hoặc dán ngay trong khung. Không tự bấm Gửi, không tick ô điều khoản, không đè ô đã có chữ.</small>
+</main>
+<script type="text/plain" id="may">
+(()=>{
+if(document.querySelector('input[type=password]')){alert('Trang có ô mật khẩu, tool không chạy ở đây.');return}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const set=(el,v)=>{const p=el.tagName=='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+el.focus();Object.getOwnPropertyDescriptor(p,'value').set.call(el,v);el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.blur()};
+const label=o=>[o.getAttribute('data-value'),o.getAttribute('data-answer-value'),o.getAttribute('aria-label'),o.closest('label')&&o.closest('label').textContent].filter(Boolean).map(s=>s.trim());
+
+if(window.__DF){window.__DF.show();return}
+const key=t=>t.replace(/\s+/g,' ').trim().toLowerCase();
+const toSets=t=>t.split('\n').map(l=>l.match(/^([^=]+)=(.+)$/)).filter(Boolean).map(m=>[m[1].trim(),m[1].trim(),m[2].trim()]);
+let sets=toSets("__SET__");
+const items=()=>[...document.querySelectorAll('[role=listitem]')].filter(i=>i.querySelector('[role=heading]'));
+const lab=e=>[...(e.labels||[])].map(l=>l.textContent).concat(e.getAttribute('aria-label'),e.placeholder,e.name).filter(Boolean).join(' ');
+const CAM=/điều khoản|đồng ý|cam kết|terms|consent|i agree|i have read/i;
+const find=k=>{const re={test:s=>key(s).includes(key(k))};const g=items().find(i=>re.test(i.querySelector('[role=heading]').textContent));if(g)return g;
+ const e=[...document.querySelectorAll('input:not([type=hidden]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]),textarea')].find(e=>!e.closest('#df-box,[role=listitem]')&&re.test(lab(e)));
+ return e?{querySelector:s=>s.startsWith('input')?e:null,querySelectorAll:()=>[]}:null};
+async function one([name,k,val]){
+ const it=find(k);if(!it)return 'miss';
+ const opts=[...it.querySelectorAll('[role=radio],[role=checkbox]')];
+ if(it.textContent&&CAM.test(it.querySelector('[role=heading]')?.textContent+' '+opts.map(o=>label(o).join(' ')).join(' ')))return 'miss';
+ const text=it.querySelector('input[type=text],input[type=email],input[type=url],input:not([type]),textarea');
+ const v=key(val),hit=x=>label(x).some(s=>key(s)==v);
+ const box=it.querySelector('[role=listbox]');
+ if(box){const sel=box.querySelector('[role=option][aria-selected=true]');
+  if(sel&&sel.getAttribute('data-value'))return 'kept';
+  box.click();await wait(600);
+  const o=[...document.querySelectorAll('[role=option]')].find(x=>key(x.getAttribute('data-value')||'')==v&&x.offsetParent);
+  if(!o){box.click();return 'miss'}o.click();await wait(400);return 'done'}
+ if(opts.length){
+  if(opts.some(o=>o.getAttribute('aria-checked')=='true'))return 'kept';
+  let o=opts.find(hit)||opts.find(x=>label(x).some(s=>key(s).startsWith(v))),other=false;
+  if(!o&&text){o=opts.find(x=>label(x).some(s=>/__other_option__|^(mục khác|khác|other)/i.test(s)));other=!!o}
+  if(!o)return 'miss';o.click();await wait(150);if(other)set(text,val);return 'done'}
+ if(!text)return 'miss';
+ if(text.value.trim())return 'kept';
+ set(text,val);return 'done'}
+let W=window;
+const el=(t,css,txt,p)=>{const e=document.createElement(t);e.style.cssText=css;if(txt)e.textContent=txt;if(p)p.appendChild(e);return e};
+const box=el('div','position:fixed;z-index:2147483647;right:16px;top:16px;width:290px;max-height:88vh;display:flex;flex-direction:column;background:#fff;color:#111;border:1px solid #111;box-shadow:0 8px 28px #0004;font:13px/1.4 Arial,sans-serif',0,document.body);box.id='df-box';
+const btn='background:#fff;border:0;cursor:pointer;font:13px Arial;color:#111;padding:2px 6px';
+const head=el('div','display:flex;align-items:center;padding:10px 10px 6px;cursor:move;border-bottom:1px solid #111',0,box);
+el('span','flex:1;font:bold 18px "Playfair Display",Georgia,serif','Điền form',head);
+const pin=el('button',btn,'📌 Nổi',head),cls=el('button',btn+';font-size:18px','×',head);
+const list=el('div','overflow:auto;flex:1;min-height:60px',0,box);
+const note=el('div','padding:6px 10px;color:#555',"Bấm một dòng để điền riêng ô đó.",box);
+const all=el('button','margin:0 10px 6px;padding:11px;background:#111;color:#fff;border:0;cursor:pointer;font:bold 14px Arial','Điền tất cả',box);
+const more=el('button',btn+';margin:0 10px 8px;text-decoration:underline','Dán bộ trả lời khác',box);
+let rows=[];
+const mark=(i,r)=>{const m=rows[i];m.mk.textContent={done:'✓ đã điền',kept:'• có sẵn',miss:'✗ tự làm'}[r];m.row.style.opacity=r=='miss'?1:.5};
+function draw(){list.textContent='';rows=sets.map((d,i)=>{const row=el('div','padding:6px 10px;border-bottom:1px solid #eee;cursor:pointer',0,list);
+ const top=el('div','display:flex',0,row);el('b','flex:1',d[0],top);const mk=el('span','color:#555',' ',top);
+ el('div','color:#666;white-space:nowrap;overflow:hidden;text-overflow:ellipsis',d[2],row);
+ row.onclick=async()=>{const r=await one(d);mark(i,r);if(r=='miss'){try{await W.navigator.clipboard.writeText(d[2]);note.textContent='Không thấy ô. Đã chép, bạn bấm vào ô rồi Ctrl+V.'}catch(e){}}};
+ return{row,mk}})}
+let busy=false;
+all.onclick=async()=>{if(busy)return;busy=true;const c={done:0,kept:0,miss:0};
+ for(let i=0;i<sets.length;i++){const r=await one(sets[i]);c[r]++;mark(i,r)}
+ busy=false;note.textContent=`Điền ${c.done}, có sẵn ${c.kept}, còn ${c.miss}. Điều khoản, tần suất và nút Gửi bạn tự làm.`;window.__KQ=note.textContent};
+let area;
+more.onclick=()=>{if(!area){area=el('textarea','margin:0 10px 6px;height:110px;font:12px Arial;flex:none');area.placeholder='Mỗi dòng: từ trong câu hỏi = câu trả lời';box.insertBefore(area,all);more.textContent='Dùng bộ vừa dán';return}
+ const n=toSets(area.value);
+ if(n.length){sets=n;draw()}area.remove();area=null;more.textContent='Dán bộ trả lời khác'};
+let pw;
+pin.onclick=async()=>{if(!window.documentPictureInPicture){note.textContent='Chrome này chưa hỗ trợ cửa sổ nổi. Kéo khung đi chỗ khác được.';return}
+ if(pw){pw.close();return}
+ try{pw=await documentPictureInPicture.requestWindow({width:300,height:520})}catch(e){note.textContent='Không mở được cửa sổ nổi.';return}
+ W=pw;Object.assign(box.style,{position:'static',width:'100%',height:'100vh',maxHeight:'100vh',boxSizing:'border-box'});pw.document.body.style.margin=0;pw.document.body.appendChild(box);pin.textContent='Thu vào';
+ pw.addEventListener('pagehide',()=>{pw=null;W=window;Object.assign(box.style,{position:'fixed',width:'290px',height:'auto',maxHeight:'88vh'});document.body.appendChild(box);pin.textContent='📌 Nổi'})};
+cls.onclick=()=>{if(pw)pw.close();box.style.display='none'};
+head.onmousedown=e=>{if(pw||e.target.tagName=='BUTTON')return;const r=box.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+ const mv=v=>Object.assign(box.style,{left:v.clientX-dx+'px',top:v.clientY-dy+'px',right:'auto'}),up=()=>{removeEventListener('mousemove',mv);removeEventListener('mouseup',up)};
+ addEventListener('mousemove',mv);addEventListener('mouseup',up)};
+draw();if(!sets.length)more.click();window.__DF={show:()=>box.style.display='flex'};
+})()
+</script>
+<script>
+const t=document.getElementById('t'),a=document.getElementById('nut'),bao=document.getElementById('bao'),M=document.getElementById('may').textContent;
+const lam=()=>{try{localStorage.setItem('dien-form',t.value)}catch(e){}
+ a.href='javascript:'+encodeURIComponent(M.replace('"__SET__"',()=>JSON.stringify(t.value)));
+ const n=t.value.split('\n').filter(l=>/^[^=]+=.+$/.test(l)).length;bao.textContent=n?n+' câu trả lời đã nằm trong nút':'Nút đang trống, dán sau trong khung cũng được'};
+try{t.value=localStorage.getItem('dien-form')||''}catch(e){}
+t.oninput=lam;lam();
+a.onclick=e=>{e.preventDefault();bao.textContent='Đừng bấm ở đây. Giữ chuột và kéo nút lên thanh dấu trang.'};
+</script></body></html>
