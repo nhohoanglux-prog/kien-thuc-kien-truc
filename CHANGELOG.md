@@ -137,6 +137,9 @@
 - 2026-12-10: AGENTS.md, GEMINI.md, thư mục chuyển giao giữa các AI (He-thong/nhat-ky/chuyen-giao/), prompt-gemini.md.
 - 2026-12-12: Bộ tool tổng và tool web Đổi SKP/SKB sang DAE.
 - 2026-12-13: Thêm Xưởng File (bộ tool nén, đổi file) vào bộ tool tổng.
+## 2027-01-02
+- 0.9.43: trang Tải bộ tool (Photoshop, SketchUp, Revit; AutoCAD sắp có), menu "Bộ tool" trên web.
+
 ## 2026-12-14
 - Quy tắc chọn model; khối bối cảnh xa cho đồ án quy hoạch.
 
