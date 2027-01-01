@@ -1,5 +1,6 @@
 # Nhật ký thay đổi
 
+- 01.01.2027: trang mới "Vườn việc" (studio-app/www/vuon-viec.html): công viên 3D, bảng giao việc cho AI phụ ở dưới. Nội dung còn là ví dụ, chưa gắn vào menu.
 - 01.01.2027: Studio AI 0.9.42: Nén file giữ tên file gốc, thêm " - nén" ở sau.
 - 01.01.2027: Studio AI 0.9.41: Nén file có ô "Nén sát mức MB" (bật sẵn), file ra gần sát giới hạn. Chưa thử trên điện thoại.
 - 31.12.2026: Arch Nho Phúc 0.9.40: "Lưu địa điểm" đồng bộ giữa điện thoại và máy tính bằng mã riêng (functions/api/dia-diem.js, D1).
