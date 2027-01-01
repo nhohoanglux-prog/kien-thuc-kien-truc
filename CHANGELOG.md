@@ -137,6 +137,9 @@
 - 2026-12-10: AGENTS.md, GEMINI.md, thư mục chuyển giao giữa các AI (He-thong/nhat-ky/chuyen-giao/), prompt-gemini.md.
 - 2026-12-12: Bộ tool tổng và tool web Đổi SKP/SKB sang DAE.
 - 2026-12-13: Thêm Xưởng File (bộ tool nén, đổi file) vào bộ tool tổng.
+## 2027-01-02: Web 0.9.48
+- Điền form: mở link `/dien-form#tl=…` là ô câu trả lời tự điền (phần sau # không gửi lên máy chủ).
+
 ## 2027-01-02: Web 0.9.47
 - Trang mới “Điền form” (`studio-app/www/dien-form.html`, có trong menu và ô gõ): dán bộ câu trả lời, kéo nút lên thanh dấu trang, bấm để mở khung “Điền tất cả”. Trang không kèm thông tin cá nhân. Đã thử trên form giả, chưa thử trên Google Form thật.
 

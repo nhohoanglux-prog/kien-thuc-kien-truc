@@ -97,6 +97,11 @@ const lam=()=>{try{localStorage.setItem('dien-form',t.value)}catch(e){}
  a.href='javascript:'+encodeURIComponent(M.replace('"__SET__"',()=>JSON.stringify(t.value)));
  const n=t.value.split('\n').filter(l=>/^[^=]+=.+$/.test(l)).length;bao.textContent=n?n+' câu trả lời đã nằm trong nút':'Nút đang trống, dán sau trong khung cũng được'};
 try{t.value=localStorage.getItem('dien-form')||''}catch(e){}
-t.oninput=lam;lam();
+/* link #tl=... do Claude gửi: phần sau dấu # không lên máy chủ; đổ vào ô rồi xoá khỏi thanh địa chỉ */
+const nhan=()=>{const m=location.hash.match(/^#tl=([\w-]+)$/);if(!m)return;
+ try{const s=new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+ if(t.value&&t.value!==s)localStorage.setItem('dien-form-cu',t.value);t.value=s}catch(e){}
+ history.replaceState(null,'',location.pathname);lam()};
+t.oninput=lam;lam();nhan();addEventListener('hashchange',nhan);
 a.onclick=e=>{e.preventDefault();bao.textContent='Đừng bấm ở đây. Giữ chuột và kéo nút lên thanh dấu trang.'};
 </script></body></html>
