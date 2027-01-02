@@ -5,7 +5,7 @@ description: Dùng ở đầu mỗi việc (trừ hỏi đáp ngắn) để ch�
 # Việc nào dùng skill nào
 
 ## 3 bước, áp cho mọi việc
-1. **Chọn:** tìm việc trong bảng dưới, mở đúng 1–2 file. Việc nhỏ, rõ thì làm luôn, không nạp skill.
+1. **Chọn:** tìm việc trong bảng dưới, mở đúng 1–2 file. Trong cả kho skill, repo, plugin, connector đã tải chỉ lấy 2–3 thứ tốt nhất cho việc đó (được kết hợp), không nạp cả đống (02.01.2027). Việc nhỏ, rõ thì làm luôn, không nạp skill.
 2. **Nói:** một câu "Dùng skill X để làm Y".
 3. **Kiểm trước khi báo xong:** vừa chạy phép kiểm và đọc kết quả rồi mới nói "xong". Chưa kiểm được (ví dụ chưa thử trên SketchUp/Photoshop thật) thì nói rõ. Cách làm: `chon-dung-skill/nguon/superpowers/verification-before-completion/SKILL.md`.
 
